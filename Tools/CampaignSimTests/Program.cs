@@ -1,0 +1,373 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using UnityEngine;
+using WarGame;
+using WarGame.Campaign;
+
+namespace CampaignSimTests
+{
+    internal static class TestAssert
+    {
+        public static void True(bool condition, string message)
+        {
+            if (!condition) throw new Exception("Assertion failed: " + message);
+        }
+
+        public static void NotNull(object obj, string label)
+        {
+            if (obj == null) throw new Exception("Assertion failed: expected non-null " + label);
+        }
+
+        public static void Equal<T>(T expected, T actual, string label)
+        {
+            if (!EqualityComparer<T>.Default.Equals(expected, actual))
+                throw new Exception($"Assertion failed ({label}): expected <{expected}>, actual <{actual}>");
+        }
+
+        public static void Approx(float expected, float actual, float tol, string label)
+        {
+            if (Math.Abs(expected - actual) > tol)
+                throw new Exception($"Assertion failed ({label}): expected {expected} +/- {tol}, actual {actual}");
+        }
+    }
+
+    [Serializable]
+    internal class ShimJsonSample
+    {
+        public int count;
+        public string label;
+        public List<int> items = new List<int>();
+        public UnitType unitType;
+
+        [NonSerialized]
+        public Dictionary<int, string> runtimeCache = new Dictionary<int, string>();
+
+        public int ComputedProperty => count * 2;
+    }
+
+    internal static class Program
+    {
+        private static int _passed;
+        private static int _failed;
+        private static CongiaWorldBlueprint _world;
+
+        public static int Main(string[] args)
+        {
+            string workspaceRoot = args.Length > 0 ? args[0] : Environment.CurrentDirectory;
+            Resources.ResourcesRoot = Path.Combine(workspaceRoot, "Assets", "Resources");
+            Application.dataPath = Path.Combine(workspaceRoot, "Assets");
+            Application.persistentDataPath = Path.Combine(Path.GetTempPath(), "WarGameCampaignSimTests_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Application.persistentDataPath);
+
+            try
+            {
+                // Baseline harness tests
+                Run("Shim_JsonUtility_FieldOnlyAndNonSerialized", TestJsonShim);
+                Run("Existing_EquipmentDatabase_StatsAndSanitization", TestEquipmentDatabase);
+                Run("Existing_SkillTreeStore_PersistenceAndQueries", TestSkillTreeStore);
+
+                // Wave 1: Schema, World Loading, Initializer, Save/Load
+                Run("Wave1_JsonUtilityCompatibilityAudit_NoDictsOrJaggedArrays", TestJsonUtilitySchemaAudit);
+                Run("Wave1_CongiaWorldBlueprint_LoadAndVerifyAll383Fiefs", TestLoadCongiaWorld);
+                Run("Wave1_CongiaWorldBlueprint_BFSConnectivityAndSchemaValues", TestCongiaWorldGraphAndValues);
+                Run("Wave1_BuildingDatabase_CatalogAndHelpers", TestBuildingDatabase);
+                Run("Wave1_CampaignWorldInitializer_All6Kingdoms", TestWorldInitializerAllKingdoms);
+                Run("Wave1_CampaignSaveStore_FullStateRoundTrip", TestSaveLoadRoundTrip);
+
+                // Wave 2 & 3: Politics, War/Trade/Armies, Governance, Battle Bridge, CampaignSimulation Integration
+                PoliticsTests.Register(Run, () => _world);
+                WarTradeTests.Register(Run, () => _world);
+                GovernanceAndBridgeTests.Register(Run, () => _world);
+                SimulationIntegrationTests.Register(Run, () => _world);
+
+                // Wave U1 & U2: 4K Atlas, CGRD Terrain Grid, Smooth Free-Roaming, Ports-Only Sea, Local-Tile Battlefields
+                UpgradeWaveTests.Register(Run, () => _world);
+
+                Console.WriteLine();
+                Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
+                return _failed == 0 ? 0 : 1;
+            }
+            finally
+            {
+                try { Directory.Delete(Application.persistentDataPath, true); } catch { }
+            }
+        }
+
+        private static void Run(string name, Action test)
+        {
+            try
+            {
+                test();
+                _passed++;
+                Console.WriteLine($"[PASS] {name}");
+            }
+            catch (Exception ex)
+            {
+                _failed++;
+                Console.Error.WriteLine($"[FAIL] {name}: {ex.Message}");
+            }
+        }
+
+        private static void TestJsonShim()
+        {
+            var sample = new ShimJsonSample
+            {
+                count = 7,
+                label = "Congia",
+                items = new List<int> { 1, 2, 3 },
+                unitType = UnitType.Cavalry
+            };
+            sample.runtimeCache[1] = "ignore-me";
+
+            string json = JsonUtility.ToJson(sample, true);
+            TestAssert.True(!json.Contains("runtimeCache"), "[NonSerialized] field must not be serialized");
+            TestAssert.True(!json.Contains("ComputedProperty"), "C# property must not be serialized");
+
+            var decoded = JsonUtility.FromJson<ShimJsonSample>(json);
+            TestAssert.Equal(7, decoded.count, "count");
+            TestAssert.Equal("Congia", decoded.label, "label");
+            TestAssert.Equal(3, decoded.items.Count, "items.Count");
+            TestAssert.Equal(UnitType.Cavalry, decoded.unitType, "unitType");
+        }
+
+        private static void TestEquipmentDatabase()
+        {
+            var lancers = EquipmentDatabase.CreateDefaultLoadout(UnitType.Cavalry, "Test Lancers");
+            var stats = EquipmentDatabase.ComputeStats(lancers);
+            TestAssert.True(stats.isMounted, "Lancers should be mounted");
+            TestAssert.True(stats.goldCost > 0, "Lancers should have positive cost");
+
+            var badInf = new SquadLoadout
+            {
+                squadName = "Bad Axe",
+                unitType = UnitType.Infantry,
+                weapon = WeaponType.Greataxe,
+                armor = ArmorType.Heavy,
+                secondary = SecondaryType.TowerShield
+            };
+            EquipmentDatabase.SanitizeLoadout(badInf);
+            TestAssert.Equal(SecondaryType.None, badInf.secondary, "Greataxe cannot carry TowerShield");
+        }
+
+        private static void TestSkillTreeStore()
+        {
+            string tempFile = Path.Combine(Application.persistentDataPath, "skill_test.json");
+            var store = new SkillTreeStore(tempFile);
+            TestAssert.Equal(SkillTreeStore.StartingPoints, store.AvailablePoints, "StartingPoints");
+            TestAssert.True(store.TryUpgrade(SkillId.InspiringBanner), "Upgrade InspiringBanner Lv1");
+            TestAssert.True(store.TryUpgrade(SkillId.IronDiscipline), "Upgrade IronDiscipline Lv1");
+
+            var reloaded = new SkillTreeStore(tempFile);
+            TestAssert.Equal(1, reloaded.GetLevel(SkillId.InspiringBanner), "Reloaded InspiringBanner");
+            TestAssert.Equal(1, reloaded.GetLevel(SkillId.IronDiscipline), "Reloaded IronDiscipline");
+            TestAssert.Approx(0.88f, reloaded.GetOrgDamageMultiplier(), 0.001f, "OrgDamageMult Lv1");
+        }
+
+        private static void TestJsonUtilitySchemaAudit()
+        {
+            var visited = new HashSet<Type>();
+            AuditTypeForJsonUtility(typeof(CongiaWorldBlueprint), visited, "CongiaWorldBlueprint");
+            AuditTypeForJsonUtility(typeof(CampaignState), visited, "CampaignState");
+        }
+
+        private static void AuditTypeForJsonUtility(Type t, HashSet<Type> visited, string path)
+        {
+            if (t == null || t.IsPrimitive || t.IsEnum || t == typeof(string)) return;
+
+            if (t.IsArray)
+            {
+                Type elem = t.GetElementType();
+                TestAssert.True(elem != null && !elem.IsArray, $"Jagged array unsupported by Unity JsonUtility at {path}");
+                TestAssert.True(!(elem.IsGenericType && elem.GetGenericTypeDefinition() == typeof(List<>)),
+                    $"Array of Lists unsupported by Unity JsonUtility at {path}");
+                AuditTypeForJsonUtility(elem, visited, path + "[]");
+                return;
+            }
+
+            if (t.IsGenericType)
+            {
+                Type def = t.GetGenericTypeDefinition();
+                TestAssert.True(def != typeof(Dictionary<,>), $"Dictionary field unsupported by Unity JsonUtility at {path}");
+                if (def == typeof(List<>))
+                {
+                    Type elem = t.GetGenericArguments()[0];
+                    TestAssert.True(!elem.IsArray && !(elem.IsGenericType && elem.GetGenericTypeDefinition() == typeof(List<>)),
+                        $"Nested List/Array unsupported by Unity JsonUtility at {path}");
+                    AuditTypeForJsonUtility(elem, visited, path + "<>");
+                    return;
+                }
+            }
+
+            if (!visited.Add(t)) return;
+
+            TestAssert.True(Attribute.IsDefined(t, typeof(SerializableAttribute)), $"Serialized field type {t.FullName} at {path} should have [Serializable]");
+            foreach (FieldInfo fi in t.GetFields(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (fi.IsInitOnly || fi.IsLiteral) continue;
+                if (Attribute.IsDefined(fi, typeof(NonSerializedAttribute))) continue;
+                AuditTypeForJsonUtility(fi.FieldType, visited, path + "." + fi.Name);
+            }
+        }
+
+        private static void TestLoadCongiaWorld()
+        {
+            _world = CongiaWorldBlueprint.LoadFromResources();
+            TestAssert.NotNull(_world, "CongiaWorldBlueprint.LoadFromResources()");
+            TestAssert.Equal("Congia", _world.mapName, "mapName");
+            TestAssert.Equal(576, _world.startingYear, "startingYear");
+            TestAssert.Equal("uncia", _world.currencyName, "currencyName");
+            TestAssert.Equal(4096, _world.atlasWidth, "atlasWidth");
+            TestAssert.Equal(2064, _world.atlasHeight, "atlasHeight");
+            TestAssert.Approx(200f, _world.worldWidth, 0.01f, "worldWidth");
+            TestAssert.Approx(100.8f, _world.worldHeight, 0.05f, "worldHeight");
+            TestAssert.Equal(6, _world.kingdoms.Count, "kingdoms.Count");
+            TestAssert.Equal(383, _world.fiefs.Count, "fiefs.Count");
+            TestAssert.Equal(71, _world.goods.Count, "goods.Count");
+            TestAssert.Equal(69, _world.markets.Count, "markets.Count");
+            TestAssert.True(_world.activeWars.Count >= 1, "activeWars.Count >= 1");
+        }
+
+        private static void TestCongiaWorldGraphAndValues()
+        {
+            TestAssert.NotNull(_world, "_world");
+
+            var expectedPol = new Dictionary<int, PoliticalSystemType>
+            {
+                [1] = PoliticalSystemType.ImperialBureaucracy,
+                [2] = PoliticalSystemType.MerchantRepublic,
+                [3] = PoliticalSystemType.FeudalMonarchy,
+                [4] = PoliticalSystemType.FeudalMonarchy,
+                [5] = PoliticalSystemType.NomadicClanMeritocracy,
+                [6] = PoliticalSystemType.ImperialBureaucracy
+            };
+
+            foreach (var kv in expectedPol)
+            {
+                var k = _world.GetKingdom(kv.Key);
+                TestAssert.NotNull(k, $"Kingdom {kv.Key}");
+                TestAssert.Equal(kv.Value, k.GetPoliticalSystem(), $"Kingdom {kv.Key} PoliticalSystem");
+                TestAssert.True(ColorUtility.TryParseHtmlString(k.colorHex, out _), $"Kingdom {kv.Key} colorHex valid");
+                TestAssert.Equal(5, k.tariffs.Count, $"Kingdom {kv.Key} expanded tariffs count");
+            }
+
+            // BFS over landNeighbors U seaNeighbors via CongiaWorldBlueprint
+            var visited = new HashSet<int>();
+            var queue = new Queue<int>();
+            visited.Add(1);
+            queue.Enqueue(1);
+            while (queue.Count > 0)
+            {
+                int cur = queue.Dequeue();
+                foreach (int nb in _world.GetAllNeighbors(cur))
+                {
+                    if (visited.Add(nb)) queue.Enqueue(nb);
+                }
+            }
+            TestAssert.Equal(383, visited.Count, "BFS reachability in CongiaWorldBlueprint");
+        }
+
+        private static void TestBuildingDatabase()
+        {
+            foreach (BuildingType bt in Enum.GetValues(typeof(BuildingType)))
+            {
+                var def = BuildingDatabase.GetDefinition(bt);
+                TestAssert.NotNull(def, $"BuildingDef {bt}");
+                TestAssert.Equal(bt, def.buildingType, $"BuildingDef {bt} exact type");
+                int c1 = def.GetLevel(1).cost;
+                int c2 = def.GetLevel(2).cost;
+                int c3 = def.GetLevel(3).cost;
+                TestAssert.True(c1 > 0 && c2 > c1 && c3 > c2,
+                    $"Building {bt} costs must increase Lv1({c1})<Lv2({c2})<Lv3({c3})");
+            }
+            foreach (InvestmentType it in Enum.GetValues(typeof(InvestmentType)))
+            {
+                var inv = BuildingDatabase.GetInvestment(it);
+                TestAssert.NotNull(inv, $"InvestmentDef {it}");
+                TestAssert.True(inv.cost > 0 && inv.cooldownDays > 0, $"Investment {it} positive cost & cooldown");
+            }
+        }
+
+        private static void TestWorldInitializerAllKingdoms()
+        {
+            TestAssert.NotNull(_world, "_world");
+            for (int kid = 1; kid <= 6; kid++)
+            {
+                int startFief = CampaignWorldInitializer.SuggestStartingFief(_world, kid);
+                var fDef = _world.GetFief(startFief);
+                TestAssert.NotNull(fDef, $"Suggested starting fief for kingdom {kid}");
+                TestAssert.Equal(kid, fDef.initialKingdomId, $"Suggested fief {startFief} kingdom");
+                TestAssert.True(startFief != _world.GetKingdom(kid).capitalFiefId, $"Suggested fief {startFief} should not be capital");
+
+                CampaignState st = CampaignWorldInitializer.CreateNewCampaign(
+                    _world, kid, startFief, "Tester", "House Verifier", "#D4AF37", seed: 100 + kid);
+
+                TestAssert.Equal(6, st.kingdoms.Count, $"K{kid} kingdoms.Count");
+                TestAssert.Equal(383, st.fiefs.Count, $"K{kid} fiefs.Count");
+                TestAssert.True(st.wars.Count >= 1 && st.wars[0].isActive, $"K{kid} Day-1 active war");
+
+                var player = st.GetPlayerLord();
+                TestAssert.NotNull(player, $"K{kid} player lord");
+                TestAssert.Equal(kid, player.kingdomId, $"K{kid} player kingdomId");
+                TestAssert.Approx(1200f, player.gold, 0.01f, $"K{kid} player gold");
+                TestAssert.Approx(25f, player.influence, 0.01f, $"K{kid} player influence");
+                TestAssert.Approx(15f, player.renown, 0.01f, $"K{kid} player renown");
+                TestAssert.Equal(4, player.army.squads.Count, $"K{kid} player 4-squad warhost");
+                TestAssert.Equal(startFief, player.army.currentFiefId, $"K{kid} player army at starting fief");
+
+                var playerFief = st.GetFief(startFief);
+                TestAssert.Equal(player.id, playerFief.ownerLordId, $"K{kid} player owns starting fief");
+
+                // Every fief must have a valid owner lord and kingdom
+                int rulerCount = 0;
+                foreach (var k in st.kingdoms)
+                {
+                    var ruler = st.GetLord(k.rulerLordId);
+                    TestAssert.NotNull(ruler, $"K{kid} kingdom {k.id} ruler");
+                    TestAssert.True(ruler.isRuler, $"K{kid} kingdom {k.id} ruler.isRuler");
+                    rulerCount++;
+                }
+                TestAssert.Equal(6, rulerCount, $"K{kid} 6 rulers");
+
+                foreach (var f in st.fiefs)
+                {
+                    TestAssert.NotNull(st.GetKingdom(f.ownerKingdomId), $"K{kid} fief {f.fiefId} ownerKingdom");
+                    var owner = st.GetLord(f.ownerLordId);
+                    TestAssert.NotNull(owner, $"K{kid} fief {f.fiefId} ownerLord");
+                    TestAssert.Equal(f.ownerKingdomId, owner.kingdomId, $"K{kid} fief {f.fiefId} owner lord kingdom match");
+                }
+            }
+        }
+
+        private static void TestSaveLoadRoundTrip()
+        {
+            int startFief = CampaignWorldInitializer.SuggestStartingFief(_world, 4);
+            CampaignState orig = CampaignWorldInitializer.CreateNewCampaign(
+                _world, 4, startFief, "Sir Roland", "House Margrave", "#A63D2F", seed: 777);
+
+            string saveDir = Path.Combine(Application.persistentDataPath, "SavesTest");
+            var store = new CampaignSaveStore(saveDir);
+            TestAssert.True(store.SaveSlot("roundtrip_slot", orig), "SaveSlot succeeded");
+            TestAssert.True(store.SlotExists("roundtrip_slot"), "SlotExists");
+
+            CampaignState loaded = store.LoadSlot("roundtrip_slot");
+            TestAssert.NotNull(loaded, "LoadSlot returned state");
+            TestAssert.Equal(orig.year, loaded.year, "year");
+            TestAssert.Equal(orig.kingdoms.Count, loaded.kingdoms.Count, "kingdoms.Count");
+            TestAssert.Equal(orig.fiefs.Count, loaded.fiefs.Count, "fiefs.Count");
+            TestAssert.Equal(orig.lords.Count, loaded.lords.Count, "lords.Count");
+            TestAssert.Equal(orig.wars.Count, loaded.wars.Count, "wars.Count");
+            TestAssert.Equal(orig.tradeDeals.Count, loaded.tradeDeals.Count, "tradeDeals.Count");
+            TestAssert.Equal(orig.playerLordId, loaded.playerLordId, "playerLordId");
+            TestAssert.Equal(orig.GetPlayerLord().name, loaded.GetPlayerLord().name, "player.name");
+            TestAssert.Equal(orig.GetPlayerLord().army.squads.Count, loaded.GetPlayerLord().army.squads.Count, "player.army.squads.Count");
+
+            TestAssert.True(store.SaveAutosave(orig), "SaveAutosave");
+            TestAssert.True(store.HasAutosave(), "HasAutosave");
+            TestAssert.NotNull(store.LoadAutosave(), "LoadAutosave");
+            TestAssert.True(store.DeleteSlot("roundtrip_slot"), "DeleteSlot");
+            TestAssert.True(!store.SlotExists("roundtrip_slot"), "Slot deleted");
+        }
+    }
+}

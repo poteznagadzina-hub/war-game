@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06d2e1fcf0ba09143b82971581fb7ac3, type: 3}
+  m_Name: BloodlinesUITheme
+  m_EditorClassIdentifier: 
+  displayFont: {fileID: 12800000, guid: 6117073301820cf4ea8f7b7d76bd188d, type: 3}
+  bodyFont: {fileID: 12800000, guid: de2a7e66419fb574d8202282964aa74d, type: 3}
+  frameBackground: {fileID: 21300000, guid: dd6480bcf7945dd45b55a5e5841fc56b, type: 3}
+  frameMainMenu: {fileID: 21300000, guid: 418aef1c3cb346143839717c6b9de2c0, type: 3}
+  frameMainMenuRed: {fileID: 21300000, guid: e413aa4ab40030241b3a6b5799560df1, type: 3}
+  frameOutline: {fileID: 21300000, guid: 4dc53d8c537a82145a5bb3eddc718af9, type: 3}
+  frameOutlineRed: {fileID: 21300000, guid: 0ebfce6623f960147a8575fee579e358, type: 3}
+  frameNotice: {fileID: 21300000, guid: 49e1987b285498e40ae72c8221fee769, type: 3}
+  button1:
+    greyDefault: {fileID: 8398817386068811276, guid: 6f3291938625a7244b659df3339b92de, type: 3}
+    greyHover: {fileID: 8783706965351475430, guid: 5a1038c89aa417e4e9d85b2831ca1832, type: 3}
+    redDefault: {fileID: 3088165555278300705, guid: 464ea915702711c4ea2fae9f375cbd1b, type: 3}
+    redHover: {fileID: -3371132933732932386, guid: c03e0b1ce9df51043b6abefff5590931, type: 3}
+    pressed: {fileID: -568935526288352090, guid: 7670c4eb242c80c489535463ac9ecc03, type: 3}
+    disabled: {fileID: -5580702716424681278, guid: 0f9eedc3be225274a83c82845329cc7a, type: 3}
+  button2:
+    greyDefault: {fileID: 9068601990419352423, guid: 038434cb7ba90ba45aaaaf9147adc10f, type: 3}
+    greyHover: {fileID: -4209576459124710645, guid: 47432a86295e629468a79f5cba892ff5, type: 3}
+    redDefault: {fileID: 5300590569206946129, guid: c2636267bd3ba3b47aa8f03ed72f3778, type: 3}
+    redHover: {fileID: 1867746658213947531, guid: ca663c96099365c468f89ef28c315cf4, type: 3}
+    pressed: {fileID: 7348062147863417607, guid: a90be1f63489a614ebddd20c85481360, type: 3}
+    disabled: {fileID: 8713535002052672558, guid: 8afa818a6bdb98846a959171ddb660b3, type: 3}
+  button3:
+    greyDefault: {fileID: -2109874387629885942, guid: f761c0324594f5744847784bcece1d3d, type: 3}
+    greyHover: {fileID: -1209351140221576816, guid: 4f426427711a8da4cb36a51084fd2901, type: 3}
+    redDefault: {fileID: -689816317229567041, guid: 7cddd841ed832264ebf32cba6a21d9dc, type: 3}
+    redHover: {fileID: -5556600729660055080, guid: 244158f6a4d3bc04c8d014d1a8cf49ae, type: 3}
+    pressed: {fileID: 5463661309613546125, guid: 56cc6332ff17986488ebeac2fb877854, type: 3}
+    disabled: {fileID: 2457350972246233255, guid: 470ab25612cc1b94fa9871d311195f34, type: 3}
+  barEmpty: {fileID: 7836010187114481851, guid: 029b015ae82cabc4fa590ed60e7d03ba, type: 3}
+  barFull: {fileID: 5645082663091813469, guid: 968132e19729f5b4da81d2a566f2bb67, type: 3}
+  sliderEmpty: {fileID: 1102378827788902996, guid: 6d85622855d947f498cda93c3ce38e39, type: 3}
+  sliderFull: {fileID: -3014748121592047622, guid: 4bfacbb5fc137ce4a98024113a2d9d1e, type: 3}
+  sliderHandle: {fileID: 6796164672518535661, guid: 92fe0281b5672eb4d8792b91bd3e7d6e, type: 3}
+  soundOnRed: {fileID: 21300000, guid: b6a419717a7c2d0409a3d9ad2eea78c4, type: 3}
+  soundOnGrey: {fileID: 21300000, guid: 32ded1179a425e746b4c24501b7a678e, type: 3}
+  soundOffGrey: {fileID: 21300000, guid: 1977cdbbcdad615488cd20d6324550e6, type: 3}
+  soundOffRed: {fileID: 21300000, guid: 1cfc3def42f2f7f46a818c77d9d59ffb, type: 3}
+  closeGrey: {fileID: 21300000, guid: eb4321bf9d03c39429ebc29c1d09e835, type: 3}
+  closeRed: {fileID: 21300000, guid: d1df0f7e743c7d541a139a4f8b8ce381, type: 3}
+  buttonClickSfx: {fileID: 8300000, guid: acbd01cdf53506541ae5c30df72606a1, type: 3}
+  buttonHoverSfx: {fileID: 8300000, guid: 0a41a68b08fd7fe4694e7516acdacbbc, type: 3}
+  buttonConfirmSfx: {fileID: 8300000, guid: 61c11a9a7d1ba784d905e6d139e8f75f, type: 3}
+  buttonBackSfx: {fileID: 8300000, guid: df60351d9c281ba4aaa683bb517d7bbb, type: 3}
+  deploymentMusic:
+  - {fileID: 8300000, guid: 29537864bee0dfd49a70c376f8664cf1, type: 3}
+  - {fileID: 8300000, guid: 05e0137baadb5884b8accbcb3be12315, type: 3}
+  battleMusic:
+  - {fileID: 8300000, guid: c5dae4c684c9db44daf1a5d967ee58e1, type: 3}
+  - {fileID: 8300000, guid: 347359f76440991488260e96c801a834, type: 3}
+  - {fileID: 8300000, guid: b2742c6c6febb914ba5c49a933332deb, type: 3}
+  - {fileID: 8300000, guid: 0388a3460cc96db438c33c8e98a0377b, type: 3}
+  - {fileID: 8300000, guid: 6d6a362940b496845b4ad925da26c8ec, type: 3}
+  - {fileID: 8300000, guid: cdbb971f91bb1cd439753b32eba690f1, type: 3}
+  victoryMusic: {fileID: 8300000, guid: c0e9d4375711a86458783edb0066ca28, type: 3}
+  defeatMusic: {fileID: 8300000, guid: 64d227f60d693734f953b760eb980f89, type: 3}

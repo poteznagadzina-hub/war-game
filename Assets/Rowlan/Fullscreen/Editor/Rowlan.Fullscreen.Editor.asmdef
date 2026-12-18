@@ -1,0 +1,18 @@
+{
+    "name": "Rowlan.Fullscreen.Editor",
+    "rootNamespace": "",
+    "references": [
+        "GUID:7e394ddb093d5f84f832298a8a3b91c0"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

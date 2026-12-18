@@ -1,0 +1,127 @@
+namespace WarGame
+{
+    public enum Faction
+    {
+        Player,
+        Enemy
+    }
+
+    public enum UnitType
+    {
+        Infantry,
+        Archers,
+        Cavalry,
+        Commander
+    }
+
+    public enum TerrainType
+    {
+        Plains,
+        Road,
+        Forest,
+        Hill,
+        River,
+        Bridge,
+        Ford
+    }
+
+    public enum OrderStance
+    {
+        Hold,
+        Advance,
+        Retreat
+    }
+
+    public enum SquadState
+    {
+        Idle,
+        Moving,
+        Engaged,
+        Routing,
+        Destroyed
+    }
+
+    public enum BattlePhase
+    {
+        MainMenu,
+        PresetSelect,
+        ArmyCreator,
+        SkillTree,
+        Deployment,
+        Battle,
+        Victory,
+        Defeat,
+        CampaignSetup,
+        CampaignMap
+    }
+
+    public enum WeaponType
+    {
+        ArmingSword,
+        Polearm,
+        Greataxe,
+        Longbow,
+        Crossbow,
+        Shortbow,
+        Lance,
+        CavalrySaber,
+        HorseBow
+    }
+
+    public enum ArmorType
+    {
+        Light,
+        Medium,
+        Heavy
+    }
+
+    public enum SecondaryType
+    {
+        None,
+        Buckler,
+        HeaterShield,
+        TowerShield,
+        Pavise,
+        FootGuard,
+        LightSteed,
+        Warhorse,
+        BardedDestrier
+    }
+
+    public enum CourierType
+    {
+        Order,
+        Report
+    }
+
+    public enum ImpactArc
+    {
+        Front,
+        Flank,
+        Rear
+    }
+
+    public enum MapArchetype
+    {
+        RiverCrossing,
+        HighlandRidge,
+        WoodedValley,
+        OpenSteppe,
+        TwinDefiles
+    }
+
+    public enum SkillId
+    {
+        InspiringBanner,
+        IronDiscipline,
+        CustomPathDrawing,
+        UnitSplitting
+    }
+
+    public enum SquadOrderType
+    {
+        MoveOrAttack,
+        Split,
+        Merge
+    }
+}
