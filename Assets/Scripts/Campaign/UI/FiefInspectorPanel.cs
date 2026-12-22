@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace WarGame.Campaign
@@ -294,6 +295,23 @@ namespace WarGame.Campaign
                 new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(10f, 10f), new Vector2(-10f, -92f),
                 out _buildListContent);
 
+            VerticalLayoutGroup buildVlg = _buildListContent.GetComponent<VerticalLayoutGroup>();
+            if (buildVlg != null)
+            {
+                buildVlg.childControlWidth = true;
+                buildVlg.childControlHeight = true;
+                buildVlg.childForceExpandWidth = true;
+                buildVlg.childForceExpandHeight = false;
+                buildVlg.padding = new RectOffset(0, 0, 2, 10);
+            }
+
+            ContentSizeFitter buildCsf = _buildListContent.GetComponent<ContentSizeFitter>();
+            if (buildCsf != null)
+            {
+                buildCsf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                buildCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            }
+
             _buildMenuRoot.SetActive(false);
         }
 
@@ -436,11 +454,23 @@ namespace WarGame.Campaign
                         }
                     });
 
+                RectTransform btnRt = btn.button.GetComponent<RectTransform>();
+                btnRt.anchorMin = new Vector2(0f, 1f);
+                btnRt.anchorMax = new Vector2(1f, 1f);
+                btnRt.pivot = new Vector2(0.5f, 1f);
+                btnRt.sizeDelta = new Vector2(0f, 76f);
+
                 LayoutElement le = btn.button.gameObject.AddComponent<LayoutElement>();
+                le.minHeight = 76f;
                 le.preferredHeight = 76f;
+                le.flexibleHeight = 0f;
 
                 btn.label.alignment = TextAnchor.MiddleLeft;
+                btn.label.raycastTarget = false;
                 btn.button.interactable = canBuild;
+
+                BuildCatalogScrollForwarder scrollFwd = btn.button.gameObject.AddComponent<BuildCatalogScrollForwarder>();
+                scrollFwd.target = _buildScrollRect;
             }
 
             RebuildLayoutAndRestoreScrollY(_buildScrollRect, _buildListContent, savedBuildY, resetScroll);
@@ -1340,18 +1370,29 @@ namespace WarGame.Campaign
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
             Canvas.ForceUpdateCanvases();
 
+            float viewportH = scrollRect.viewport != null ? scrollRect.viewport.rect.height : 0f;
+            float contentH = content.rect.height;
+            float maxScrollY = Mathf.Max(0f, contentH - viewportH);
+
             if (resetToTop)
             {
                 scrollRect.StopMovement();
                 content.anchoredPosition = new Vector2(content.anchoredPosition.x, 0f);
-                return;
+            }
+            else
+            {
+                float clampedY = Mathf.Clamp(savedPixelY, 0f, maxScrollY);
+                content.anchoredPosition = new Vector2(content.anchoredPosition.x, clampedY);
             }
 
-            float viewportH = scrollRect.viewport != null ? scrollRect.viewport.rect.height : 0f;
-            float contentH = content.rect.height;
-            float maxScrollY = Mathf.Max(0f, contentH - viewportH);
-            float clampedY = Mathf.Clamp(savedPixelY, 0f, maxScrollY);
-            content.anchoredPosition = new Vector2(content.anchoredPosition.x, clampedY);
+            if (scrollRect.verticalScrollbar != null)
+            {
+                float curY = content.anchoredPosition.y;
+                float normY = maxScrollY > 0.001f ? Mathf.Clamp01(1f - (curY / maxScrollY)) : 1f;
+                scrollRect.verticalScrollbar.SetValueWithoutNotify(normY);
+            }
+
+            scrollRect.Rebuild(CanvasUpdate.PostLayout);
         }
 
         private static bool IsPlayerEligibleToAssault(CampaignState state, FiefState fief, LordState player)
@@ -1417,6 +1458,19 @@ namespace WarGame.Campaign
                 Transform child = parent.GetChild(i);
                 child.SetParent(null, false);
                 Destroy(child.gameObject);
+            }
+        }
+
+        private sealed class BuildCatalogScrollForwarder : MonoBehaviour, IScrollHandler
+        {
+            public ScrollRect target;
+
+            public void OnScroll(PointerEventData eventData)
+            {
+                if (target != null && target.isActiveAndEnabled)
+                {
+                    target.OnScroll(eventData);
+                }
             }
         }
     }
