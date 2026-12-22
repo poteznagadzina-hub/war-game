@@ -480,9 +480,18 @@ namespace WarGame
 
         public float GetEffectiveVisionRange(BattlefieldMap map)
         {
-            if (map == null) return Archetype.visionRange;
-            TerrainInfo t = map.Sample(Position);
-            return t.type == TerrainType.Hill ? Archetype.visionRange * 1.35f : Archetype.visionRange;
+            float vision = Archetype.visionRange;
+            if (map != null)
+            {
+                TerrainInfo t = map.Sample(Position);
+                if (t.type == TerrainType.Hill) vision *= 1.35f;
+            }
+            if (Faction == Faction.Player &&
+                BattleManager.Instance != null && BattleManager.Instance.Skills != null)
+            {
+                vision *= BattleManager.Instance.Skills.GetVisionRangeMultiplier();
+            }
+            return vision;
         }
 
         public float GetEffectiveAttackRange(BattlefieldMap map)

@@ -162,7 +162,101 @@ namespace CampaignSimTests
             var reloaded = new SkillTreeStore(tempFile);
             TestAssert.Equal(1, reloaded.GetLevel(SkillId.InspiringBanner), "Reloaded InspiringBanner");
             TestAssert.Equal(1, reloaded.GetLevel(SkillId.IronDiscipline), "Reloaded IronDiscipline");
+            TestAssert.Equal(0, reloaded.GetLevel(SkillId.EagleEye), "Default EagleEye");
+            TestAssert.Equal(0, reloaded.GetLevel(SkillId.Charisma), "Default Charisma");
             TestAssert.Approx(0.88f, reloaded.GetOrgDamageMultiplier(), 0.001f, "OrgDamageMult Lv1");
+
+            // Catalog cost consistency: MaxTotalPoints matches sum of all level costs
+            int catalogTotal = 0;
+            foreach (SkillDefinition def in SkillTreeStore.GetCatalog())
+            {
+                TestAssert.NotNull(def.levelCosts, $"{def.id}.levelCosts");
+                TestAssert.Equal(def.maxLevel, def.levelCosts.Length, $"{def.id}.levelCosts length");
+                TestAssert.Equal(def.maxLevel, def.levelDescriptions.Length, $"{def.id}.levelDescriptions length");
+                catalogTotal += SkillTreeStore.GetCumulativeCost(def.id, def.maxLevel);
+            }
+            TestAssert.Equal(SkillTreeStore.MaxTotalPoints, catalogTotal, "MaxTotalPoints equals catalog sum");
+
+            // Tiered cost check for 10-level EagleEye & Charisma
+            TestAssert.Equal(10, SkillTreeStore.GetDefinition(SkillId.EagleEye).maxLevel, "EagleEye maxLevel");
+            TestAssert.Equal(10, SkillTreeStore.GetDefinition(SkillId.Charisma).maxLevel, "Charisma maxLevel");
+            TestAssert.Equal(24, SkillTreeStore.GetCumulativeCost(SkillId.EagleEye, 10), "EagleEye total SP");
+            TestAssert.Equal(24, SkillTreeStore.GetCumulativeCost(SkillId.Charisma, 10), "Charisma total SP");
+
+            // Baseline Lv 0 queries
+            TestAssert.Approx(1.00f, reloaded.GetVisionRangeMultiplier(), 0.001f, "Vision Lv0");
+            TestAssert.Approx(0.00f, reloaded.GetCharismaAcceptanceBonus(), 0.001f, "Charisma accept Lv0");
+            TestAssert.Approx(0.00f, reloaded.GetTradeAgreementBonusPct(), 0.001f, "Trade bonus Lv0");
+            TestAssert.Approx(0.00f, reloaded.GetWarPersuasionBonusPct(), 0.001f, "War persuasion Lv0");
+            TestAssert.Approx(1.00f, reloaded.GetDiplomaticRelationMultiplier(), 0.001f, "Relation mult Lv0");
+
+            // Spend remaining 1 SP on EagleEye Lv1, verify Lv2 blocked
+            TestAssert.True(reloaded.TryUpgrade(SkillId.EagleEye), "Upgrade EagleEye Lv1");
+            TestAssert.Equal(0, reloaded.AvailablePoints, "0 SP remaining");
+            TestAssert.True(!reloaded.CanUpgrade(SkillId.EagleEye, out string blockReason), "EagleEye Lv2 blocked with 0 SP");
+            TestAssert.True(blockReason.Contains("1 SP"), "Blocked message mentions 1 SP");
+
+            // Legacy JSON compatibility (missing eagleEyeLv and charismaLv)
+            string legacyFile = Path.Combine(Application.persistentDataPath, "skill_legacy.json");
+            File.WriteAllText(legacyFile, "{\n  \"totalEarnedPoints\": 5,\n  \"battlesPlayed\": 1,\n  \"victories\": 1,\n  \"inspiringBannerLv\": 1,\n  \"ironDisciplineLv\": 0,\n  \"customPathLv\": 0,\n  \"unitSplittingLv\": 0\n}");
+            var legacy = new SkillTreeStore(legacyFile);
+            TestAssert.Equal(1, legacy.GetLevel(SkillId.InspiringBanner), "Legacy InspiringBanner");
+            TestAssert.Equal(0, legacy.GetLevel(SkillId.EagleEye), "Legacy EagleEye defaults 0");
+            TestAssert.Equal(0, legacy.GetLevel(SkillId.Charisma), "Legacy Charisma defaults 0");
+            TestAssert.Equal(4, legacy.AvailablePoints, "Legacy AvailablePoints");
+
+            // Full 10-level upgrade progression + persistence + JsonUtility audit
+            string fullFile = Path.Combine(Application.persistentDataPath, "skill_full.json");
+            var full = new SkillTreeStore(fullFile);
+            // Earn enough SP to max both EagleEye and Charisma (48 SP needed; start with 3 => +46 SP via 23 wins = 49 SP)
+            for (int i = 0; i < 23; i++) full.AwardBattleOutcome(true);
+            TestAssert.Equal(49, full.AvailablePoints, "49 SP available before maxing new skills");
+
+            float prevVision = full.GetVisionRangeMultiplier();
+            float prevAccept = full.GetCharismaAcceptanceBonus();
+            float prevTrade = full.GetTradeAgreementBonusPct();
+            float prevWar = full.GetWarPersuasionBonusPct();
+            float prevRel = full.GetDiplomaticRelationMultiplier();
+            for (int lv = 1; lv <= 10; lv++)
+            {
+                TestAssert.True(full.TryUpgrade(SkillId.EagleEye), $"Upgrade EagleEye Lv{lv}");
+                TestAssert.True(full.TryUpgrade(SkillId.Charisma), $"Upgrade Charisma Lv{lv}");
+                TestAssert.True(full.GetVisionRangeMultiplier() > prevVision, $"Vision increases at Lv{lv}");
+                TestAssert.True(full.GetCharismaAcceptanceBonus() > prevAccept, $"Charisma accept increases at Lv{lv}");
+                TestAssert.True(full.GetTradeAgreementBonusPct() > prevTrade, $"Trade bonus increases at Lv{lv}");
+                TestAssert.True(full.GetWarPersuasionBonusPct() > prevWar, $"War persuasion increases at Lv{lv}");
+                TestAssert.True(full.GetDiplomaticRelationMultiplier() > prevRel, $"Relation mult increases at Lv{lv}");
+                prevVision = full.GetVisionRangeMultiplier();
+                prevAccept = full.GetCharismaAcceptanceBonus();
+                prevTrade = full.GetTradeAgreementBonusPct();
+                prevWar = full.GetWarPersuasionBonusPct();
+                prevRel = full.GetDiplomaticRelationMultiplier();
+            }
+
+            TestAssert.Equal(48, full.SpentPoints, "48 SP spent maxing both 10-level skills");
+            TestAssert.Equal(1, full.AvailablePoints, "1 SP left after maxing both");
+            TestAssert.True(!full.CanUpgrade(SkillId.EagleEye, out _), "Cannot exceed EagleEye Lv10");
+            TestAssert.True(!full.CanUpgrade(SkillId.Charisma, out _), "Cannot exceed Charisma Lv10");
+
+            var fullReloaded = new SkillTreeStore(fullFile);
+            TestAssert.Equal(10, fullReloaded.GetLevel(SkillId.EagleEye), "Reloaded EagleEye Lv10");
+            TestAssert.Equal(10, fullReloaded.GetLevel(SkillId.Charisma), "Reloaded Charisma Lv10");
+            TestAssert.Approx(1.75f, fullReloaded.GetVisionRangeMultiplier(), 0.001f, "Vision Lv10");
+            TestAssert.Approx(0.75f, fullReloaded.GetEffectiveVisionBonusPct(), 0.001f, "Vision bonus pct Lv10");
+            TestAssert.Approx(30f, fullReloaded.GetCharismaAcceptanceBonus(), 0.001f, "Charisma accept Lv10");
+            TestAssert.Approx(0.40f, fullReloaded.GetTradeAgreementBonusPct(), 0.001f, "Trade bonus Lv10");
+            TestAssert.Approx(0.35f, fullReloaded.GetWarPersuasionBonusPct(), 0.001f, "War persuasion Lv10");
+            TestAssert.Approx(1.50f, fullReloaded.GetDiplomaticRelationMultiplier(), 0.001f, "Relation mult Lv10");
+
+            // Check JsonUtility schema compatibility on SkillTreeProfile
+            AuditTypeForJsonUtility(typeof(SkillTreeProfile), new HashSet<Type>(), "SkillTreeProfile");
+
+            // Respec clears both new skills and refunds all SP
+            fullReloaded.ResetAllSkills();
+            TestAssert.Equal(0, fullReloaded.SpentPoints, "SpentPoints after reset");
+            TestAssert.Equal(0, fullReloaded.GetLevel(SkillId.EagleEye), "EagleEye reset to 0");
+            TestAssert.Equal(0, fullReloaded.GetLevel(SkillId.Charisma), "Charisma reset to 0");
+            TestAssert.Equal(49, fullReloaded.AvailablePoints, "Full SP refunded after reset");
         }
 
         private static void TestJsonUtilitySchemaAudit()

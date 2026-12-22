@@ -1661,8 +1661,9 @@ namespace WarGame.Campaign
             float auraBonus = (skills.GetAuraStrengthMultiplier() - 1f) * 0.65f;
             float disciplineBonus = (1f - skills.GetOrgDamageMultiplier()) * 0.35f;
             float tacticBonus = (skills.HasCustomPathDrawing ? 0.03f : 0f) + skills.GetMaxSplitGeneration() * 0.03f;
+            float visionBonus = (skills.GetVisionRangeMultiplier() - 1f) * 0.08f;
 
-            return Clamp(auraBonus + disciplineBonus + tacticBonus, 0f, 0.35f);
+            return Clamp(auraBonus + disciplineBonus + tacticBonus + visionBonus, 0f, 0.40f);
         }
 
         private static List<float> SimulateSquadSurvivals(
