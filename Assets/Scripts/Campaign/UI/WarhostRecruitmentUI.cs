@@ -455,10 +455,16 @@ namespace WarGame.Campaign
                 float sqUpkeep = Mathf.Max(8f, st.goldCost * 0.08f);
                 float hp = Mathf.Clamp01(entry.hpRatio);
 
+                string originTag = FormatOriginBonusTag(entry);
+                string infoLine = string.IsNullOrEmpty(originTag)
+                    ? $"<b>{entry.loadout.squadName}</b> <color=#B0B0B0>({cls}, ~{sqUpkeep:0}u/mo)</color>\n" +
+                      $"<size=11><color=#C0C0C0>{st.gearSummary}</color></size>"
+                    : $"<b>{entry.loadout.squadName}</b> <color=#B0B0B0>({cls}, ~{sqUpkeep:0}u/mo)</color> <size=11><color=#8CD97A>{originTag}</color></size>\n" +
+                      $"<size=11><color=#C0C0C0>{st.gearSummary}</color></size>";
+
                 RectTransform row = CreateCardRow(_rosterContent, $"Squad_{i}", 66f, redOutline: false);
                 BloodlinesUIHelper.CreateText(row, "Info",
-                    $"<b>{entry.loadout.squadName}</b> <color=#B0B0B0>({cls}, ~{sqUpkeep:0}u/mo)</color>\n" +
-                    $"<size=11><color=#C0C0C0>{st.gearSummary}</color></size>",
+                    infoLine,
                     13, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
                     new Vector2(0f, 0.36f), new Vector2(0.77f, 1f), new Vector2(10f, 0f), new Vector2(-4f, -4f),
                     _bodyFont, FontStyle.Normal);
@@ -562,6 +568,9 @@ namespace WarGame.Campaign
             int barLv = curFief.GetBuildingLevel(BuildingType.Barracks);
             int arcLv = curFief.GetBuildingLevel(BuildingType.ArcheryGrounds);
             int stbLv = curFief.GetBuildingLevel(BuildingType.Stables);
+            int frgLv = curFief.GetBuildingLevel(BuildingType.Forge);
+            int fltLv = curFief.GetBuildingLevel(BuildingType.Fletcher);
+            FiefBuildingBonuses townBonuses = BuildingDatabase.ComputeFiefBuildingBonuses(curFief);
 
             HashSet<StrategicGoodCategory> cats = FiefGovernanceSystem.GetLordStrategicCategories(state, world, player.id);
             var bonuses = new List<string>();
@@ -570,8 +579,17 @@ namespace WarGame.Campaign
             if (cats.Contains(StrategicGoodCategory.Supply)) bonuses.Add("<color=#66DD77>Supply (-15% Upkeep)</color>");
             string bonusStr = bonuses.Count > 0 ? string.Join(" | ", bonuses) : "None";
 
+            var townParts = new List<string>();
+            if (townBonuses.weaponDamageBonusPct > 0f || townBonuses.armorBonusPct > 0f)
+                townParts.Add($"Forge +{Mathf.RoundToInt(townBonuses.weaponDamageBonusPct * 100f)}% Dmg/+{Mathf.RoundToInt(townBonuses.armorBonusPct * 100f)}% Arm");
+            if (townBonuses.rangedDamageBonusPct > 0f || townBonuses.rangedRangeBonusPct > 0f)
+                townParts.Add($"Fletcher +{Mathf.RoundToInt(townBonuses.rangedDamageBonusPct * 100f)}% Dmg/+{Mathf.RoundToInt(townBonuses.rangedRangeBonusPct * 100f)}% Rng");
+            if (townBonuses.cavalrySpeedBonusPct > 0f || townBonuses.courierSpeedBonusPct > 0f)
+                townParts.Add($"Stables +{Mathf.RoundToInt(townBonuses.cavalrySpeedBonusPct * 100f)}% Cav/+{Mathf.RoundToInt(townBonuses.courierSpeedBonusPct * 100f)}% Courier");
+            string townStr = townParts.Count > 0 ? $"\n<size=11><color=#8CD97A>Recruit Bonuses: {string.Join("  |  ", townParts)}</color></size>" : string.Empty;
+
             _fiefInfraText.text =
-                $"<b>{fname}:</b> Barracks Lv {barLv} | Archery Lv {arcLv} | Stables Lv {stbLv}   |   <b>Synergies:</b> {bonusStr}";
+                $"<b>{fname}:</b> Bar Lv {barLv} | Arc Lv {arcLv} | Stb Lv {stbLv} | Frg Lv {frgLv} | Flt Lv {fltLv}   |   <b>Synergies:</b> {bonusStr}{townStr}";
 
             if (!_squadNameInput.isFocused)
                 _squadNameInput.SetTextWithoutNotify(_draftLoadout.squadName);
@@ -622,8 +640,27 @@ namespace WarGame.Campaign
                 BloodlinesUIHelper.SetButtonActiveStyle(_secondaryBtns[i], _white, compat && _draftLoadout.secondary == sc);
             }
 
-            // Live Stats Preview
+            // Live Stats Preview (including active town Forge/Fletcher/Stables bonuses for selected class)
             ComputedSquadStats stats = EquipmentDatabase.ComputeStats(_draftLoadout);
+            bool hasPreviewBonus = false;
+            if (_draftLoadout.unitType == UnitType.Infantry && (townBonuses.weaponDamageBonusPct > 0f || townBonuses.armorBonusPct > 0f))
+            {
+                stats.meleeStrength *= 1f + townBonuses.weaponDamageBonusPct;
+                stats.armor *= 1f + townBonuses.armorBonusPct;
+                hasPreviewBonus = true;
+            }
+            else if (_draftLoadout.unitType == UnitType.Archers && (townBonuses.rangedDamageBonusPct > 0f || townBonuses.rangedRangeBonusPct > 0f))
+            {
+                stats.baseStrength *= 1f + townBonuses.rangedDamageBonusPct;
+                stats.attackRange *= 1f + townBonuses.rangedRangeBonusPct;
+                hasPreviewBonus = true;
+            }
+            else if (_draftLoadout.unitType == UnitType.Cavalry && townBonuses.cavalrySpeedBonusPct > 0f)
+            {
+                stats.moveSpeed *= 1f + townBonuses.cavalrySpeedBonusPct;
+                hasPreviewBonus = true;
+            }
+
             _hpPreviewBar.fillAmount = Mathf.Clamp01(stats.maxHP / 160f);
             _armorPreviewBar.fillAmount = Mathf.Clamp01(stats.armor / 90f);
             _orgPreviewBar.fillAmount = Mathf.Clamp01(stats.maxOrg / 135f);
@@ -632,9 +669,10 @@ namespace WarGame.Campaign
             string rangeLine = stats.attackRange > 0.1f
                 ? $"Ranged: {stats.baseStrength:0.#} ({stats.attackRange:0}u, {stats.fireCooldown:0.1}s)"
                 : "Ranged: None (Melee)";
+            string bonusTag = hasPreviewBonus ? "   <color=#8CD97A>[Town Bonus Applied]</color>" : string.Empty;
 
             _statsBodyText.text =
-                $"<b>HP:</b> {stats.maxHP:0}   |   <b>Melee:</b> {stats.meleeStrength:0.#}   |   <b>Charge:</b> {stats.chargeBonus:0.2}x\n" +
+                $"<b>HP:</b> {stats.maxHP:0}   |   <b>Melee:</b> {stats.meleeStrength:0.#}   |   <b>Charge:</b> {stats.chargeBonus:0.2}x{bonusTag}\n" +
                 $"<b>{rangeLine}</b>\n" +
                 $"<b>Armor:</b> {stats.armor:0}   |   <b>AP:</b> {stats.armorPiercing * 100f:0}%   |   <b>Shield:</b> M {stats.shieldBlockMelee * 100f:0}% / R {stats.shieldBlockRanged * 100f:0}%\n" +
                 $"<b>Org:</b> {stats.maxOrg:0}   |   <b>Speed:</b> {stats.moveSpeed:0.1} u/s" +
@@ -817,6 +855,19 @@ namespace WarGame.Campaign
                 case UnitType.Cavalry: return "House Lancers";
                 default: return "Men-at-Arms";
             }
+        }
+
+        private static string FormatOriginBonusTag(CampaignSquadEntry entry)
+        {
+            if (entry == null) return string.Empty;
+            var parts = new List<string>(2);
+            if (entry.weaponDamageBonusPct > 0.001f || entry.armorBonusPct > 0.001f)
+                parts.Add($"+{Mathf.RoundToInt(entry.weaponDamageBonusPct * 100f)}% Dmg/+{Mathf.RoundToInt(entry.armorBonusPct * 100f)}% Arm");
+            if (entry.rangedDamageBonusPct > 0.001f || entry.rangedRangeBonusPct > 0.001f)
+                parts.Add($"+{Mathf.RoundToInt(entry.rangedDamageBonusPct * 100f)}% RDmg/+{Mathf.RoundToInt(entry.rangedRangeBonusPct * 100f)}% Rng");
+            if (entry.cavalrySpeedBonusPct > 0.001f)
+                parts.Add($"+{Mathf.RoundToInt(entry.cavalrySpeedBonusPct * 100f)}% Spd");
+            return parts.Count > 0 ? $"[{string.Join(", ", parts)}]" : string.Empty;
         }
 
         private RectTransform CreateCardRow(Transform parent, string name, float height, bool redOutline)

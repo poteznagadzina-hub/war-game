@@ -199,6 +199,9 @@ namespace WarGame.Campaign
                     seaMult *= 1.15f;
                 if (LordHasStrategicCategory(state, world, lord, StrategicGoodCategory.Naval))
                     seaMult *= 1.20f;
+                float shipyardBonus = GetLordSeaSpeedBonusPct(state, lord);
+                if (shipyardBonus > 0f)
+                    seaMult *= 1.0f + shipyardBonus;
 
                 speed *= seaMult;
             }
@@ -281,6 +284,11 @@ namespace WarGame.Campaign
                 if (LordHasStrategicCategory(state, world, lord, StrategicGoodCategory.Naval))
                 {
                     speed *= 1.20f;
+                }
+                float shipyardBonus = GetLordSeaSpeedBonusPct(state, lord);
+                if (shipyardBonus > 0f)
+                {
+                    speed *= 1.0f + shipyardBonus;
                 }
             }
 
@@ -2789,6 +2797,24 @@ namespace WarGame.Campaign
             }
 
             return active > 0 ? (float)mounted / active : 0f;
+        }
+
+        private static float GetLordSeaSpeedBonusPct(CampaignState state, LordState lord)
+        {
+            if (state == null || lord == null || state.fiefs == null)
+                return 0f;
+
+            float best = 0f;
+            for (int i = 0; i < state.fiefs.Count; i++)
+            {
+                FiefState f = state.fiefs[i];
+                if (f == null || f.ownerLordId != lord.id || f.IsOccupied) continue;
+
+                FiefBuildingBonuses b = BuildingDatabase.ComputeFiefBuildingBonuses(f);
+                if (b.seaSpeedBonusPct > best)
+                    best = b.seaSpeedBonusPct;
+            }
+            return best;
         }
 
         private static bool LordHasStrategicCategory(

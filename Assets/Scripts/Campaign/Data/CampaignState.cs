@@ -295,6 +295,15 @@ namespace WarGame.Campaign
     {
         public SquadLoadout loadout;
         public float hpRatio = 1f;
+
+        // Origin-town recruitment bonuses (flat JsonUtility-compatible; default 0 for legacy saves)
+        public int originFiefId = -1;
+        public float weaponDamageBonusPct;
+        public float armorBonusPct;
+        public float rangedDamageBonusPct;
+        public float rangedRangeBonusPct;
+        public float cavalrySpeedBonusPct;
+        public float courierSpeedBonusPct;
     }
 
     [Serializable]

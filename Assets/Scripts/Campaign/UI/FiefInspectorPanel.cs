@@ -387,20 +387,21 @@ namespace WarGame.Campaign
             {
                 BuildingDefinition def = all[i];
                 int curLv = fief.GetBuildingLevel(def.buildingType);
-                int targetLv = Math.Min(BuildingDatabase.MaxBuildingLevel, curLv + 1);
+                int maxLv = def.MaxLevel;
+                int targetLv = Math.Min(maxLv, curLv + 1);
                 BuildingLevelStats lvStats = def.GetLevel(targetLv);
 
                 int finalCost = Math.Max(10, (int)Math.Round(lvStats.cost * discountMult));
                 int finalDays = Math.Max(1, (int)Math.Round(lvStats.buildDays * discountMult));
 
-                bool maxed = curLv >= BuildingDatabase.MaxBuildingLevel;
+                bool maxed = curLv >= maxLv;
                 bool missingWater = def.requiresWater && !fDef.HasWaterAccess;
                 bool slotsFull = curLv == 0 && builtCount >= maxSlots;
                 bool canAfford = player.gold >= finalCost;
                 bool canBuild = !maxed && !missingWater && !slotsFull && canAfford;
 
                 string costBadge;
-                if (maxed) costBadge = "<color=#8CD97A>[MAX LV 3]</color>";
+                if (maxed) costBadge = $"<color=#8CD97A>[MAX LV {maxLv}]</color>";
                 else if (missingWater) costBadge = "<color=#F05A4A>[Requires Coast or River]</color>";
                 else if (slotsFull) costBadge = "<color=#F05A4A>[All Slots Filled]</color>";
                 else
@@ -819,7 +820,9 @@ namespace WarGame.Campaign
             CongiaFiefDef fDef,
             FiefEconomyBreakdown econ)
         {
-            RectTransform card = CreateSectionCard("EconomyCard", 198f);
+            FiefBuildingBonuses fb = BuildingDatabase.ComputeFiefBuildingBonuses(fief);
+            bool hasExtraBonuses = fb.supplyStockBonus > 0 || fb.seaSpeedBonusPct > 0.005f;
+            RectTransform card = CreateSectionCard("EconomyCard", hasExtraBonuses ? 216f : 198f);
 
             BloodlinesUIHelper.CreateText(card, "Hdr", "Economy & Local Goods", 16, TextAnchor.MiddleLeft,
                 BloodlinesUIHelper.GoldAccent,
@@ -875,12 +878,20 @@ namespace WarGame.Campaign
                 if (econ.recruitDiscountPct > 0.01f) dParts.Add($"Recruit -{Mathf.RoundToInt(econ.recruitDiscountPct * 100f)}%");
                 discNote = $"\n<size=11><color=#7EC4F2>Synergies Active: {string.Join("  |  ", dParts)}</color></size>";
             }
+            string infraNote = string.Empty;
+            if (hasExtraBonuses)
+            {
+                var iParts = new List<string>();
+                if (fb.supplyStockBonus > 0) iParts.Add($"Supply Stock +{fb.supplyStockBonus}");
+                if (fb.seaSpeedBonusPct > 0.005f) iParts.Add($"Sea Speed +{Mathf.RoundToInt(fb.seaSpeedBonusPct * 100f)}%");
+                infraNote = $"\n<size=11><color=#8CD97A>{string.Join("  |  ", iParts)}</color></size>";
+            }
 
             string econBreakdown = fief.IsOccupied
                 ? "<color=#F05A4A>Fief is occupied — generates no monthly income.</color>"
                 : $"Tax <color=#8CD97A>+{econ.taxIncome:0.0}</color>  |  Trade <color=#8CD97A>+{econ.tradeIncome:0.0}</color>  |  Charters <color=#8CD97A>+{econ.charterIncome:0.0}</color>\n" +
                   $"Crown Tithe <color=#E88868>-{econ.crownTithe:0.0}</color>  |  Garrison <color=#E88868>-{econ.garrisonUpkeep:0.0}</color>\n" +
-                  $"<b>Monthly Net: <color={netCol}>{netSign}{econ.netLordIncome:0.0} uncia/mo</color></b>{discNote}";
+                  $"<b>Monthly Net: <color={netCol}>{netSign}{econ.netLordIncome:0.0} uncia/mo</color></b>{discNote}{infraNote}";
 
             BloodlinesUIHelper.CreateText(card, "Breakdown", econBreakdown, 12, TextAnchor.UpperLeft,
                 BloodlinesUIHelper.MainWhite,
@@ -1042,7 +1053,7 @@ namespace WarGame.Campaign
                     cBg.color = new Color(0.15f, 0.13f, 0.12f, 0.92f);
 
                     BloodlinesUIHelper.CreateText(cell.transform, "Name",
-                        $"<b>{def.displayName}</b> <color=#E8C257>Lv {slot.level}</color>", 12, TextAnchor.UpperLeft,
+                        $"<b>{def.displayName}</b> <color=#E8C257>Lv {slot.level}/{def.MaxLevel}</color>", 12, TextAnchor.UpperLeft,
                         BloodlinesUIHelper.MainWhite,
                         new Vector2(0f, 0.56f), new Vector2(1f, 1f), new Vector2(6f, 0f), new Vector2(-28f, -4f),
                         _bodyFont, FontStyle.Bold);
@@ -1068,7 +1079,7 @@ namespace WarGame.Campaign
                     delBtn.button.interactable = !underSiege && !upgradingThis;
 
                     // Upgrade button or MAX badge
-                    if (slot.level < BuildingDatabase.MaxBuildingLevel)
+                    if (slot.level < def.MaxLevel)
                     {
                         BuildingLevelStats nextLv = def.GetLevel(slot.level + 1);
                         int upCost = Math.Max(10, (int)Math.Round(nextLv.cost * discountMult));
@@ -1095,7 +1106,7 @@ namespace WarGame.Campaign
                     }
                     else
                     {
-                        BloodlinesUIHelper.CreateText(cell.transform, "MaxLbl", "<color=#8CD97A>MAX LEVEL (Lv 3)</color>",
+                        BloodlinesUIHelper.CreateText(cell.transform, "MaxLbl", $"<color=#8CD97A>MAX LEVEL (Lv {def.MaxLevel})</color>",
                             11, TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
                             new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(5f, 6f), new Vector2(-5f, 30f),
                             _bodyFont, FontStyle.Bold);
@@ -1385,6 +1396,14 @@ namespace WarGame.Campaign
             if (s.maxGarrisonBonus > 0) parts.Add($"+{s.maxGarrisonBonus} Gar");
             if (s.defenseBonus > 0f) parts.Add($"+{Mathf.RoundToInt(s.defenseBonus * 100f)}% Fort");
             if (s.travelSpeedBonus > 0f) parts.Add($"+{Mathf.RoundToInt(s.travelSpeedBonus * 100f)}% Speed");
+            if (s.cavalrySpeedBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.cavalrySpeedBonusPct * 100f)}% Cav Speed");
+            if (s.courierSpeedBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.courierSpeedBonusPct * 100f)}% Courier Speed");
+            if (s.weaponDamageBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.weaponDamageBonusPct * 100f)}% Melee Dmg");
+            if (s.armorBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.armorBonusPct * 100f)}% Armor");
+            if (s.rangedDamageBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.rangedDamageBonusPct * 100f)}% Ranged Dmg");
+            if (s.rangedRangeBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.rangedRangeBonusPct * 100f)}% Range");
+            if (s.seaSpeedBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.seaSpeedBonusPct * 100f)}% Sea Speed");
+            if (s.supplyStockBonus > 0) parts.Add($"+{s.supplyStockBonus} Supply Stock");
             if (s.unlocksArchers) parts.Add("Unlocks Archers");
             if (s.unlocksCavalry) parts.Add("Unlocks Cavalry");
             if (s.unlocksHeavyArmor) parts.Add("Unlocks Plate");

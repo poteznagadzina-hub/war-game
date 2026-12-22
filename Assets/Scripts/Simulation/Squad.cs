@@ -14,7 +14,8 @@ namespace WarGame
         public Faction Faction { get; }
         public UnitArchetype Archetype { get; }
         public SquadLoadout Loadout { get; }
-        public ComputedSquadStats Stats { get; }
+        public ComputedSquadStats Stats { get; private set; }
+        public Campaign.SquadOriginBonuses OriginBonuses { get; private set; }
 
         public float CurrentHP { get; private set; }
         public float CurrentOrg { get; private set; }
@@ -175,6 +176,39 @@ namespace WarGame
 
             int prefixLen = a.SplitLineage.Length - 1;
             return string.CompareOrdinal(a.SplitLineage, 0, b.SplitLineage, 0, prefixLen) == 0;
+        }
+
+        public void ApplyOriginBonuses(Campaign.SquadOriginBonuses bonuses)
+        {
+            OriginBonuses = bonuses;
+            if (!bonuses.HasAny) return;
+
+            ComputedSquadStats s = Stats;
+            if (bonuses.weaponDamageBonusPct > 0.0001f)
+            {
+                s.meleeStrength *= 1f + bonuses.weaponDamageBonusPct;
+                if (Archetype != null) Archetype.meleeStrength = s.meleeStrength;
+            }
+            if (bonuses.armorBonusPct > 0.0001f)
+            {
+                s.armor *= 1f + bonuses.armorBonusPct;
+            }
+            if (bonuses.rangedDamageBonusPct > 0.0001f && s.attackRange > 0.1f)
+            {
+                s.baseStrength *= 1f + bonuses.rangedDamageBonusPct;
+                if (Archetype != null) Archetype.baseStrength = s.baseStrength;
+            }
+            if (bonuses.rangedRangeBonusPct > 0.0001f && s.attackRange > 0.1f)
+            {
+                s.attackRange *= 1f + bonuses.rangedRangeBonusPct;
+                if (Archetype != null) Archetype.attackRange = s.attackRange;
+            }
+            if (bonuses.cavalrySpeedBonusPct > 0.0001f && s.isMounted)
+            {
+                s.moveSpeed *= 1f + bonuses.cavalrySpeedBonusPct;
+                if (Archetype != null) Archetype.moveSpeed = s.moveSpeed;
+            }
+            Stats = s;
         }
 
         private static UnitArchetype CreateRuntimeArchetype(SquadLoadout loadout, ComputedSquadStats s)
