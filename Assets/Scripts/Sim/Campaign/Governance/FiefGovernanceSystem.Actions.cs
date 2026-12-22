@@ -34,9 +34,9 @@ namespace WarGame.Campaign
                 reason = "Invalid lord or fief.";
                 return false;
             }
-            if (fief.ownerLordId != lordId)
+            if (!DynastySystem.CanManageFief(state, lordId, fief))
             {
-                reason = "You do not own this fief.";
+                reason = "You do not own or co-govern this fief.";
                 return false;
             }
             if (fief.IsOccupied)
@@ -168,9 +168,9 @@ namespace WarGame.Campaign
                 reason = "Invalid lord or fief.";
                 return false;
             }
-            if (fief.ownerLordId != lordId)
+            if (!DynastySystem.CanManageFief(state, lordId, fief))
             {
-                reason = "You do not own this fief.";
+                reason = "You do not own or co-govern this fief.";
                 return false;
             }
             if (fief.IsOccupied || (fief.siege != null && fief.siege.active))
@@ -231,9 +231,9 @@ namespace WarGame.Campaign
                 reason = "Invalid lord or fief.";
                 return false;
             }
-            if (fief.ownerLordId != lordId)
+            if (!DynastySystem.CanManageFief(state, lordId, fief))
             {
-                reason = "You do not own this fief.";
+                reason = "You do not own or co-govern this fief.";
                 return false;
             }
             if (fief.IsOccupied || (fief.siege != null && fief.siege.active))
@@ -294,9 +294,9 @@ namespace WarGame.Campaign
                 reason = "Fief not found.";
                 return false;
             }
-            if (fief.ownerLordId != lordId)
+            if (!DynastySystem.CanManageFief(state, lordId, fief))
             {
-                reason = "You do not own this fief.";
+                reason = "You do not own or co-govern this fief.";
                 return false;
             }
             if (fief.IsOccupied)
@@ -314,7 +314,7 @@ namespace WarGame.Campaign
         {
             if (state == null) return false;
             FiefState fief = state.GetFief(fiefId);
-            if (fief == null || fief.ownerLordId != lordId) return false;
+            if (fief == null || !DynastySystem.CanManageFief(state, lordId, fief)) return false;
             fief.stewardAutoManage = enabled;
             return true;
         }
@@ -424,7 +424,7 @@ namespace WarGame.Campaign
                 reason = "Cannot recruit from an occupied or besieged fief.";
                 return false;
             }
-            if (fief.ownerLordId != lordId && fief.ownerKingdomId != lord.kingdomId)
+            if (!DynastySystem.CanManageFief(state, lordId, fief) && fief.ownerKingdomId != lord.kingdomId)
             {
                 reason = "You can only recruit in your own or allied kingdom fiefs.";
                 return false;
@@ -518,7 +518,7 @@ namespace WarGame.Campaign
                 reason = "Cannot reinforce in an occupied or besieged fief.";
                 return false;
             }
-            if (fief.ownerLordId != lordId && fief.ownerKingdomId != lord.kingdomId)
+            if (!DynastySystem.CanManageFief(state, lordId, fief) && fief.ownerKingdomId != lord.kingdomId)
             {
                 reason = "Must reinforce at a friendly fief.";
                 return false;
@@ -595,9 +595,9 @@ namespace WarGame.Campaign
                 reason = "Invalid lord or fief.";
                 return false;
             }
-            if (fief.ownerLordId != lordId)
+            if (!DynastySystem.CanManageFief(state, lordId, fief))
             {
-                reason = "You do not own this fief.";
+                reason = "You do not own or co-govern this fief.";
                 return false;
             }
             if (fief.IsOccupied || (fief.siege != null && fief.siege.active))

@@ -11,3 +11,4 @@
 | `BattleBridge/` | `BattleEncounterModal` | `BattleBridge/` |
 | `Economy/` | `EconomyLedgerUI.*`, `TreasuryFiscalUI.*` | `Economy/` |
 | `Logistics/` | `LogisticsControlsUI` | `Logistics/` |
+| `Dynasty/` | `DynastyCourtUI.*` | `Dynasty/` |

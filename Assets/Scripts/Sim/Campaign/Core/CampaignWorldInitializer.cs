@@ -366,6 +366,9 @@ namespace WarGame.Campaign
             // 6b. Initialize full living economy (69 markets x 71 goods, routes, fief economies, fiscals)
             EconomyInitializer.Initialize(world, state, rng);
 
+            // 6c. Initialize multi-generational Dynasty, Family Trees, traits & court bonds for all Great Houses
+            DynastyInitializer.Initialize(state, rng);
+
             // 7. Chronicle opening entries
             string startFiefName = chosenFiefDef != null ? chosenFiefDef.DisplayName : "your domain";
             string kingdomLabel = chosenKingdom != null ? chosenKingdom.fullName : "Congia";

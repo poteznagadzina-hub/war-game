@@ -182,6 +182,9 @@ namespace WarGame.Campaign
             // 4. Diplomacy, Wars, Warscore, Reparations, Trade & AI Treaties
             DiplomacyTradeSystem.DailyTick(State, World, Rng, HandleFiefAnnexed);
 
+            // 4b. Dynasty: Aging, births, betrothals, succession, secret discovery & plots
+            DynastySystem.DailyTick(State, World, Rng);
+
             // 5. Armies, Path Movement (when stepping by day), Clashes, Sieges & Strategic AI
             CampaignArmySystem.DailyTick(
                 State,

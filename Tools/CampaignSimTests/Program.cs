@@ -91,6 +91,9 @@ namespace CampaignSimTests
                 // Logistics: Supplies, stationed exemption, trade-pact buying, plundering, save/load
                 LogisticsTests.Register(Run, () => _world);
 
+                // Dynasty, Family Tree, Bonds, Marriages/Divorce, Spouse Fiefs, Balls, Intrigue & Succession
+                DynastyTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

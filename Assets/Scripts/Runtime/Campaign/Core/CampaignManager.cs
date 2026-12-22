@@ -37,6 +37,7 @@ namespace WarGame.Campaign
         public BattleEncounterModal EncounterModal { get; private set; }
         public EconomyLedgerUI EconomyUI { get; private set; }
         public TreasuryFiscalUI TreasuryUI { get; private set; }
+        public DynastyCourtUI DynastyUI { get; private set; }
 
         private BattleHUD _battleHud;
         private CampaignBattleContext _activeTacticalBattleCtx;
@@ -176,6 +177,9 @@ namespace WarGame.Campaign
             TreasuryUI = gameObject.AddComponent<TreasuryFiscalUI>();
             TreasuryUI.Initialize(canvasRoot, theme, this);
 
+            DynastyUI = gameObject.AddComponent<DynastyCourtUI>();
+            DynastyUI.Initialize(canvasRoot, theme, this);
+
             _isInitialized = true;
         }
 
@@ -223,6 +227,9 @@ namespace WarGame.Campaign
                     if ((PoliticsUI != null && PoliticsUI.IsOpen) ||
                         (DiplomacyUI != null && DiplomacyUI.IsOpen) ||
                         (WarhostUI != null && WarhostUI.IsOpen) ||
+                        (EconomyUI != null && EconomyUI.IsOpen) ||
+                        (TreasuryUI != null && TreasuryUI.IsOpen) ||
+                        (DynastyUI != null && DynastyUI.IsOpen) ||
                         (FiefPanel != null && FiefPanel.IsOpen))
                     {
                         CloseAllModals();
