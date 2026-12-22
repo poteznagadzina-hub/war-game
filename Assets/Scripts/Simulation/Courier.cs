@@ -25,6 +25,7 @@ namespace WarGame
         public bool WasIntercepted { get; set; }
         public float DispatchTime { get; }
         public float EstimatedArrivalTime { get; set; }
+        public float NextRepathTime { get; set; }
 
         // Optional attached scene visual
         public GameObject VisualRoot;

@@ -7,8 +7,10 @@ namespace WarGame
     /// Represents a medieval tactical squad (Infantry, Archers, Cavalry, or Commander)
     /// in continuous 2D space with HP, Strength, Organisation, facing arcs, and autonomous stance behavior.
     /// </summary>
-    public class Squad
+    public partial class Squad
     {
+        public const float TacticalMoveSpeedScale = 0.60f;
+
         public int SquadId { get; }
         public string SquadName { get; }
         public Faction Faction { get; }
@@ -242,6 +244,10 @@ namespace WarGame
 
             Waypoints.Clear();
             ResetWaypointProgress();
+            if (InitializeAreaOrder(order, map))
+            {
+                return;
+            }
             if (order.customWaypoints != null && order.customWaypoints.Length > 0)
             {
                 if (map != null && map.Nav != null && map.FineGrid != null)
@@ -423,6 +429,7 @@ namespace WarGame
             ResetWaypointProgress();
             TargetEnemyId = -1;
             PendingMergePartnerId = -1;
+            ClearAreaOrderState();
         }
 
         public float ComputeEffectiveStrength(bool isRanged, Squad target, BattlefieldMap map)
@@ -704,9 +711,13 @@ namespace WarGame
         {
             BattlefieldMap map = mgr.Map;
 
-            // Advance stance auto-aggro if no waypoint or near visible enemy
+            // Area orders (Search & Destroy / Area Protection) or Advance stance auto-aggro
             Squad aggroEnemy = null;
-            if (ActiveStance == OrderStance.Advance)
+            if (ActiveAreaPhase != AreaOrderPhase.None)
+            {
+                aggroEnemy = UpdateAreaOrderAndPickTarget(dt, mgr);
+            }
+            else if (ActiveStance == OrderStance.Advance)
             {
                 if (TargetEnemyId >= 0)
                 {
@@ -778,7 +789,7 @@ namespace WarGame
 
                     ComputeSteeringStep(
                         Position, HeadingDeg, moveTarget,
-                        Archetype.moveSpeed, Archetype.turnSpeedDeg, terrainMult, dt,
+                        Archetype.moveSpeed * TacticalMoveSpeedScale, Archetype.turnSpeedDeg, terrainMult, dt,
                         out float newHeading, out Vector2 moveDelta, out float angleDiff);
                     HeadingDeg = newHeading;
 
@@ -961,7 +972,7 @@ namespace WarGame
                 float terrainMult = map != null ? map.GetMovementMultiplier(Position, Position + Forward * 0.5f, this) : 1f;
                 ComputeSteeringStep(
                     Position, HeadingDeg, goal,
-                    Archetype.moveSpeed * 1.25f, Archetype.turnSpeedDeg * 1.4f, terrainMult, dt,
+                    Archetype.moveSpeed * TacticalMoveSpeedScale * 1.25f, Archetype.turnSpeedDeg * 1.4f, terrainMult, dt,
                     out float newHeading, out Vector2 moveDelta, out _);
                 HeadingDeg = newHeading;
 

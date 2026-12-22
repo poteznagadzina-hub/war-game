@@ -122,6 +122,16 @@ namespace WarGame
     {
         MoveOrAttack,
         Split,
-        Merge
+        Merge,
+        SearchAndDestroy,
+        AreaProtection
+    }
+
+    public enum AreaOrderPhase
+    {
+        None,
+        TransitToArea,
+        ActiveInArea,
+        Returning
     }
 }

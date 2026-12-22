@@ -11,6 +11,7 @@ namespace WarGame
     public class BattleInputController : MonoBehaviour
     {
         public OrderStance ActiveStance { get; set; } = OrderStance.Hold;
+        public SquadOrderType ActiveAreaOrderMode { get; set; } = SquadOrderType.MoveOrAttack;
         public Vector2 MouseWorldPos { get; private set; }
 
         private bool _isLeftDragging;
@@ -22,10 +23,13 @@ namespace WarGame
         private Vector2 _rightStartWorld;
         private int _rightTargetEnemyId = -1;
         private bool _isDrawingCustomPath;
+        private bool _isDrawingArea;
         private readonly List<Vector2> _drawnPath = new List<Vector2>(64);
+        private readonly List<Vector2> _drawnArea = new List<Vector2>(64);
 
         private LineRenderer _boxSelectLine;
         private LineRenderer _facingDragLine;
+        private LineRenderer _areaDrawLine;
         private SpriteRenderer _facingDragGhost;
 
         public void Initialize()
@@ -34,6 +38,9 @@ namespace WarGame
             _boxSelectLine.loop = true;
 
             _facingDragLine = CreateOverlayLine("FacingDragLine", new Color(1f, 0.88f, 0.35f, 0.92f), 0.18f, 40);
+
+            _areaDrawLine = CreateOverlayLine("AreaDrawLine", new Color(0.95f, 0.45f, 0.25f, 0.92f), 0.20f, 41);
+            _areaDrawLine.loop = true;
 
             GameObject ghost = new GameObject("FacingDragGhost");
             ghost.transform.SetParent(transform, false);
@@ -76,12 +83,15 @@ namespace WarGame
             {
                 _boxSelectLine.enabled = false;
                 _facingDragLine.enabled = false;
+                if (_areaDrawLine != null) _areaDrawLine.enabled = false;
                 _facingDragGhost.gameObject.SetActive(false);
                 _isLeftDragging = false;
                 _isRightDragging = false;
                 _isDrawingCustomPath = false;
+                _isDrawingArea = false;
                 _deployDraggedSquad = null;
                 _drawnPath.Clear();
+                _drawnArea.Clear();
                 return;
             }
 
@@ -102,9 +112,28 @@ namespace WarGame
             {
                 mgr.IsPaused = !mgr.IsPaused;
             }
-            if (Input.GetKeyDown(KeyCode.Alpha1)) ActiveStance = OrderStance.Hold;
-            if (Input.GetKeyDown(KeyCode.Alpha2)) ActiveStance = OrderStance.Advance;
-            if (Input.GetKeyDown(KeyCode.Alpha3)) ActiveStance = OrderStance.Retreat;
+            if (Input.GetKeyDown(KeyCode.Alpha1)) { ActiveStance = OrderStance.Hold; ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; }
+            if (Input.GetKeyDown(KeyCode.Alpha2)) { ActiveStance = OrderStance.Advance; ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; }
+            if (Input.GetKeyDown(KeyCode.Alpha3)) { ActiveStance = OrderStance.Retreat; ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; }
+            if (Input.GetKeyDown(KeyCode.Alpha4) && mgr.Phase == BattlePhase.Battle)
+            {
+                ActiveAreaOrderMode = ActiveAreaOrderMode == SquadOrderType.SearchAndDestroy
+                    ? SquadOrderType.MoveOrAttack
+                    : SquadOrderType.SearchAndDestroy;
+            }
+            if (Input.GetKeyDown(KeyCode.Alpha5) && mgr.Phase == BattlePhase.Battle)
+            {
+                ActiveAreaOrderMode = ActiveAreaOrderMode == SquadOrderType.AreaProtection
+                    ? SquadOrderType.MoveOrAttack
+                    : SquadOrderType.AreaProtection;
+            }
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                ActiveAreaOrderMode = SquadOrderType.MoveOrAttack;
+                _isDrawingArea = false;
+                _drawnArea.Clear();
+                if (_areaDrawLine != null) _areaDrawLine.enabled = false;
+            }
             if (Input.GetKeyDown(KeyCode.X)) mgr.RequestSplitSelectedSquads();
             if (Input.GetKeyDown(KeyCode.M)) mgr.RequestMergeSelectedSquads();
         }
@@ -184,6 +213,27 @@ namespace WarGame
                 _rightStartWorld = MouseWorldPos;
                 _rightTargetEnemyId = -1;
 
+                bool areaModeActive = mgr.Phase == BattlePhase.Battle &&
+                                      (ActiveAreaOrderMode == SquadOrderType.SearchAndDestroy ||
+                                       ActiveAreaOrderMode == SquadOrderType.AreaProtection);
+                if (areaModeActive)
+                {
+                    _isDrawingArea = true;
+                    _drawnArea.Clear();
+                    _drawnArea.Add(_rightStartWorld);
+                    _isDrawingCustomPath = false;
+                    _drawnPath.Clear();
+                    if (_areaDrawLine != null)
+                    {
+                        Color col = ActiveAreaOrderMode == SquadOrderType.SearchAndDestroy
+                            ? new Color(0.96f, 0.45f, 0.25f, 0.92f)
+                            : new Color(0.32f, 0.85f, 0.92f, 0.92f);
+                        _areaDrawLine.startColor = col;
+                        _areaDrawLine.endColor = col;
+                    }
+                    return;
+                }
+
                 if (mgr.Phase == BattlePhase.Battle)
                 {
                     SquadReport enemyRep = FindEnemyReportAt(mgr, _rightStartWorld);
@@ -206,6 +256,17 @@ namespace WarGame
 
             if (_isRightDragging && Input.GetMouseButton(1))
             {
+                if (_isDrawingArea)
+                {
+                    Vector2 lastPt = _drawnArea[_drawnArea.Count - 1];
+                    if (Vector2.Distance(MouseWorldPos, lastPt) >= 1.2f && _drawnArea.Count < 64)
+                    {
+                        _drawnArea.Add(MouseWorldPos);
+                    }
+                    UpdateAreaDrawPreview(_drawnArea, _rightStartWorld, MouseWorldPos);
+                    return;
+                }
+
                 if (_isDrawingCustomPath)
                 {
                     Vector2 lastPt = _drawnPath[_drawnPath.Count - 1];
@@ -273,8 +334,29 @@ namespace WarGame
             if (_isRightDragging && Input.GetMouseButtonUp(1))
             {
                 _facingDragLine.enabled = false;
+                if (_areaDrawLine != null) _areaDrawLine.enabled = false;
                 _facingDragGhost.gameObject.SetActive(false);
                 _isRightDragging = false;
+
+                if (_isDrawingArea)
+                {
+                    if (_drawnArea.Count > 0 && Vector2.Distance(MouseWorldPos, _drawnArea[_drawnArea.Count - 1]) >= 0.4f)
+                        _drawnArea.Add(MouseWorldPos);
+
+                    List<Vector2> finalPoly = FinalizeDrawnArea(_drawnArea, _rightStartWorld, MouseWorldPos);
+                    if (finalPoly.Count >= 3)
+                    {
+                        mgr.IssuePlayerAreaOrders(mgr.SelectedSquads, ActiveAreaOrderMode, finalPoly);
+                        if (!Input.GetKey(KeyCode.LeftShift) && !Input.GetKey(KeyCode.RightShift))
+                        {
+                            ActiveAreaOrderMode = SquadOrderType.MoveOrAttack;
+                        }
+                    }
+
+                    _isDrawingArea = false;
+                    _drawnArea.Clear();
+                    return;
+                }
 
                 if (_isDrawingCustomPath)
                 {
@@ -334,6 +416,91 @@ namespace WarGame
                     mgr.IssuePlayerOrders(mgr.SelectedSquads, _rightStartWorld, facingDeg, hasCustomFacing, stanceToUse, _rightTargetEnemyId);
                 }
             }
+        }
+
+        private void UpdateAreaDrawPreview(List<Vector2> raw, Vector2 start, Vector2 current)
+        {
+            if (_areaDrawLine == null) return;
+            float span = Vector2.Distance(start, current);
+            if (raw.Count < 3 && span < 1.2f)
+            {
+                _areaDrawLine.enabled = false;
+                return;
+            }
+
+            List<Vector2> preview = FinalizeDrawnArea(raw, start, current);
+            if (preview.Count < 3)
+            {
+                _areaDrawLine.enabled = false;
+                return;
+            }
+
+            _areaDrawLine.enabled = true;
+            _areaDrawLine.positionCount = preview.Count;
+            for (int i = 0; i < preview.Count; i++)
+            {
+                _areaDrawLine.SetPosition(i, new Vector3(preview[i].x, preview[i].y, -0.45f));
+            }
+        }
+
+        private static List<Vector2> FinalizeDrawnArea(List<Vector2> raw, Vector2 start, Vector2 end)
+        {
+            var result = new List<Vector2>(32);
+            if (raw == null || raw.Count == 0) return result;
+
+            // Compute signed polygon area to tell a freehand loop apart from a straight box-drag
+            float signedArea = 0f;
+            if (raw.Count >= 3)
+            {
+                for (int i = 0; i < raw.Count; i++)
+                {
+                    Vector2 a = raw[i];
+                    Vector2 b = raw[(i + 1) % raw.Count];
+                    signedArea += a.x * b.y - b.x * a.y;
+                }
+                signedArea = Mathf.Abs(signedArea) * 0.5f;
+            }
+
+            if (raw.Count >= 4 && signedArea >= 14f)
+            {
+                Vector2 last = raw[0];
+                result.Add(last);
+                for (int i = 1; i < raw.Count; i++)
+                {
+                    if (result.Count >= 28) break;
+                    if (Vector2.Distance(raw[i], last) >= 1.8f)
+                    {
+                        result.Add(raw[i]);
+                        last = raw[i];
+                    }
+                }
+                if (result.Count >= 3) return result;
+                result.Clear();
+            }
+
+            // Fallback: build a neat rectangle spanning start-to-end (with minimum radius 3.0u)
+            float minX = Mathf.Min(start.x, end.x);
+            float maxX = Mathf.Max(start.x, end.x);
+            float minY = Mathf.Min(start.y, end.y);
+            float maxY = Mathf.Max(start.y, end.y);
+            if (maxX - minX < 6.0f)
+            {
+                float cx = (minX + maxX) * 0.5f;
+                minX = cx - 3.0f;
+                maxX = cx + 3.0f;
+            }
+            if (maxY - minY < 6.0f)
+            {
+                float cy = (minY + maxY) * 0.5f;
+                minY = cy - 3.0f;
+                maxY = cy + 3.0f;
+            }
+
+            result.Add(new Vector2(minX, minY));
+            result.Add(new Vector2(maxX, minY));
+            result.Add(new Vector2(maxX, maxY));
+            result.Add(new Vector2(minX, maxY));
+            return result;
         }
 
         private static List<Vector2> SimplifyCustomPath(List<Vector2> raw, Vector2 squadPos)

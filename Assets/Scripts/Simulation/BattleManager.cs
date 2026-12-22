@@ -985,6 +985,76 @@ namespace WarGame
             }
         }
 
+        public void IssuePlayerAreaOrders(List<Squad> selected, SquadOrderType areaOrderType, List<Vector2> areaVertices)
+        {
+            if (Phase != BattlePhase.Battle || selected == null || selected.Count == 0) return;
+            if (areaOrderType != SquadOrderType.SearchAndDestroy && areaOrderType != SquadOrderType.AreaProtection) return;
+            if (areaVertices == null || areaVertices.Count < 3) return;
+
+            Vector2[] poly = areaVertices.ToArray();
+            Vector2 center = Squad.ComputePolygonCentroid(poly);
+            float radius = Mathf.Max(2.5f, Squad.ComputePolygonRadius(poly, center));
+
+            Vector2 baseAnchor = Map != null ? Map.ClampToMapAndPassable(center, center) : center;
+            if (Map != null && !Map.IsPassable(baseAnchor))
+            {
+                baseAnchor = Map.FindOpenGround(center, Mathf.Max(4f, radius));
+            }
+
+            Squad playerCmd = GetCommander(Faction.Player);
+            bool cmdAlive = playerCmd != null && playerCmd.IsAlive && playerCmd.State != SquadState.Routing;
+            string modeName = areaOrderType == SquadOrderType.SearchAndDestroy ? "Search & Destroy" : "Area Protection";
+            OrderStance stance = areaOrderType == SquadOrderType.SearchAndDestroy ? OrderStance.Advance : OrderStance.Hold;
+
+            int count = selected.Count;
+            for (int i = 0; i < count; i++)
+            {
+                Squad s = selected[i];
+                if (s == null || s.Faction != Faction.Player || !s.IsAlive || s.State == SquadState.Routing)
+                    continue;
+
+                Vector2 toArea = baseAnchor - s.Position;
+                float facingDeg = toArea.sqrMagnitude > 0.01f ? Mathf.Atan2(toArea.y, toArea.x) * Mathf.Rad2Deg : s.HeadingDeg;
+                float rad = facingDeg * Mathf.Deg2Rad;
+                Vector2 right = new Vector2(Mathf.Sin(rad), -Mathf.Cos(rad));
+                float lateralOffset = count > 1 ? (i - (count - 1) * 0.5f) * 4.5f : 0f;
+
+                Vector2 candidateAnchor = baseAnchor + right * lateralOffset;
+                if (!Squad.IsPointInArea(candidateAnchor, poly, center, radius, 0.5f))
+                    candidateAnchor = baseAnchor;
+                Vector2 slotAnchor = Map != null ? Map.ClampToMapAndPassable(candidateAnchor, baseAnchor) : candidateAnchor;
+
+                SquadOrder order = new SquadOrder
+                {
+                    orderId = Couriers.AllocateOrderId(),
+                    orderType = areaOrderType,
+                    destination = slotAnchor,
+                    targetFacingDeg = facingDeg,
+                    hasCustomFacing = true,
+                    stance = stance,
+                    targetEnemyId = -1,
+                    areaVertices = (Vector2[])poly.Clone(),
+                    areaCenter = center,
+                    areaRadius = radius
+                };
+
+                if (s.Archetype.unitType == UnitType.Commander)
+                {
+                    s.ApplyOrder(order, Map);
+                    LogDispatch($"Commander executing {modeName}.", new Color(0.98f, 0.90f, 0.55f));
+                }
+                else
+                {
+                    if (!cmdAlive)
+                    {
+                        LogDispatch("Cannot dispatch courier — Commander is incapacitated!", new Color(0.95f, 0.38f, 0.32f));
+                        continue;
+                    }
+                    Couriers.DispatchOrder(Faction.Player, playerCmd, s, order, this);
+                }
+            }
+        }
+
         public bool CanSplitSquad(Squad s, out string reason)
         {
             if (Skills == null || Skills.GetMaxSplitGeneration() <= 0)
