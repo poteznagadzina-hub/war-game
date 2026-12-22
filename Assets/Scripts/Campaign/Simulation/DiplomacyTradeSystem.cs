@@ -136,6 +136,29 @@ namespace WarGame.Campaign
             return GetDefaultTariffForStance(GetRelation(state, fromKingdomId, toKingdomId));
         }
 
+        public static bool HasActiveTradeAgreement(CampaignState state, int kingdomA, int kingdomB)
+        {
+            if (state == null || kingdomA <= 0 || kingdomB <= 0 || kingdomA == kingdomB)
+                return false;
+
+            if (AreAtWar(state, kingdomA, kingdomB))
+                return false;
+
+            KingdomState ka = state.GetKingdom(kingdomA);
+            KingdomState kb = state.GetKingdom(kingdomB);
+            KingdomTariffEntry ta = ka != null ? ka.GetTariff(kingdomB) : null;
+            KingdomTariffEntry tb = kb != null ? kb.GetTariff(kingdomA) : null;
+            KingdomTradeDeal deal = state.GetTradeDeal(kingdomA, kingdomB);
+
+            if ((deal != null && deal.isEmbargo) ||
+                (ta != null && ta.embargo) ||
+                (tb != null && tb.embargo))
+                return false;
+
+            return deal != null && deal.isTradePact &&
+                   (deal.expiresOnDay < 0 || deal.expiresOnDay > state.totalDays);
+        }
+
         public static WarState FindActiveWarBetween(CampaignState state, int kingdomA, int kingdomB)
         {
             if (state == null || state.wars == null || kingdomA <= 0 || kingdomB <= 0 || kingdomA == kingdomB)

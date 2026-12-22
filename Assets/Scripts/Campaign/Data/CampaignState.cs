@@ -240,6 +240,7 @@ namespace WarGame.Campaign
         public int maxGarrison;
         public bool stewardAutoManage;
         public int lastInvestmentDay = -999;
+        public int lastPlunderedDay = -999;
         public List<BuildingSlotState> buildings = new List<BuildingSlotState>();
         public bool hasActiveConstruction;
         public ConstructionOrder activeConstruction = new ConstructionOrder();
@@ -334,6 +335,8 @@ namespace WarGame.Campaign
         public float repathTimerDays;
         public float battleImmunityDays;
         public float rebuildDaysRemaining;
+        public float supplies = 100f;
+        public float maxSupplies = 100f;
 
         public bool HasActiveWaypoints => waypoints != null && waypointIndex < waypoints.Count;
 

@@ -176,10 +176,12 @@ namespace WarGame.Campaign
 
                     BuildBuildingSlotsCard(state, world, fief, fDef, player, econ, underSiege);
                     BuildInvestmentsCard(state, world, fief, player, underSiege);
+                    LogisticsControlsUI.BuildFiefLogisticsCard(_bodyContent, state, world, fief, player, _theme, _white, _bodyFont, _manager);
                     BuildPlayerShortcutsCard(fief, player);
                 }
                 else
                 {
+                    LogisticsControlsUI.BuildFiefLogisticsCard(_bodyContent, state, world, fief, player, _theme, _white, _bodyFont, _manager);
                     BuildForeignActionsCard(state, fief, player, ownerKingdom);
                     BuildForeignStructuresIntelCard(fief);
                 }
@@ -613,6 +615,14 @@ namespace WarGame.Campaign
                     bool armyHere = player.army != null && player.army.currentFiefId == fief.fiefId && !player.army.isMoving;
                     h = h * 31 + (armyHere ? 1 : 0);
                     h = h * 31 + (int)DiplomacyTradeSystem.GetRelation(state, player.kingdomId, fief.ownerKingdomId);
+                    h = h * 31 + (DiplomacyTradeSystem.HasActiveTradeAgreement(state, player.kingdomId, fief.EffectiveControllerKingdomId) ? 1 : 0);
+                    h = h * 31 + (fief.lastPlunderedDay + LogisticsSystem.PlunderCooldownDays > state.totalDays ? 1 : 0);
+                    if (player.army != null)
+                    {
+                        h = h * 31 + (int)Math.Floor(player.army.supplies);
+                        h = h * 31 + (player.army.supplies >= player.army.maxSupplies - 0.01f ? 1 : 0);
+                        h = h * 31 + (player.army.isMoving ? 1 : 0);
+                    }
                 }
 
                 return h;

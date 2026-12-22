@@ -45,7 +45,8 @@ foreach ($rel in $coreProdFiles) {
 # Automatically include pure-C# campaign Data and Simulation scripts once authored
 $campaignDirs = @(
     "Assets\Scripts\Campaign\Data",
-    "Assets\Scripts\Campaign\Simulation"
+    "Assets\Scripts\Campaign\Simulation",
+    "Assets\Scripts\Sim\Campaign\Logistics"
 )
 foreach ($dirRel in $campaignDirs) {
     $dirFull = Join-Path $WorkspaceRoot $dirRel

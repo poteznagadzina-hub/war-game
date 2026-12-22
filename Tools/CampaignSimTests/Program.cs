@@ -85,6 +85,9 @@ namespace CampaignSimTests
                 // Wave U1 & U2: 4K Atlas, CGRD Terrain Grid, Smooth Free-Roaming, Ports-Only Sea, Local-Tile Battlefields
                 UpgradeWaveTests.Register(Run, () => _world);
 
+                // Logistics: Supplies, stationed exemption, trade-pact buying, plundering, save/load
+                LogisticsTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;
