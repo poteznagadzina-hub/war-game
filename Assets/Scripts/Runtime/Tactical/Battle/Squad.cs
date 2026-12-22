@@ -9,6 +9,8 @@ namespace WarGame
     /// </summary>
     public partial class Squad
     {
+        public const float TacticalMoveSpeedScale = 0.60f;
+
         public int SquadId { get; }
         public string SquadName { get; }
         public Faction Faction { get; }
@@ -276,6 +278,10 @@ namespace WarGame
 
             Waypoints.Clear();
             ResetWaypointProgress();
+            if (InitializeAreaOrder(order, map))
+            {
+                return;
+            }
             if (order.customWaypoints != null && order.customWaypoints.Length > 0)
             {
                 if (map != null && map.Nav != null && map.FineGrid != null)
@@ -457,6 +463,7 @@ namespace WarGame
             ResetWaypointProgress();
             TargetEnemyId = -1;
             PendingMergePartnerId = -1;
+            ClearAreaOrderState();
         }
 
         public float ComputeEffectiveStrength(bool isRanged, Squad target, BattlefieldMap map)

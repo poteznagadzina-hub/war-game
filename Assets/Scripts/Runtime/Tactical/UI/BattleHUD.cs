@@ -57,6 +57,8 @@ namespace WarGame
         private StyledButton _stanceHoldBtn;
         private StyledButton _stanceAdvBtn;
         private StyledButton _stanceRetBtn;
+        private StyledButton _areaSdBtn;
+        private StyledButton _areaProtectBtn;
         private GameObject _startBattleBtnObj;
 
         // Right Panel
@@ -392,17 +394,37 @@ namespace WarGame
                 new Vector2(0.42f, 0.12f), new Vector2(0.515f, 0.48f), Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.RequestMergeSelectedSquads());
 
-            _stanceHoldBtn = BloodlinesUIHelper.CreateButton(bar, "StanceHold", "[1] Move / Hold", 15, _bodyFont, b1, _white, false,
-                new Vector2(0.53f, 0.16f), new Vector2(0.675f, 0.84f), Vector2.zero, Vector2.zero,
-                () => { if (_input != null) _input.ActiveStance = OrderStance.Hold; });
+            _stanceHoldBtn = BloodlinesUIHelper.CreateButton(bar, "StanceHold", "[1] Move / Hold", 14, _bodyFont, b1, _white, false,
+                new Vector2(0.53f, 0.52f), new Vector2(0.675f, 0.88f), Vector2.zero, Vector2.zero,
+                () => { if (_input != null) { _input.ActiveStance = OrderStance.Hold; _input.ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; } });
 
-            _stanceAdvBtn = BloodlinesUIHelper.CreateButton(bar, "StanceAdv", "[2] Attack / Advance", 15, _bodyFont, b1, _white, false,
-                new Vector2(0.685f, 0.16f), new Vector2(0.835f, 0.84f), Vector2.zero, Vector2.zero,
-                () => { if (_input != null) _input.ActiveStance = OrderStance.Advance; });
+            _stanceAdvBtn = BloodlinesUIHelper.CreateButton(bar, "StanceAdv", "[2] Attack / Advance", 14, _bodyFont, b1, _white, false,
+                new Vector2(0.685f, 0.52f), new Vector2(0.835f, 0.88f), Vector2.zero, Vector2.zero,
+                () => { if (_input != null) { _input.ActiveStance = OrderStance.Advance; _input.ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; } });
 
-            _stanceRetBtn = BloodlinesUIHelper.CreateButton(bar, "StanceRet", "[3] Retreat / Rally", 15, _bodyFont, b1, _white, false,
-                new Vector2(0.845f, 0.16f), new Vector2(0.985f, 0.84f), Vector2.zero, Vector2.zero,
-                () => { if (_input != null) _input.ActiveStance = OrderStance.Retreat; });
+            _stanceRetBtn = BloodlinesUIHelper.CreateButton(bar, "StanceRet", "[3] Retreat / Rally", 14, _bodyFont, b1, _white, false,
+                new Vector2(0.845f, 0.52f), new Vector2(0.985f, 0.88f), Vector2.zero, Vector2.zero,
+                () => { if (_input != null) { _input.ActiveStance = OrderStance.Retreat; _input.ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; } });
+
+            _areaSdBtn = BloodlinesUIHelper.CreateButton(bar, "AreaSdBtn", "[4] Search & Destroy (Draw)", 13, _bodyFont, b1, _white, false,
+                new Vector2(0.53f, 0.12f), new Vector2(0.752f, 0.48f), Vector2.zero, Vector2.zero,
+                () =>
+                {
+                    if (_input == null) return;
+                    _input.ActiveAreaOrderMode = _input.ActiveAreaOrderMode == SquadOrderType.SearchAndDestroy
+                        ? SquadOrderType.MoveOrAttack
+                        : SquadOrderType.SearchAndDestroy;
+                });
+
+            _areaProtectBtn = BloodlinesUIHelper.CreateButton(bar, "AreaProtectBtn", "[5] Protect Area (Draw)", 13, _bodyFont, b1, _white, false,
+                new Vector2(0.762f, 0.12f), new Vector2(0.985f, 0.48f), Vector2.zero, Vector2.zero,
+                () =>
+                {
+                    if (_input == null) return;
+                    _input.ActiveAreaOrderMode = _input.ActiveAreaOrderMode == SquadOrderType.AreaProtection
+                        ? SquadOrderType.MoveOrAttack
+                        : SquadOrderType.AreaProtection;
+                });
 
             StyledButton startBtn = BloodlinesUIHelper.CreateButton(bar, "StartBattleBtn", "Start Battle", 28, _displayFont, b3, _white, true,
                 new Vector2(0.75f, 0.14f), new Vector2(0.985f, 0.86f), Vector2.zero, Vector2.zero,
@@ -693,6 +715,8 @@ namespace WarGame
             _stanceHoldBtn.button.gameObject.SetActive(!isDeploy);
             _stanceAdvBtn.button.gameObject.SetActive(!isDeploy);
             _stanceRetBtn.button.gameObject.SetActive(!isDeploy);
+            _areaSdBtn.button.gameObject.SetActive(!isDeploy);
+            _areaProtectBtn.button.gameObject.SetActive(!isDeploy);
 
             bool hasSplitSkill = mgr.Skills != null && mgr.Skills.GetMaxSplitGeneration() > 0;
             bool hasMergeSkill = mgr.Skills != null && mgr.Skills.CanMergeSquads;
@@ -719,9 +743,12 @@ namespace WarGame
 
             if (!isDeploy && _input != null)
             {
-                BloodlinesUIHelper.SetButtonActiveStyle(_stanceHoldBtn, _white, _input.ActiveStance == OrderStance.Hold);
-                BloodlinesUIHelper.SetButtonActiveStyle(_stanceAdvBtn, _white, _input.ActiveStance == OrderStance.Advance);
-                BloodlinesUIHelper.SetButtonActiveStyle(_stanceRetBtn, _white, _input.ActiveStance == OrderStance.Retreat);
+                bool normalOrderMode = _input.ActiveAreaOrderMode == SquadOrderType.MoveOrAttack;
+                BloodlinesUIHelper.SetButtonActiveStyle(_stanceHoldBtn, _white, normalOrderMode && _input.ActiveStance == OrderStance.Hold);
+                BloodlinesUIHelper.SetButtonActiveStyle(_stanceAdvBtn, _white, normalOrderMode && _input.ActiveStance == OrderStance.Advance);
+                BloodlinesUIHelper.SetButtonActiveStyle(_stanceRetBtn, _white, normalOrderMode && _input.ActiveStance == OrderStance.Retreat);
+                BloodlinesUIHelper.SetButtonActiveStyle(_areaSdBtn, _white, _input.ActiveAreaOrderMode == SquadOrderType.SearchAndDestroy);
+                BloodlinesUIHelper.SetButtonActiveStyle(_areaProtectBtn, _white, _input.ActiveAreaOrderMode == SquadOrderType.AreaProtection);
             }
 
             if (mgr.SelectedSquads.Count == 0)
@@ -736,7 +763,9 @@ namespace WarGame
             if (mgr.SelectedSquads.Count > 1)
             {
                 _selectedTitle.text = $"{mgr.SelectedSquads.Count} Squads Selected";
-                _selectedStats.text = "Right-click or right-click-drag on the map to dispatch couriers in line formation.";
+                _selectedStats.text = (!isDeploy && _input != null && _input.ActiveAreaOrderMode != SquadOrderType.MoveOrAttack)
+                    ? "Right-click-drag to draw target area (Esc or [1-3] cancels)."
+                    : "Right-click or right-click-drag on the map to dispatch couriers in line formation.";
                 return;
             }
 
@@ -759,13 +788,15 @@ namespace WarGame
             float effStr = s.ComputeEffectiveStrength(s.Stats.attackRange > 0.1f, null, mgr.Map);
             TerrainType terr = mgr.Map.GetTerrain(rep.position);
             string pendingNote = mgr.PlayerIntel.PendingOrders.ContainsKey(s.SquadId) ? " | Courier en route" : "";
+            string areaLabel = s.GetAreaOrderStatusLabel();
+            string areaNote = !string.IsNullOrEmpty(areaLabel) ? $"  |  Order: {areaLabel}" : "";
 
             _selectedTitle.text = $"{s.SquadName} ({s.Stats.gearSummary})";
             _selectedStats.text =
                 $"{intelNote}{pendingNote}  |  HP: {Mathf.CeilToInt(rep.hp)}/{Mathf.RoundToInt(rep.maxHP)}  |  " +
                 $"Str: {effStr:0.0}  |  Org: {Mathf.CeilToInt(rep.org)}/{Mathf.RoundToInt(rep.maxOrg)}  |  " +
                 $"Arm: {s.Stats.armor:0}  AP: {s.Stats.armorPiercing * 100f:0}%  Blk: {s.Stats.shieldBlockRanged * 100f:0}%\n" +
-                $"State: {rep.state} ({rep.stance})  |  Terrain: {BattlefieldMap.GetTerrainDisplayName(terr)}";
+                $"State: {rep.state} ({rep.stance}){areaNote}  |  Terrain: {BattlefieldMap.GetTerrainDisplayName(terr)}";
         }
 
         private void RefreshRightPanel(BattleManager mgr)

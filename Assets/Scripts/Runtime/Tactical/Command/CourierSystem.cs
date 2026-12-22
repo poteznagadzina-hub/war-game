@@ -78,7 +78,8 @@ namespace WarGame
                 commander.Position,
                 mgr.BattleTime);
 
-            c.Waypoints.AddRange(mgr.Map.ComputeWaypoints(commander.Position, targetSquad.Position));
+            c.Waypoints.AddRange(CourierSafePathing.ComputeSafeWaypoints(mgr.Map, faction, commander.Position, targetSquad.Position, mgr.Squads));
+            c.NextRepathTime = mgr.BattleTime + 0.55f;
             float eta = mgr.BattleTime + EstimatePathLength(commander.Position, c.Waypoints) / GetCourierSpeed(faction);
             c.EstimatedArrivalTime = eta;
 
@@ -88,13 +89,7 @@ namespace WarGame
             if (faction == Faction.Player)
             {
                 PlayerCouriersSent++;
-                string label = order.orderType == SquadOrderType.Split
-                    ? "Split order"
-                    : (order.orderType == SquadOrderType.Merge
-                        ? "Merge order"
-                        : (order.customWaypoints != null && order.customWaypoints.Length > 1
-                            ? $"Custom route ({order.stance})"
-                            : $"{order.stance}"));
+                string label = FormatOrderLabel(order);
                 mgr.LogDispatch($"Courier dispatched to {targetSquad.SquadName} ({label}).", new Color(0.95f, 0.85f, 0.55f));
                 mgr.Audio?.PlayCourierDispatch();
             }
@@ -137,7 +132,8 @@ namespace WarGame
                 battleTime);
             c.ReportPayload = bundle;
             c.Headline = headline;
-            c.Waypoints.AddRange(mgr.Map.ComputeWaypoints(sender.Position, commander.Position));
+            c.Waypoints.AddRange(CourierSafePathing.ComputeSafeWaypoints(mgr.Map, faction, sender.Position, commander.Position, mgr.Squads));
+            c.NextRepathTime = battleTime + 0.55f;
             CreateCourierVisual(c);
             _activeCouriers.Add(c);
         }
@@ -167,10 +163,14 @@ namespace WarGame
                     continue;
                 }
 
-                if (c.Waypoints.Count == 0 || Vector2.Distance(c.Waypoints[c.Waypoints.Count - 1], destSquad.Position) > 3.0f)
+                bool destMoved = c.Waypoints.Count == 0 || Vector2.Distance(c.Waypoints[c.Waypoints.Count - 1], destSquad.Position) > 3.0f;
+                bool threatAhead = mgr.BattleTime >= c.NextRepathTime &&
+                                   CourierSafePathing.IsPathEndangered(c.Position, c.Waypoints, c.Faction, mgr.Squads);
+                if (destMoved || threatAhead)
                 {
                     c.Waypoints.Clear();
-                    c.Waypoints.AddRange(mgr.Map.ComputeWaypoints(c.Position, destSquad.Position));
+                    c.Waypoints.AddRange(CourierSafePathing.ComputeSafeWaypoints(mgr.Map, c.Faction, c.Position, destSquad.Position, mgr.Squads));
+                    c.NextRepathTime = mgr.BattleTime + 0.55f;
                 }
 
                 // Move courier
@@ -275,7 +275,7 @@ namespace WarGame
                 if (c.Faction == Faction.Player) PlayerCouriersDelivered++;
 
                 Squad reportSource = destSquad;
-                string confirmHeadline = $"{destSquad.SquadName} confirmed {c.OrderPayload.stance} order.";
+                string confirmHeadline = $"{destSquad.SquadName} confirmed {FormatOrderLabel(c.OrderPayload)} order.";
 
                 if (destSquad.IsAlive && destSquad.State != SquadState.Routing)
                 {
@@ -320,7 +320,8 @@ namespace WarGame
                         ? confirmHeadline
                         : $"Report: {reportSource.SquadName} has been destroyed!";
                     c.Waypoints.Clear();
-                    c.Waypoints.AddRange(mgr.Map.ComputeWaypoints(c.Position, commander.Position));
+                    c.Waypoints.AddRange(CourierSafePathing.ComputeSafeWaypoints(mgr.Map, c.Faction, c.Position, commander.Position, mgr.Squads));
+                    c.NextRepathTime = mgr.BattleTime + 0.55f;
                     UpdateCourierSpriteStyle(c);
                 }
                 else
@@ -339,6 +340,21 @@ namespace WarGame
                     mgr.LogDispatch(c.Headline, new Color(0.84f, 0.90f, 0.78f));
                 }
                 c.IsFinished = true;
+            }
+        }
+
+        private static string FormatOrderLabel(SquadOrder order)
+        {
+            switch (order.orderType)
+            {
+                case SquadOrderType.Split: return "Split order";
+                case SquadOrderType.Merge: return "Merge order";
+                case SquadOrderType.SearchAndDestroy: return "Search & Destroy";
+                case SquadOrderType.AreaProtection: return "Area Protection";
+                default:
+                    return order.customWaypoints != null && order.customWaypoints.Length > 1
+                        ? $"Custom route ({order.stance})"
+                        : $"{order.stance}";
             }
         }
 

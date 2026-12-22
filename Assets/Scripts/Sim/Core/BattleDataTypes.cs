@@ -15,6 +15,9 @@ namespace WarGame
         public bool hasCustomFacing;
         public OrderStance stance;
         public int targetEnemyId;
+        public Vector2[] areaVertices;
+        public Vector2 areaCenter;
+        public float areaRadius;
     }
 
     [Serializable]
