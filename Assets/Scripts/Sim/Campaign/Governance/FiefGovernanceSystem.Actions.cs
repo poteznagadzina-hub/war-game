@@ -433,11 +433,14 @@ namespace WarGame.Campaign
             if (lord.army == null) lord.army = new CampaignArmyState();
             if (lord.army.squads == null) lord.army.squads = new List<CampaignSquadEntry>();
 
-            int cap = BuildingDatabase.GetRankSquadCap(lord.rank);
-            if (lord.army.squads.Count >= cap)
+            if (!lord.isPlayer)
             {
-                reason = $"Warhost is at maximum capacity ({cap} squads for rank {lord.rank}).";
-                return false;
+                int cap = BuildingDatabase.GetRankSquadCap(lord.rank);
+                if (lord.army.squads.Count >= cap)
+                {
+                    reason = $"Warhost is at maximum capacity ({cap} squads for rank {lord.rank}).";
+                    return false;
+                }
             }
 
             int cost = GetRecruitmentCost(state, world, lordId, fiefId, loadout, out bool unlocked, out string lockReason);
@@ -485,6 +488,7 @@ namespace WarGame.Campaign
 
             lord.gold -= cost;
             lord.army.squads.Add(entry);
+            LogisticsSystem.EnsureInitialized(lord.army);
 
             if (lord.isPlayer)
             {

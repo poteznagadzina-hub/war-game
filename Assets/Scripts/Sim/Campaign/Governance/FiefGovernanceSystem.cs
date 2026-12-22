@@ -520,7 +520,7 @@ namespace WarGame.Campaign
                             string newTitle = CampaignEnumHelpers.GetRankTitle(expectedRank, polSys);
                             state.AddLog(
                                 "Realm",
-                                $"{lord.name} of {lord.houseName} has been {verb} to the rank of {newTitle} (Warhost cap: {BuildingDatabase.GetRankSquadCap(expectedRank)} squads).");
+                                $"{lord.name} of {lord.houseName} has been {verb} to the rank of {newTitle}.");
                         }
                     }
 

@@ -11,7 +11,9 @@ namespace WarGame.Campaign
     /// </summary>
     public static partial class CampaignArmySystem
     {
-        public const float BaseDailySpeedWorldUnits = 0.55f;
+        public const float BaseDailySpeedWorldUnits = 0.30f;
+        public const float MinDailySpeedWorldUnits = 0.10f;
+        public const float MaxDailySpeedWorldUnits = 1.50f;
         public const float EncounterDistanceThreshold = 2.0f;
         public const float HostileSettlementSnapRadius = 3.0f;
         public const float SiegeInitiationRadius = 2.0f;
@@ -237,7 +239,7 @@ namespace WarGame.Campaign
                 }
             }
 
-            return ClampFloat(speed, 0.20f, 2.50f);
+            return ClampFloat(speed, MinDailySpeedWorldUnits, MaxDailySpeedWorldUnits);
         }
 
         public static float ComputeDailyTravelSpeed(
@@ -319,7 +321,7 @@ namespace WarGame.Campaign
                 }
             }
 
-            return ClampFloat(speed, 0.20f, 2.50f);
+            return ClampFloat(speed, MinDailySpeedWorldUnits, MaxDailySpeedWorldUnits);
         }
 
     }

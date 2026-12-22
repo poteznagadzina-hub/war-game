@@ -125,7 +125,7 @@ namespace CampaignSimTests
             int occupierLordFromCb = -1;
             var rng = new Random(404);
 
-            for (int day = 0; day < 90 && !targetFief.IsOccupied; day++)
+            for (int day = 0; day < 180 && !targetFief.IsOccupied; day++)
             {
                 state.AdvanceCalendarDay();
                 CampaignArmySystem.DailyTick(
@@ -156,9 +156,14 @@ namespace CampaignSimTests
             TestAssert.True(occupiedCallbackFired && occupiedFiefFromCb == targetEnemyFief, "onFiefOccupied fired");
             TestAssert.True(occupierLordFromCb > 0, "Occupier lord recorded");
 
-            // Recalculate warscore
+            // Recalculate warscore and verify occupying targetEnemyFief strictly increased attacker warscore
             float ws = DiplomacyTradeSystem.RecalculateWarscore(state, world, activeWar);
-            TestAssert.True(ws > 0f, $"Attacker warscore positive after occupation (ws={ws})");
+            int savedOccupier = targetFief.occupierKingdomId;
+            targetFief.occupierKingdomId = -1;
+            float wsWithoutTarget = DiplomacyTradeSystem.RecalculateWarscore(state, world, activeWar);
+            targetFief.occupierKingdomId = savedOccupier;
+            DiplomacyTradeSystem.RecalculateWarscore(state, world, activeWar);
+            TestAssert.True(ws > wsWithoutTarget, $"Occupation raised attacker warscore ({wsWithoutTarget} -> {ws})");
 
             // Negotiate & Execute Peace Treaty annexing targetEnemyFief, wired to PoliticsSystem.QueueAnnexedFiefDistribution!
             var draft = new PeaceTreatyDraft

@@ -16,6 +16,7 @@ namespace CampaignSimTests
             run("Logistics_BuyingSupplies_OwnAlliedTradePactBlockedAndWar", () => TestBuyingSupplyRules(getWorld()));
             run("Logistics_PlunderingEnemyTerritory_CooldownLootLoyalty", () => TestPlunderingEnemyTerritory(getWorld()));
             run("Logistics_SaveLoadRoundTrip", () => TestSaveLoadRoundTrip(getWorld()));
+            run("Logistics_PlayerUncappedRecruitment_AiStillRankCapped", () => TestPlayerUncappedRecruitmentAndLogistics(getWorld()));
         }
 
         private static CampaignState CreateFreshCampaign(CongiaWorldBlueprint world, int seed = 4242)
@@ -291,6 +292,70 @@ namespace CampaignSimTests
             TestAssert.Approx(260f, loadedPlayer.army.maxSupplies, 0.01f, "round-trip maxSupplies");
             TestAssert.Approx(73.5f, loadedPlayer.army.supplies, 0.01f, "round-trip supplies");
             TestAssert.Equal(19, loadedFief.lastPlunderedDay, "round-trip lastPlunderedDay");
+        }
+
+        private static void TestPlayerUncappedRecruitmentAndLogistics(CongiaWorldBlueprint world)
+        {
+            CampaignState state = CreateFreshCampaign(world);
+            LordState player = state.GetPlayerLord();
+            int fiefId = player.army.currentFiefId;
+            MoveArmyToFief(state, world, player, fiefId);
+
+            player.rank = NobleRank.Baron;
+            int baronCap = BuildingDatabase.GetRankSquadCap(NobleRank.Baron);
+            player.gold = 10000f;
+            player.army.squads.Clear();
+            player.army.supplies = 100f;
+            player.army.maxSupplies = 100f;
+
+            SquadLoadout inf = EquipmentDatabase.CreateDefaultLoadout(UnitType.Infantry, "Levies");
+            int targetCount = baronCap + 3; // Past Baron cap (4 -> 7)
+            for (int i = 0; i < targetCount; i++)
+            {
+                bool ok = FiefGovernanceSystem.RecruitSquad(state, world, player.id, fiefId, inf, out string reason);
+                TestAssert.True(ok, $"player recruit #{i + 1} past Baron cap failed: {reason}");
+            }
+
+            TestAssert.Equal(targetCount, player.army.squads.Count, "player recruited past rank squad cap");
+            TestAssert.True(player.army.maxSupplies >= LogisticsSystem.ComputeMaxSupplies(player.army) - 0.01f,
+                "maxSupplies expanded immediately upon recruitment");
+            TestAssert.Approx(100f, player.army.supplies, 0.01f,
+                "recruiting new squads does not conjure free supplies");
+
+            // Marching daily consumption reflects the enlarged headcount
+            player.army.isMoving = true;
+            int soldiers = LogisticsSystem.GetSoldierCount(player.army);
+            TestAssert.Approx(soldiers * LogisticsSystem.DailySupplyPerSoldier,
+                LogisticsSystem.ComputeDailyConsumption(state, world, player), 0.001f,
+                "enlarged army consumes supplies scaled by headcount");
+
+            // AI lord remains bounded by NobleRank squad cap
+            LordState aiLord = null;
+            for (int i = 0; i < state.lords.Count; i++)
+            {
+                if (state.lords[i] != null && !state.lords[i].isPlayer && state.lords[i].army != null)
+                {
+                    aiLord = state.lords[i];
+                    break;
+                }
+            }
+            TestAssert.NotNull(aiLord, "found AI lord");
+            FiefState aiFief = state.GetFief(fiefId);
+            aiFief.ownerKingdomId = aiLord.kingdomId;
+            aiLord.rank = NobleRank.Baron;
+            aiLord.gold = 10000f;
+            aiLord.army.squads.Clear();
+            MoveArmyToFief(state, world, aiLord, fiefId);
+
+            for (int i = 0; i < baronCap; i++)
+            {
+                bool ok = FiefGovernanceSystem.RecruitSquad(state, world, aiLord.id, fiefId, inf, out string r);
+                TestAssert.True(ok, $"AI recruit #{i + 1} up to cap failed: {r}");
+            }
+            bool overCap = FiefGovernanceSystem.RecruitSquad(state, world, aiLord.id, fiefId, inf, out string aiBlockReason);
+            TestAssert.True(!overCap, "AI lord still blocked by rank squad cap");
+            TestAssert.True(!string.IsNullOrEmpty(aiBlockReason) && aiBlockReason.Contains("maximum capacity"),
+                "AI block reason mentions capacity: " + aiBlockReason);
         }
     }
 }

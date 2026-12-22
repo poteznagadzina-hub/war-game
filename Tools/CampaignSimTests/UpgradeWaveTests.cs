@@ -196,8 +196,8 @@ namespace CampaignSimTests
             TestAssert.True(player.army.walkCyclePhase > initialWalkPhase, "walkCyclePhase advanced on 60 FPS tick");
             TestAssert.True(armiesMovedEvents >= 1, "OnArmiesMoved fired on continuous tick");
 
-            // Keep stepping at 60 FPS frames until army traverses land + sea or 1200 frames (~20s @ 4x = ~96 days)
-            for (int f = 0; f < 1800 && player.army.isMoving; f++)
+            // Keep stepping at 30 FPS frames until army traverses land + sea or 3600 frames (~480 days @ 4x)
+            for (int f = 0; f < 3600 && player.army.isMoving; f++)
             {
                 if (sim.State.hasActiveEncounter) sim.WithdrawFromActiveEncounter();
                 sim.TickRealTime(1f / 30f);
@@ -593,7 +593,7 @@ namespace CampaignSimTests
         private static void TestGrandSlowSpeed(CongiaWorldBlueprint world)
         {
             var grid = EnsureGrid();
-            TestAssert.Approx(0.55f, CampaignArmySystem.BaseDailySpeedWorldUnits, 0.001f, "BaseDailySpeedWorldUnits == 0.55f");
+            TestAssert.Approx(0.30f, CampaignArmySystem.BaseDailySpeedWorldUnits, 0.001f, "BaseDailySpeedWorldUnits == 0.30f");
             var sim = new CampaignSimulation(world, null, grid);
             TestAssert.Approx(1.0f, sim.DaysPerSecondAt1x, 0.001f, "DaysPerSecondAt1x == 1.0f");
 
@@ -619,7 +619,9 @@ namespace CampaignSimTests
 
             TestAssert.True(spdRoad > spdPlain && spdPlain > spdMount,
                 $"Grand slow speed ordering Road({spdRoad:F3}) > Plains({spdPlain:F3}) > Mountain({spdMount:F3})");
-            TestAssert.True(spdRoad <= 2.5f && spdMount >= 0.20f && spdPlain < 1.2f,
+            TestAssert.True(spdRoad <= CampaignArmySystem.MaxDailySpeedWorldUnits &&
+                            spdMount >= CampaignArmySystem.MinDailySpeedWorldUnits &&
+                            spdPlain < 0.50f,
                 $"Grand slow speed range sanity (road={spdRoad:F3}, plain={spdPlain:F3}, mtn={spdMount:F3})");
         }
     }

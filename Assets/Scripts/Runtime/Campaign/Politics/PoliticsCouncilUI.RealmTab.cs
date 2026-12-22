@@ -107,8 +107,9 @@ namespace WarGame.Campaign
                 $"<b>Vassal Realms:</b> {vassalStr}{electionNote}";
 
             int ownedFiefs = state.GetFiefsOwnedByLord(player.id).Count;
-            int squadCap = BuildingDatabase.GetRankSquadCap(player.rank);
             int curSquads = player.army != null && player.army.squads != null ? player.army.squads.Count : 0;
+            int soldiers = LogisticsSystem.GetSoldierCount(player.army);
+            float dailySup = soldiers * LogisticsSystem.DailySupplyPerSoldier;
             string rankTitle = CampaignEnumHelpers.GetRankTitle(player.rank, kingdom.politicalSystem);
 
             string domainLine = string.Empty;
@@ -125,7 +126,7 @@ namespace WarGame.Campaign
 
             _playerStandingText.text =
                 $"<b>Title & Rank:</b> {rankTitle} {player.name} of {player.houseName}   |   <b>Fiefs Held:</b> {ownedFiefs}\n" +
-                $"<b>Warhost Capacity:</b> {curSquads} / {squadCap} Squads   |   <b>Personal Gold:</b> <color=#E8C257>{player.gold:0} uncia</color>\n" +
+                $"<b>Warhost:</b> {curSquads} Squads ({soldiers} men, -{dailySup:0.#} sup/d)   |   <b>Personal Gold:</b> <color=#E8C257>{player.gold:0} uncia</color>\n" +
                 $"<b>Influence:</b> {player.influence:0.#}   |   <b>Renown:</b> {player.renown:0.#}   |   <b>Imperial Merit:</b> {player.imperialMerit:0.#}{domainLine}";
 
             // Refresh Composer Buttons & Target Picker

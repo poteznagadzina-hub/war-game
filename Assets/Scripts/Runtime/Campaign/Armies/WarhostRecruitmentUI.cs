@@ -405,14 +405,14 @@ namespace WarGame.Campaign
 
             _topLocationText.text = $"<b>Location:</b> {fName} ({locKName})  —  {statusTag}  |  <b>Morale:</b> {player.army.morale}%";
 
+            LogisticsSystem.EnsureInitialized(player.army);
             int squadCount = player.army.squads.Count;
-            int rankCap = BuildingDatabase.GetRankSquadCap(player.rank);
-            float combatPower = player.army.GetCombatPower();
+            int soldiers = LogisticsSystem.GetSoldierCount(player.army);
+            float dailySup = soldiers * LogisticsSystem.DailySupplyPerSoldier;
             float upkeep = FiefGovernanceSystem.ComputeArmyMonthlyUpkeep(state, world, player);
-            string rankTitle = CampaignEnumHelpers.GetRankTitle(player.rank, myKingdom != null ? myKingdom.politicalSystem : PoliticalSystemType.FeudalMonarchy);
 
             _topMetricsText.text =
-                $"Squads: {squadCount}/{rankCap} ({rankTitle})   |   Power: {combatPower:0}   |   Upkeep: {upkeep:0.#}u/mo   |   Treasury: {player.gold:0}u";
+                $"Squads: {squadCount} ({soldiers} men)   |   Sup: {player.army.supplies:0.#}/{player.army.maxSupplies:0} (-{dailySup:0.#}/d)   |   Upkeep: {upkeep:0.#}u/mo   |   Treasury: {player.gold:0}u";
 
             int availSp = (BattleManager.Instance != null && BattleManager.Instance.Skills != null)
                 ? BattleManager.Instance.Skills.AvailablePoints
@@ -684,9 +684,12 @@ namespace WarGame.Campaign
                 state, world, player.id, curFief.fiefId, _draftLoadout, out bool unlocked, out string lockReason);
 
             int baseCost = Mathf.Max(60, stats.goldCost);
-            int squadCap = BuildingDatabase.GetRankSquadCap(player.rank);
-            bool atCap = player.army.squads.Count >= squadCap;
             bool hasGold = player.gold >= recruitCost;
+            int addedSoldiers = LogisticsSystem.GetBaseSoldiersForUnitType(_draftLoadout.unitType);
+            float addedDailySup = addedSoldiers * LogisticsSystem.DailySupplyPerSoldier;
+            string reserveNote = player.army.squads.Count >= EquipmentDatabase.MaxCombatSquads
+                ? $"  <color=#E8C257>(Reserve: battles deploy up to {EquipmentDatabase.MaxCombatSquads})</color>"
+                : string.Empty;
 
             string discountNote = recruitCost < baseCost
                 ? $" <color=#66DD77>(Discounted from {baseCost}u via Strategic Goods!)</color>"
@@ -697,12 +700,6 @@ namespace WarGame.Campaign
                 _costAndLockText.text =
                     $"<b>Cost:</b> <color=#E8C257>{recruitCost} uncia</color>{discountNote}\n" +
                     $"<color=#EE4444>LOCKED: {lockReason}</color>";
-            }
-            else if (atCap)
-            {
-                _costAndLockText.text =
-                    $"<b>Cost:</b> <color=#E8C257>{recruitCost} uncia</color>{discountNote}\n" +
-                    $"<color=#EE4444>WARHOST FULL ({player.army.squads.Count}/{squadCap} squads). Dismiss a squad or earn a higher Noble Rank!</color>";
             }
             else if (!hasGold)
             {
@@ -715,11 +712,11 @@ namespace WarGame.Campaign
                 float estUpkeep = Mathf.Max(8f, stats.goldCost * 0.08f) * (cats.Contains(StrategicGoodCategory.Supply) ? 0.85f : 1f);
                 _costAndLockText.text =
                     $"<b>Recruitment Cost:</b> <color=#E8C257>{recruitCost} uncia</color>{discountNote}\n" +
-                    $"<color=#66DD77>Ready to recruit in {fname}</color>  |  Est. Upkeep: ~{estUpkeep:0.#} u/mo";
+                    $"<color=#66DD77>Ready to recruit in {fname}</color>  |  Upkeep: ~{estUpkeep:0.#}u/mo  |  Supply: +{addedDailySup:0.#}/d{reserveNote}";
             }
 
             _recruitBtn.label.text = unlocked ? $"Recruit Squad ({recruitCost}u)" : "Locked — Build Infrastructure";
-            _recruitBtn.button.interactable = unlocked && !atCap && hasGold;
+            _recruitBtn.button.interactable = unlocked && hasGold;
         }
 
         // =====================================================================
