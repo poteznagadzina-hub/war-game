@@ -136,3 +136,11 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Tooling build outputs & Python caches
+Tools/CampaignSimTests/bin/
+Tools/CampaignSimTests/obj/
+**/__pycache__/
+*.py[cod]
+!Tools/CampaignSimTests/CampaignSimTests.csproj
+

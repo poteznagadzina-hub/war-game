@@ -435,18 +435,3 @@ namespace UnityEngine
         }
     }
 }
-
-namespace WarGame
-{
-    // Minimal compile-time constant stub so BattlefieldGenerator can execute headless without MonoBehaviour
-    public static class BattlefieldMap
-    {
-        public const float MapWidth = 100f;
-        public const float MapHeight = 64f;
-        public const int GridW = 200;
-        public const int GridH = 128;
-        public const float CellSize = 0.5f;
-        public static readonly UnityEngine.Rect PlayerDeployRect = new UnityEngine.Rect(4f, 8f, 22f, 48f);
-        public static readonly UnityEngine.Rect EnemyDeployRect = new UnityEngine.Rect(74f, 8f, 22f, 48f);
-    }
-}

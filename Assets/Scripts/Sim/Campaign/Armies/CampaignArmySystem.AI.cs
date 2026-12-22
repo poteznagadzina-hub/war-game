@@ -1,0 +1,490 @@
+using System;
+using System.Collections.Generic;
+
+namespace WarGame.Campaign
+{
+    public static partial class CampaignArmySystem
+    {
+        // =========================================================================
+        // 7. DYNAMIC PURSUIT & EVASION + STRATEGIC AI BRAIN
+        // =========================================================================
+
+        private static void RunAiTacticalPursuitAndEvasion(
+            CampaignState state,
+            CongiaWorldBlueprint world,
+            CongiaTerrainGrid terrain)
+        {
+            if (state.lords == null || state.lords.Count < 2) return;
+
+            float pursuitRadiusSq = AiScanPursuitRadius * AiScanPursuitRadius;
+            float evadeRadiusSq = AiScanEvadeRadius * AiScanEvadeRadius;
+
+            for (int i = 0; i < state.lords.Count; i++)
+            {
+                LordState lord = state.lords[i];
+                if (lord == null || lord.isPlayer || lord.army == null) continue;
+                if (lord.army.isAtSea || !HasFightingStrength(lord.army)) continue;
+
+                // Skip peacetime lords quickly
+                if (DiplomacyTradeSystem.GetActiveWarsForKingdom(state, lord.kingdomId).Count == 0)
+                    continue;
+
+                float myPower = lord.army.GetCombatPower();
+                float myHp = lord.army.GetAverageHpRatio();
+                int mySquads = lord.army.GetActiveSquadCount();
+                int minPursuitSquads = GetAiMinWarhostSquads(state, lord);
+
+                LordState strongestThreat = null;
+                float strongestThreatPower = 0f;
+
+                LordState bestPrey = null;
+                float bestPreyScore = float.MinValue;
+
+                for (int j = 0; j < state.lords.Count; j++)
+                {
+                    if (i == j) continue;
+                    LordState other = state.lords[j];
+                    if (other == null || other.army == null || other.army.isAtSea || !HasFightingStrength(other.army))
+                        continue;
+                    if (!DiplomacyTradeSystem.AreAtWar(state, lord.kingdomId, other.kingdomId))
+                        continue;
+
+                    float dx = other.army.worldX - lord.army.worldX;
+                    float dy = other.army.worldY - lord.army.worldY;
+                    float distSq = dx * dx + dy * dy;
+                    if (distSq > pursuitRadiusSq) continue;
+
+                    float enemyPower = other.army.GetCombatPower();
+
+                    // Evasion check within 8.0 units when outmatched (myPower <= 0.75x enemyPower)
+                    if (distSq <= evadeRadiusSq && myPower <= enemyPower * AiEvadePowerRatio)
+                    {
+                        if (enemyPower > strongestThreatPower)
+                        {
+                            strongestThreatPower = enemyPower;
+                            strongestThreat = other;
+                        }
+                    }
+                    // Pursuit check within 11.0 units when superior & fielding a real warhost (>=4-5 squads) and target is not immune
+                    else if (mySquads >= minPursuitSquads && myHp >= 0.50f &&
+                             other.army.battleImmunityDays <= 0f &&
+                             myPower >= enemyPower * AiPursuitPowerRatio)
+                    {
+                        float dist = (float)Math.Sqrt(distSq);
+                        float score = (myPower - enemyPower) * 0.05f - dist * 2.5f;
+                        if (score > bestPreyScore)
+                        {
+                            bestPreyScore = score;
+                            bestPrey = other;
+                        }
+                    }
+                }
+
+                // Priority 1: Dynamic Evasion toward nearest friendly fortified fief
+                if (strongestThreat != null)
+                {
+                    // If already moving toward a friendly fief safely farther from the threat, keep fleeing cleanly
+                    if (lord.army.isMoving && lord.army.pursuitTargetLordId < 0 && lord.army.targetFiefId > 0)
+                    {
+                        FiefState curDest = state.GetFief(lord.army.targetFiefId);
+                        if (curDest != null && curDest.ownerKingdomId == lord.kingdomId && !curDest.IsOccupied)
+                        {
+                            float destDistFromThreat = Distance2D(lord.army.targetWorldX, lord.army.targetWorldY,
+                                strongestThreat.army.worldX, strongestThreat.army.worldY);
+                            float curDistFromThreat = Distance2D(lord.army.worldX, lord.army.worldY,
+                                strongestThreat.army.worldX, strongestThreat.army.worldY);
+                            if (destDistFromThreat > curDistFromThreat + 2.0f)
+                                continue;
+                        }
+                    }
+
+                    int safeFortFiefId = FindSafeRetreatFiefId(
+                        state, world, lord,
+                        strongestThreat.army.worldX, strongestThreat.army.worldY,
+                        lord.army.currentFiefId,
+                        preferFortified: true);
+
+                    if (safeFortFiefId > 0)
+                    {
+                        CongiaFiefDef safeDef = world.GetFief(safeFortFiefId);
+                        if (safeDef != null)
+                        {
+                            OrderArmyMoveToWorldPos(state, world, terrain, lord.id, safeDef.worldX, safeDef.worldY, safeFortFiefId, -1, out _);
+                        }
+                    }
+                    continue;
+                }
+
+                // Priority 2: Dynamic Pursuit of weaker enemy army within 12.0 units (unless currently winning a siege or already pursuing)
+                if (bestPrey != null && !lord.army.isInSiege && lord.army.pursuitTargetLordId <= 0)
+                {
+                    // Cap dogpiling: at most 2 friendly AI armies actively pursuing the same enemy lord
+                    if (CountFriendlyArmiesPursuingLord(state, lord.kingdomId, bestPrey.id, lord.id) < 2)
+                    {
+                        OrderArmyMoveToWorldPos(
+                            state, world, terrain, lord.id,
+                            bestPrey.army.worldX, bestPrey.army.worldY,
+                            bestPrey.army.currentFiefId, bestPrey.id, out _);
+                    }
+                }
+            }
+        }
+
+        private static void RunAiLordStrategicBrain(
+            CampaignState state,
+            CongiaWorldBlueprint world,
+            CongiaTerrainGrid terrain,
+            Random rng)
+        {
+            if (state.lords == null || state.fiefs == null) return;
+
+            for (int i = 0; i < state.lords.Count; i++)
+            {
+                LordState lord = state.lords[i];
+                if (lord == null || lord.isPlayer || lord.army == null) continue;
+                if (lord.army.isMoving || lord.army.isInSiege || lord.army.isAtSea) continue;
+                if (lord.army.currentFiefId <= 0) continue;
+
+                // Keep shattered or rebuilding AI lords resting at home until rebuilt
+                if (lord.army.rebuildDaysRemaining > 0f || lord.army.GetActiveSquadCount() <= 0)
+                    continue;
+
+                List<WarState> wars = DiplomacyTradeSystem.GetActiveWarsForKingdom(state, lord.kingdomId);
+                float avgHp = lord.army.GetAverageHpRatio();
+                int activeSquads = lord.army.GetActiveSquadCount();
+                int minWarhostSquads = GetAiMinWarhostSquads(state, lord);
+
+                if (wars.Count == 0)
+                {
+                    int homeFiefId = FindHomeFiefId(state, lord);
+                    if (homeFiefId > 0 && lord.army.currentFiefId != homeFiefId)
+                    {
+                        OrderArmyMove(state, world, terrain, lord.id, homeFiefId, out _);
+                    }
+                    else if (avgHp >= 0.90f && activeSquads >= minWarhostSquads && rng.NextDouble() < 0.14)
+                    {
+                        List<FiefState> owned = state.GetFiefsOwnedByLord(lord.id);
+                        if (owned.Count > 1)
+                        {
+                            FiefState patrol = owned[rng.Next(owned.Count)];
+                            if (patrol.fiefId != lord.army.currentFiefId)
+                                OrderArmyMove(state, world, terrain, lord.id, patrol.fiefId, out _);
+                        }
+                    }
+                    continue;
+                }
+
+                // Wartime: weak (<4-5 squads) or battered (<50% HP) lords stay/rally at a safe friendly fief to muster a proper warhost
+                if (activeSquads < minWarhostSquads || avgHp < 0.50f)
+                {
+                    FiefState curFief = state.GetFief(lord.army.currentFiefId);
+                    bool alreadyInSafeFriendly = curFief != null &&
+                                                 curFief.ownerKingdomId == lord.kingdomId &&
+                                                 !curFief.IsOccupied &&
+                                                 (curFief.siege == null || !curFief.siege.active);
+                    if (!alreadyInSafeFriendly)
+                    {
+                        int safeHome = FindSafeFriendlyFiefId(state, world, lord);
+                        if (safeHome > 0 && safeHome != lord.army.currentFiefId)
+                        {
+                            OrderArmyMove(state, world, terrain, lord.id, safeHome, out _);
+                        }
+                    }
+                    continue;
+                }
+
+                float myPower = lord.army.GetCombatPower();
+
+                // Priority 1: Relieve own/allied fief under siege
+                int relieveTarget = FindBesiegedFriendlyFiefToRelieve(state, world, lord, myPower);
+                if (relieveTarget > 0)
+                {
+                    OrderArmyMove(state, world, terrain, lord.id, relieveTarget, out _);
+                    continue;
+                }
+
+                // Priority 2: Liberate lord's own enemy-occupied fief
+                int liberateTarget = FindOccupiedOwnFief(state, lord);
+                if (liberateTarget > 0)
+                {
+                    OrderArmyMove(state, world, terrain, lord.id, liberateTarget, out _);
+                    continue;
+                }
+
+                // Priority 3: March to besiege a reachable weak enemy border fief
+                int offensiveTarget = PickWeakEnemyBorderTarget(state, world, lord, myPower, rng);
+                if (offensiveTarget > 0)
+                {
+                    OrderArmyMove(state, world, terrain, lord.id, offensiveTarget, out _);
+                }
+            }
+        }
+
+        private static int FindBesiegedFriendlyFiefToRelieve(
+            CampaignState state,
+            CongiaWorldBlueprint world,
+            LordState lord,
+            float myPower)
+        {
+            int bestId = -1;
+            float bestScore = float.MinValue;
+
+            for (int i = 0; i < state.fiefs.Count; i++)
+            {
+                FiefState f = state.fiefs[i];
+                if (f == null || f.siege == null || !f.siege.active) continue;
+                if (f.fiefId == lord.army.currentFiefId) continue;
+
+                bool isFriendly = f.ownerKingdomId == lord.kingdomId ||
+                                  DiplomacyTradeSystem.GetRelation(state, lord.kingdomId, f.ownerKingdomId) == DiplomaticStance.Ally ||
+                                  DiplomacyTradeSystem.GetRelation(state, lord.kingdomId, f.ownerKingdomId) == DiplomaticStance.Suzerain ||
+                                  DiplomacyTradeSystem.GetRelation(state, lord.kingdomId, f.ownerKingdomId) == DiplomaticStance.Vassal;
+                if (!isFriendly) continue;
+                if (!DiplomacyTradeSystem.AreAtWar(state, lord.kingdomId, f.siege.besiegingKingdomId)) continue;
+
+                float dist = world.DistanceBetweenFiefs(lord.army.currentFiefId, f.fiefId);
+                if (dist > 55f) continue;
+
+                LordState besieger = state.GetLord(f.siege.besiegingArmyLordId);
+                float enemyPower = (besieger != null && besieger.army != null) ? besieger.army.GetCombatPower() : 500f;
+                if (myPower < enemyPower * 0.72f) continue;
+
+                if (f.ownerLordId != lord.id && CountFriendlyArmiesTargetingFief(state, lord.kingdomId, f.fiefId, lord.id) >= 2)
+                    continue;
+
+                float score = (f.ownerLordId == lord.id ? 60f : 25f)
+                              + (int)f.tier * 12f
+                              - dist * 1.1f;
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestId = f.fiefId;
+                }
+            }
+
+            return bestId;
+        }
+
+        private static int FindOccupiedOwnFief(CampaignState state, LordState lord)
+        {
+            for (int i = 0; i < state.fiefs.Count; i++)
+            {
+                FiefState f = state.fiefs[i];
+                if (f != null && f.ownerLordId == lord.id && f.IsOccupied &&
+                    f.fiefId != lord.army.currentFiefId &&
+                    DiplomacyTradeSystem.AreAtWar(state, lord.kingdomId, f.occupierKingdomId))
+                {
+                    return f.fiefId;
+                }
+            }
+            return -1;
+        }
+
+        private static int PickWeakEnemyBorderTarget(
+            CampaignState state,
+            CongiaWorldBlueprint world,
+            LordState lord,
+            float myPower,
+            Random rng)
+        {
+            int bestId = -1;
+            float bestScore = float.MinValue;
+
+            for (int i = 0; i < state.fiefs.Count; i++)
+            {
+                FiefState f = state.fiefs[i];
+                if (f == null || f.IsOccupied) continue;
+                if (f.fiefId == lord.army.currentFiefId) continue;
+                if (!DiplomacyTradeSystem.AreAtWar(state, lord.kingdomId, f.ownerKingdomId)) continue;
+
+                if (f.siege != null && f.siege.active && f.siege.besiegingKingdomId == lord.kingdomId)
+                    continue;
+
+                float dist = world.DistanceBetweenFiefs(lord.army.currentFiefId, f.fiefId);
+                if (dist > 85f) continue;
+
+                bool isBorder = IsBorderFiefAgainstKingdom(state, world, f.fiefId, lord.kingdomId);
+                int fortLevel = f.GetBuildingLevel(BuildingType.Fortifications);
+
+                if (!lord.isRuler && myPower < 1800f && f.tier == FiefTier.Capital && fortLevel >= 2)
+                    continue;
+
+                int alreadyTargeting = CountFriendlyArmiesTargetingFief(state, lord.kingdomId, f.fiefId, lord.id);
+                if (alreadyTargeting >= 2)
+                    continue;
+
+                float weaknessScore = 45f - (f.garrisonStrength * 0.08f) - fortLevel * 12f;
+                float strategicValue = (lord.isRuler ? (int)f.tier * 10f : (f.tier == FiefTier.Town ? 10f : 5f));
+                float borderBonus = isBorder ? 28f : 0f;
+                float distancePenalty = dist * 0.95f;
+                float spreadPenalty = alreadyTargeting * 28f;
+                float jitter = (float)rng.NextDouble() * 14f;
+
+                float score = weaknessScore + strategicValue + borderBonus - distancePenalty - spreadPenalty + jitter;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestId = f.fiefId;
+                }
+            }
+
+            return bestId;
+        }
+
+        private static int CountFriendlyArmiesTargetingFief(CampaignState state, int kingdomId, int fiefId, int excludeLordId)
+        {
+            if (state.lords == null) return 0;
+            int count = 0;
+            for (int i = 0; i < state.lords.Count; i++)
+            {
+                LordState l = state.lords[i];
+                if (l == null || l.id == excludeLordId || l.kingdomId != kingdomId || l.army == null) continue;
+                if (l.army.isMoving && l.army.targetFiefId == fiefId)
+                    count++;
+            }
+            return count;
+        }
+
+        private static int CountFriendlyArmiesPursuingLord(CampaignState state, int kingdomId, int preyLordId, int excludeLordId)
+        {
+            if (state.lords == null) return 0;
+            int count = 0;
+            for (int i = 0; i < state.lords.Count; i++)
+            {
+                LordState l = state.lords[i];
+                if (l == null || l.id == excludeLordId || l.kingdomId != kingdomId || l.army == null) continue;
+                if (l.army.isMoving && l.army.pursuitTargetLordId == preyLordId)
+                    count++;
+            }
+            return count;
+        }
+
+        private static bool CanEngageInOpenField(CampaignState state, LordState lordA, LordState lordB)
+        {
+            if (state == null || lordA == null || lordB == null || lordA.army == null || lordB.army == null)
+                return false;
+            if (!DiplomacyTradeSystem.AreAtWar(state, lordA.kingdomId, lordB.kingdomId))
+                return false;
+            if (!HasFightingStrength(lordA.army) || !HasFightingStrength(lordB.army))
+                return false;
+
+            bool aImmune = lordA.army.battleImmunityDays > 0f;
+            bool bImmune = lordB.army.battleImmunityDays > 0f;
+            if (aImmune || bImmune)
+            {
+                bool aPursuingVulnerableB = lordA.army.pursuitTargetLordId == lordB.id && !bImmune;
+                bool bPursuingVulnerableA = lordB.army.pursuitTargetLordId == lordA.id && !aImmune;
+                if (!aPursuingVulnerableB && !bPursuingVulnerableA)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static int GetAiMinWarhostSquads(CampaignState state, LordState lord)
+        {
+            if (state == null || lord == null) return 4;
+            if (lord.isRuler) return 5;
+            int kingdomFiefs = state.GetFiefsOwnedByKingdom(lord.kingdomId).Count;
+            return (kingdomFiefs <= 14 || lord.rank == NobleRank.Baron) ? 4 : 5;
+        }
+
+        private static bool HasHostileLandArmyWithin(CampaignState state, LordState movingLord, float radius)
+        {
+            if (state.lords == null || movingLord == null || movingLord.army == null) return false;
+            float rSq = radius * radius;
+            float ax = movingLord.army.worldX;
+            float ay = movingLord.army.worldY;
+
+            for (int i = 0; i < state.lords.Count; i++)
+            {
+                LordState other = state.lords[i];
+                if (other == null || other.id == movingLord.id || other.army == null) continue;
+                if (other.army.isAtSea) continue;
+                if (!CanEngageInOpenField(state, movingLord, other)) continue;
+
+                float dx = other.army.worldX - ax;
+                float dy = other.army.worldY - ay;
+                if (dx * dx + dy * dy <= rSq)
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool IsBorderFiefAgainstKingdom(CampaignState state, CongiaWorldBlueprint world, int fiefId, int attackingKingdomId)
+        {
+            CongiaFiefDef def = world.GetFief(fiefId);
+            if (def == null) return false;
+
+            if (AnyNeighborControlledBy(state, def.landNeighbors, attackingKingdomId)) return true;
+            if (AnyNeighborControlledBy(state, def.roadNeighbors, attackingKingdomId)) return true;
+            if (AnyNeighborControlledBy(state, def.seaNeighbors, attackingKingdomId)) return true;
+            return false;
+        }
+
+        private static bool AnyNeighborControlledBy(CampaignState state, int[] neighbors, int kingdomId)
+        {
+            if (neighbors == null) return false;
+            for (int i = 0; i < neighbors.Length; i++)
+            {
+                FiefState nb = state.GetFief(neighbors[i]);
+                if (nb != null && nb.EffectiveControllerKingdomId == kingdomId)
+                    return true;
+            }
+            return false;
+        }
+
+        private static int FindHomeFiefId(CampaignState state, LordState lord)
+        {
+            List<FiefState> owned = state.GetFiefsOwnedByLord(lord.id);
+            FiefState best = null;
+            int bestScore = -1;
+            for (int i = 0; i < owned.Count; i++)
+            {
+                FiefState f = owned[i];
+                if (f.IsOccupied) continue;
+                int score = (int)f.tier * 100000 + f.population;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = f;
+                }
+            }
+
+            if (best != null) return best.fiefId;
+
+            KingdomState k = state.GetKingdom(lord.kingdomId);
+            return k != null ? k.capitalFiefId : -1;
+        }
+
+        private static int FindSafeFriendlyFiefId(CampaignState state, CongiaWorldBlueprint world, LordState lord)
+        {
+            int home = FindHomeFiefId(state, lord);
+            if (home > 0)
+            {
+                FiefState hf = state.GetFief(home);
+                if (hf != null && !hf.IsOccupied && (hf.siege == null || !hf.siege.active))
+                    return home;
+            }
+
+            int bestId = -1;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < state.fiefs.Count; i++)
+            {
+                FiefState f = state.fiefs[i];
+                if (f == null || f.IsOccupied || f.ownerKingdomId != lord.kingdomId) continue;
+                if (f.siege != null && f.siege.active) continue;
+
+                float d = world.DistanceBetweenFiefs(lord.army.currentFiefId, f.fiefId);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestId = f.fiefId;
+                }
+            }
+            return bestId;
+        }
+
+    }
+}

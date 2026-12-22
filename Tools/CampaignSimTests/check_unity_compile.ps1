@@ -101,19 +101,32 @@ function Invoke-UnityAssemblyCompile {
     return $outDll
 }
 
-$allScripts = Get-ChildItem -Path (Join-Path $WorkspaceRoot "Assets\Scripts") -Filter "*.cs" -Recurse | Select-Object -ExpandProperty FullName
-$editorScripts = $allScripts | Where-Object { $_ -match "\\Editor\\" }
-$runtimeScripts = $allScripts | Where-Object { $_ -notmatch "\\Editor\\" }
+$simScripts = Get-ChildItem -Path (Join-Path $WorkspaceRoot "Assets\Scripts\Sim") -Filter "*.cs" -Recurse | Sort-Object FullName | Select-Object -ExpandProperty FullName
+$runtimeScripts = Get-ChildItem -Path (Join-Path $WorkspaceRoot "Assets\Scripts\Runtime") -Filter "*.cs" -Recurse | Sort-Object FullName | Select-Object -ExpandProperty FullName
+$editorScripts = Get-ChildItem -Path (Join-Path $WorkspaceRoot "Assets\Scripts\Editor") -Filter "*.cs" -Recurse | Sort-Object FullName | Select-Object -ExpandProperty FullName
+
+$simCsproj = Join-Path $WorkspaceRoot "WarGame.Sim.csproj"
+$runtimeCsproj = Join-Path $WorkspaceRoot "WarGame.Runtime.csproj"
+$editorCsproj = Join-Path $WorkspaceRoot "WarGame.Editor.csproj"
+if (-not (Test-Path $simCsproj)) { $simCsproj = Join-Path $WorkspaceRoot "Assembly-CSharp.csproj" }
+if (-not (Test-Path $runtimeCsproj)) { $runtimeCsproj = Join-Path $WorkspaceRoot "Assembly-CSharp.csproj" }
+if (-not (Test-Path $editorCsproj)) { $editorCsproj = Join-Path $WorkspaceRoot "Assembly-CSharp-Editor.csproj" }
+
+$simDll = Invoke-UnityAssemblyCompile `
+    -CsprojPath $simCsproj `
+    -AssemblyName "WarGame.Sim" `
+    -SourceFiles $simScripts
 
 $runtimeDll = Invoke-UnityAssemblyCompile `
-    -CsprojPath (Join-Path $WorkspaceRoot "Assembly-CSharp.csproj") `
-    -AssemblyName "Assembly-CSharp" `
-    -SourceFiles $runtimeScripts
+    -CsprojPath $runtimeCsproj `
+    -AssemblyName "WarGame.Runtime" `
+    -SourceFiles $runtimeScripts `
+    -ExtraRefs @($simDll)
 
 if ($editorScripts.Count -gt 0) {
     [void](Invoke-UnityAssemblyCompile `
-        -CsprojPath (Join-Path $WorkspaceRoot "Assembly-CSharp-Editor.csproj") `
-        -AssemblyName "Assembly-CSharp-Editor" `
+        -CsprojPath $editorCsproj `
+        -AssemblyName "WarGame.Editor" `
         -SourceFiles $editorScripts `
-        -ExtraRefs @($runtimeDll))
+        -ExtraRefs @($simDll, $runtimeDll))
 }

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <DefineConstants>$(DefineConstants);HEADLESS_CAMPAIGN_TESTS;UNITY_5_3_OR_NEWER</DefineConstants>
+    <NoWarn>$(NoWarn);0169;1701;1702;0414;0649</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Assets\Scripts\Sim\**\*.cs" LinkBase="Sim" />
+  </ItemGroup>
+</Project>

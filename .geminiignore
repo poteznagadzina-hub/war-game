@@ -1,0 +1,19 @@
+# Heavy binary / baked world map data (query congia_world.json via python3/jq instead of reading whole file)
+Assets/Resources/WorldMap/congia_parchment.png
+Assets/Resources/WorldMap/congia_province_id.png
+Assets/Resources/WorldMap/congia_terrain_grid.bytes
+Assets/Resources/WorldMap/congia_world.json
+
+# Third-party asset packs & media (never scan unless explicitly asked)
+Assets/Alebardium/**
+Assets/Rowlan/**
+Assets/UI Soundpack/**
+Assets/10 Fantasy Medieval Ambient Tracks/**
+
+# Exported preview images & generated logs/artifacts
+BattlefieldPreviews/**
+UpgradeLog.htm
+Tools/CampaignSimTests/bin/**
+Tools/CampaignSimTests/obj/**
+**/__pycache__/**
+*.meta

@@ -85,6 +85,9 @@ namespace CampaignSimTests
                 // Wave U1 & U2: 4K Atlas, CGRD Terrain Grid, Smooth Free-Roaming, Ports-Only Sea, Local-Tile Battlefields
                 UpgradeWaveTests.Register(Run, () => _world);
 
+                // Full Living Economy System (69 markets x 71 goods, recipes, pop demand, trade, caravans, fiscal, loans)
+                EconomyTests.RunAll(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

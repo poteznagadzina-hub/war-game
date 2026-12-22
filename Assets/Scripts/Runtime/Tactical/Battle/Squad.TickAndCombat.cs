@@ -1,0 +1,596 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace WarGame
+{
+    public partial class Squad
+    {
+        public void TickSimulation(float dt, BattleManager mgr)
+        {
+            if (!IsAlive) return;
+
+            BattlefieldMap map = mgr.Map;
+            _fireTimer = Mathf.Max(0f, _fireTimer - dt);
+            _meleeTickTimer = Mathf.Max(0f, _meleeTickTimer - dt);
+            _urgentReportCooldown = Mathf.Max(0f, _urgentReportCooldown - dt);
+            _chargeImpactCooldown = Mathf.Max(0f, _chargeImpactCooldown - dt);
+
+            // Check friendly Commander aura (scaled by Inspiring Banner skill for Player)
+            Squad ownCommander = mgr.GetCommander(Faction);
+            float effectiveAuraRadius = ownCommander != null ? ownCommander.Archetype.commanderAuraRadius : 0f;
+            if (Faction == Faction.Player && ownCommander != null && mgr.Skills != null)
+            {
+                effectiveAuraRadius = mgr.Skills.GetAuraRadius(effectiveAuraRadius);
+            }
+
+            InsideCommanderAura = ownCommander != null &&
+                                  ownCommander.IsAlive &&
+                                  ownCommander.State != SquadState.Routing &&
+                                  ownCommander.SquadId != SquadId &&
+                                  Vector2.Distance(Position, ownCommander.Position) <= effectiveAuraRadius;
+
+            // Detect nearby melee enemies
+            Squad meleeEnemy = FindClosestMeleeEnemy(mgr);
+            IsInMelee = meleeEnemy != null && State != SquadState.Routing;
+
+            if (State == SquadState.Routing)
+            {
+                TickRouting(dt, mgr);
+                return;
+            }
+
+            if (IsInMelee)
+            {
+                State = SquadState.Engaged;
+                TickMeleeCombat(dt, meleeEnemy, mgr);
+
+                if (!_wasInMelee && !InOwnCommanderLoS)
+                {
+                    TrySendUrgentReport(mgr, $"{SquadName} engaged in melee!");
+                }
+                _wasInMelee = true;
+            }
+            else
+            {
+                _wasInMelee = false;
+                TickMovementAndRanged(dt, mgr);
+            }
+
+            // Organisation recovery when not in melee (or steadied in melee with Inspiring Banner Lv 2+)
+            if (!IsInMelee)
+            {
+                float orgRegen = 2.2f;
+                if (ActiveStance == OrderStance.Retreat) orgRegen *= 1.5f;
+                if (InsideCommanderAura && ownCommander != null)
+                {
+                    float auraBonus = ownCommander.Archetype.commanderAuraOrgPerSec;
+                    if (Faction == Faction.Player && mgr.Skills != null)
+                        auraBonus = mgr.Skills.GetAuraOrgRegen(auraBonus, inMelee: false);
+                    orgRegen += auraBonus;
+                }
+                CurrentOrg = Mathf.Min(Archetype.maxOrg, CurrentOrg + orgRegen * dt);
+            }
+            else if (InsideCommanderAura && Faction == Faction.Player && mgr.Skills != null)
+            {
+                float meleeSteadiness = mgr.Skills.GetAuraOrgRegen(0f, inMelee: true);
+                if (meleeSteadiness > 0f)
+                {
+                    CurrentOrg = Mathf.Min(Archetype.maxOrg, CurrentOrg + meleeSteadiness * dt);
+                }
+            }
+
+            // Periodic & enemy-spotted reports when outside Commander LoS
+            TickReporting(dt, mgr, ownCommander);
+        }
+
+        private Squad FindClosestMeleeEnemy(BattleManager mgr)
+        {
+            Squad best = null;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < mgr.Squads.Count; i++)
+            {
+                Squad other = mgr.Squads[i];
+                if (other.Faction == Faction || !other.IsAlive) continue;
+
+                float engageDist = HitRadius + other.HitRadius + 0.65f;
+                float d = Vector2.Distance(Position, other.Position);
+                if (d <= engageDist && d < bestDist)
+                {
+                    bestDist = d;
+                    best = other;
+                }
+            }
+            return best;
+        }
+
+        private void TickMeleeCombat(float dt, Squad primaryTarget, BattleManager mgr)
+        {
+            // Turn slowly toward primary melee enemy
+            Vector2 dirToEnemy = (primaryTarget.Position - Position).normalized;
+            float desiredAngle = Mathf.Atan2(dirToEnemy.y, dirToEnemy.x) * Mathf.Rad2Deg;
+            HeadingDeg = Mathf.MoveTowardsAngle(HeadingDeg, desiredAngle, Archetype.turnSpeedDeg * 0.65f * dt);
+
+            // Cavalry charge impact burst on contact
+            if (ChargeMomentum >= 0.55f && _chargeImpactCooldown <= 0f)
+            {
+                float chargePower = ComputeEffectiveStrength(false, primaryTarget, mgr.Map) * Archetype.chargeBonus;
+                ImpactArc arc = primaryTarget.ClassifyImpactArc(Position);
+                float hpMult = arc == ImpactArc.Rear ? 1.85f : (arc == ImpactArc.Flank ? 1.45f : 1.0f);
+                float orgMult = arc == ImpactArc.Rear ? 2.8f : (arc == ImpactArc.Flank ? 2.0f : 1.1f);
+
+                // Braced polearms blunt frontal cavalry charges
+                if (arc == ImpactArc.Front && primaryTarget.Stats.antiCavalryBonus > 1.1f)
+                {
+                    hpMult *= 0.55f;
+                    orgMult *= 0.55f;
+                }
+
+                float rawChargeHp = chargePower * 0.78f * hpMult;
+                float finalChargeHp = EquipmentDatabase.CalculateMitigatedHpDamage(
+                    rawChargeHp, Stats.armorPiercing, arc, false, primaryTarget.Stats);
+                primaryTarget.ApplyDamage(finalChargeHp, chargePower * 0.90f * orgMult, Position);
+                ChargeMomentum = 0f;
+                _chargeImpactCooldown = 3.0f;
+
+                if (InOwnCommanderLoS || primaryTarget.InOwnCommanderLoS || mgr.RevealAll)
+                {
+                    mgr.Audio?.PlayCavalryCharge();
+                }
+            }
+            else
+            {
+                ChargeMomentum = Mathf.Max(0f, ChargeMomentum - dt * 1.5f);
+            }
+
+            if (_meleeTickTimer <= 0f)
+            {
+                _meleeTickTimer = 0.40f;
+
+                // Count how many enemies are pressing this squad (outnumbered morale drain)
+                int enemiesInMelee = 0;
+                for (int i = 0; i < mgr.Squads.Count; i++)
+                {
+                    Squad other = mgr.Squads[i];
+                    if (other.Faction == Faction || !other.IsAlive) continue;
+                    if (Vector2.Distance(Position, other.Position) <= HitRadius + other.HitRadius + 0.8f)
+                    {
+                        enemiesInMelee++;
+                    }
+                }
+
+                float atkStr = ComputeEffectiveStrength(false, primaryTarget, mgr.Map);
+                ImpactArc arc = primaryTarget.ClassifyImpactArc(Position);
+                float hpMult = arc == ImpactArc.Rear ? 1.85f : (arc == ImpactArc.Flank ? 1.45f : 1.0f);
+                float orgMult = arc == ImpactArc.Rear ? 2.8f : (arc == ImpactArc.Flank ? 2.0f : 1.0f);
+
+                float rawHpDmg = atkStr * 0.30f * hpMult;
+                float hpDmg = EquipmentDatabase.CalculateMitigatedHpDamage(
+                    rawHpDmg, Stats.armorPiercing, arc, false, primaryTarget.Stats);
+                float orgDmg = atkStr * 0.34f * orgMult + (enemiesInMelee > 1 ? 1.4f : 0f);
+
+                bool wasRouting = primaryTarget.State == SquadState.Routing;
+                primaryTarget.ApplyDamage(hpDmg, orgDmg, Position);
+
+                if (InOwnCommanderLoS || primaryTarget.InOwnCommanderLoS || mgr.RevealAll)
+                {
+                    mgr.Audio?.PlaySwordClash();
+                }
+
+                if (!wasRouting && primaryTarget.State == SquadState.Routing)
+                {
+                    mgr.OnSquadRouted(primaryTarget);
+                }
+                else if (!primaryTarget.IsAlive)
+                {
+                    mgr.OnSquadDestroyed(primaryTarget);
+                }
+            }
+        }
+
+        private void TickMovementAndRanged(float dt, BattleManager mgr)
+        {
+            BattlefieldMap map = mgr.Map;
+
+            // Advance stance auto-aggro if no waypoint or near visible enemy
+            Squad aggroEnemy = null;
+            if (ActiveStance == OrderStance.Advance)
+            {
+                if (TargetEnemyId >= 0)
+                {
+                    Squad specific = mgr.FindSquad(TargetEnemyId);
+                    if (specific != null && specific.IsAlive && specific.State != SquadState.Routing &&
+                        (Vector2.Distance(Position, specific.Position) <= GetEffectiveVisionRange(map) * 1.1f || TargetEnemyId >= 0))
+                    {
+                        aggroEnemy = specific;
+                    }
+                }
+
+                if (aggroEnemy == null)
+                {
+                    aggroEnemy = FindNearestVisibleEnemy(mgr, GetEffectiveVisionRange(map));
+                }
+            }
+
+            // Determine movement goal
+            Vector2 moveTarget = Position;
+            bool wantsMove = false;
+
+            if (aggroEnemy != null)
+            {
+                ResetWaypointProgress();
+                float range = GetEffectiveAttackRange(map);
+                float distToTarget = Vector2.Distance(Position, aggroEnemy.Position);
+                if (Stats.attackRange > 0.1f && distToTarget <= range * 0.85f)
+                {
+                    // Ranged squads stop within comfortable firing range and face target
+                    wantsMove = false;
+                }
+                else
+                {
+                    wantsMove = true;
+                    // Recompute river crossing waypoints dynamically when chasing enemy across river
+                    if (Waypoints.Count == 0 || Vector2.Distance(Waypoints[Waypoints.Count - 1], aggroEnemy.Position) > 4f)
+                    {
+                        Waypoints.Clear();
+                        Waypoints.AddRange(map.ComputeWaypoints(Position, aggroEnemy.Position));
+                    }
+                    moveTarget = Waypoints.Count > 0 ? Waypoints[0] : aggroEnemy.Position;
+                }
+            }
+            else if (Waypoints.Count > 0)
+            {
+                wantsMove = true;
+                moveTarget = Waypoints[0];
+            }
+
+            if (wantsMove)
+            {
+                Vector2 toGoal = moveTarget - Position;
+                float dist = toGoal.magnitude;
+                float arriveRadius = (Waypoints.Count > 1 || aggroEnemy != null) ? 0.90f : 0.65f;
+                if (dist <= arriveRadius)
+                {
+                    if (Waypoints.Count > 0) Waypoints.RemoveAt(0);
+                    ResetWaypointProgress();
+                    if (Waypoints.Count == 0 && aggroEnemy == null)
+                    {
+                        wantsMove = false;
+                    }
+                }
+                else
+                {
+                    State = SquadState.Moving;
+                    Vector2 nextProbe = Position + Forward * 0.5f;
+                    float terrainMult = map != null ? map.GetMovementMultiplier(Position, nextProbe, this) : 1.0f;
+
+                    ComputeSteeringStep(
+                        Position, HeadingDeg, moveTarget,
+                        Archetype.moveSpeed, Archetype.turnSpeedDeg, terrainMult, dt,
+                        out float newHeading, out Vector2 moveDelta, out float angleDiff);
+                    HeadingDeg = newHeading;
+
+                    // Soft separation from overlapping friendly squads
+                    Vector2 sep = ComputeFriendlySeparation(mgr);
+                    Vector2 candidate = Position + moveDelta + sep * 1.4f * dt;
+                    Position = map != null ? map.ClampToMapAndPassable(candidate, Position) : candidate;
+
+                    float newDist = Vector2.Distance(Position, moveTarget);
+                    if (newDist <= arriveRadius)
+                    {
+                        if (Waypoints.Count > 0) Waypoints.RemoveAt(0);
+                        ResetWaypointProgress();
+                        if (Waypoints.Count == 0 && aggroEnemy == null)
+                        {
+                            wantsMove = false;
+                        }
+                    }
+                    else if (aggroEnemy == null)
+                    {
+                        if (newDist < _bestDistToWaypoint - 0.08f)
+                        {
+                            _bestDistToWaypoint = newDist;
+                            _waypointStallTimer = 0f;
+                        }
+                        else
+                        {
+                            float stallRate = moveDelta.sqrMagnitude > 1e-6f ? 1.0f : 0.35f;
+                            _waypointStallTimer += dt * stallRate;
+                        }
+
+                        bool isFinalWaypoint = Waypoints.Count <= 1;
+                        if (isFinalWaypoint && ((newDist <= 3.5f && _waypointStallTimer >= 0.70f) || _waypointStallTimer >= 2.2f))
+                        {
+                            Waypoints.Clear();
+                            wantsMove = false;
+                            ResetWaypointProgress();
+                        }
+                        else if (!isFinalWaypoint && _waypointStallTimer >= 2.2f && Waypoints.Count > 0)
+                        {
+                            Waypoints.RemoveAt(0);
+                            ResetWaypointProgress();
+                        }
+                    }
+
+                    if (angleDiff < 35f && moveDelta.sqrMagnitude > 1e-6f && terrainMult >= 0.7f &&
+                        (Archetype.unitType == UnitType.Cavalry || Archetype.unitType == UnitType.Infantry))
+                    {
+                        ChargeMomentum = Mathf.Clamp01(ChargeMomentum + dt * 0.42f);
+                    }
+                    else
+                    {
+                        ChargeMomentum = Mathf.Max(0f, ChargeMomentum - dt * 0.6f);
+                    }
+                }
+            }
+
+            if (!wantsMove)
+            {
+                State = SquadState.Idle;
+                ChargeMomentum = Mathf.Max(0f, ChargeMomentum - dt * 1.2f);
+
+                // Face target enemy if chasing/holding on Archers, else settle to custom facing
+                if (aggroEnemy != null)
+                {
+                    Vector2 dir = (aggroEnemy.Position - Position).normalized;
+                    float desiredDeg = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+                    HeadingDeg = Mathf.MoveTowardsAngle(HeadingDeg, desiredDeg, Archetype.turnSpeedDeg * dt);
+                }
+                else if (HasActiveOrder && ActiveOrder.hasCustomFacing)
+                {
+                    HeadingDeg = Mathf.MoveTowardsAngle(HeadingDeg, ActiveOrder.targetFacingDeg, Archetype.turnSpeedDeg * dt);
+                }
+            }
+
+            // Ranged auto-fire for Archers
+            if (Archetype.attackRange > 0.1f)
+            {
+                TickArcherFire(dt, mgr);
+            }
+        }
+
+        private void TickArcherFire(float dt, BattleManager mgr)
+        {
+            float range = GetEffectiveAttackRange(mgr.Map);
+            Squad bestTarget = null;
+            float bestDist = float.MaxValue;
+
+            for (int i = 0; i < mgr.Squads.Count; i++)
+            {
+                Squad enemy = mgr.Squads[i];
+                if (enemy.Faction == Faction || !enemy.IsAlive) continue;
+
+                float d = Vector2.Distance(Position, enemy.Position);
+                if (d > range || d < 1.5f) continue;
+
+                Vector2 dir = (enemy.Position - Position).normalized;
+                float angle = Vector2.Angle(Forward, dir);
+                if (!Stats.isMounted && angle > 85f) continue; // Foot archers fire forward; Horse bows skirmish 360°
+
+                if (!mgr.Map.HasLineOfSight(Position, enemy.Position, range)) continue;
+
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestTarget = enemy;
+                }
+            }
+
+            if (bestTarget == null) return;
+
+            // Gentle turn toward target if idle (unless holding a custom facing angle already covering the target)
+            if (State == SquadState.Idle)
+            {
+                Vector2 dir = (bestTarget.Position - Position).normalized;
+                if (!HasActiveOrder || !ActiveOrder.hasCustomFacing || Vector2.Angle(Forward, dir) > 55f)
+                {
+                    float targetDeg = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+                    HeadingDeg = Mathf.MoveTowardsAngle(HeadingDeg, targetDeg, Archetype.turnSpeedDeg * 0.7f * dt);
+                }
+            }
+
+            if (_fireTimer <= 0f)
+            {
+                _fireTimer = Archetype.fireCooldown;
+                float str = ComputeEffectiveStrength(true, bestTarget, mgr.Map);
+
+                // Forest cover reduces incoming arrow damage by 35%
+                TerrainInfo targetTerrain = mgr.Map.Sample(bestTarget.Position);
+                float forestCover = targetTerrain.type == TerrainType.Forest ? 0.65f : 1.0f;
+
+                ImpactArc arc = bestTarget.ClassifyImpactArc(Position);
+                float arcHp = arc == ImpactArc.Rear ? 1.5f : (arc == ImpactArc.Flank ? 1.25f : 1.0f);
+                float arcOrg = arc == ImpactArc.Rear ? 2.0f : (arc == ImpactArc.Flank ? 1.5f : 1.0f);
+
+                float rawHpDmg = str * 0.68f * forestCover * arcHp;
+                float hpDmg = EquipmentDatabase.CalculateMitigatedHpDamage(
+                    rawHpDmg, Stats.armorPiercing, arc, true, bestTarget.Stats);
+                float orgDmg = str * 0.65f * forestCover * arcOrg;
+
+                bool wasRouting = bestTarget.State == SquadState.Routing;
+                bestTarget.ApplyDamage(hpDmg, orgDmg, Position);
+
+                mgr.SpawnArrowVolley(Position, bestTarget.Position, InOwnCommanderLoS || bestTarget.InOwnCommanderLoS);
+                if (InOwnCommanderLoS || bestTarget.InOwnCommanderLoS || mgr.RevealAll)
+                {
+                    mgr.Audio?.PlayArrowVolley();
+                }
+
+                if (!wasRouting && bestTarget.State == SquadState.Routing)
+                {
+                    mgr.OnSquadRouted(bestTarget);
+                }
+                else if (!bestTarget.IsAlive)
+                {
+                    mgr.OnSquadDestroyed(bestTarget);
+                }
+            }
+        }
+
+        private void TickRouting(float dt, BattleManager mgr)
+        {
+            BattlefieldMap map = mgr.Map;
+            Vector2 friendlyHome = Faction == Faction.Player ? new Vector2(2f, Position.y) : new Vector2(BattlefieldMap.MapWidth - 2f, Position.y);
+
+            // Compute safe flee target toward home edge using crossings if across river
+            if (Waypoints.Count == 0 && Vector2.Distance(Position, friendlyHome) > 1.2f)
+            {
+                Waypoints.AddRange(map.ComputeWaypoints(Position, friendlyHome));
+            }
+
+            Vector2 goal = Waypoints.Count > 0 ? Waypoints[0] : friendlyHome;
+            Vector2 toGoal = goal - Position;
+            if (toGoal.magnitude <= 0.85f)
+            {
+                if (Waypoints.Count > 0) Waypoints.RemoveAt(0);
+            }
+            else if (toGoal.sqrMagnitude > 0.01f)
+            {
+                float terrainMult = map != null ? map.GetMovementMultiplier(Position, Position + Forward * 0.5f, this) : 1f;
+                ComputeSteeringStep(
+                    Position, HeadingDeg, goal,
+                    Archetype.moveSpeed * 1.25f, Archetype.turnSpeedDeg * 1.4f, terrainMult, dt,
+                    out float newHeading, out Vector2 moveDelta, out _);
+                HeadingDeg = newHeading;
+
+                Vector2 next = Position + moveDelta;
+                Position = map != null ? map.ClampToMapAndPassable(next, Position) : next;
+            }
+
+            // Check distance to nearest enemy
+            float nearestEnemyDist = 999f;
+            for (int i = 0; i < mgr.Squads.Count; i++)
+            {
+                Squad other = mgr.Squads[i];
+                if (other.Faction == Faction || !other.IsAlive) continue;
+                nearestEnemyDist = Mathf.Min(nearestEnemyDist, Vector2.Distance(Position, other.Position));
+            }
+
+            if (nearestEnemyDist >= 12f)
+            {
+                float rallyRate = InsideCommanderAura ? 8.5f : 4.2f;
+                CurrentOrg = Mathf.Min(Archetype.maxOrg, CurrentOrg + rallyRate * dt);
+                if (CurrentOrg >= Archetype.maxOrg * 0.35f)
+                {
+                    State = SquadState.Idle;
+                    Waypoints.Clear();
+                    HasActiveOrder = false;
+                    ActiveStance = OrderStance.Hold;
+                    mgr.OnSquadRallied(this);
+                    if (!InOwnCommanderLoS)
+                    {
+                        TrySendUrgentReport(mgr, $"{SquadName} has rallied!");
+                    }
+                }
+            }
+        }
+
+        private Squad FindNearestVisibleEnemy(BattleManager mgr, float vision)
+        {
+            Squad best = null;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < mgr.Squads.Count; i++)
+            {
+                Squad enemy = mgr.Squads[i];
+                if (enemy.Faction == Faction || !enemy.IsAlive || enemy.State == SquadState.Routing) continue;
+                float d = Vector2.Distance(Position, enemy.Position);
+                if (d <= vision && d < bestDist && mgr.Map.HasLineOfSight(Position, enemy.Position, vision))
+                {
+                    bestDist = d;
+                    best = enemy;
+                }
+            }
+            return best;
+        }
+
+        private Vector2 ComputeFriendlySeparation(BattleManager mgr)
+        {
+            Vector2 push = Vector2.zero;
+            for (int i = 0; i < mgr.Squads.Count; i++)
+            {
+                Squad other = mgr.Squads[i];
+                if (other.SquadId == SquadId || !other.IsAlive || other.Faction != Faction) continue;
+                Vector2 delta = Position - other.Position;
+                float minSep = (HitRadius + other.HitRadius) * 0.85f;
+                float dist = delta.magnitude;
+                if (dist > 0.001f && dist < minSep)
+                {
+                    push += delta.normalized * ((minSep - dist) / minSep);
+                }
+            }
+            return push;
+        }
+
+        private void TickReporting(float dt, BattleManager mgr, Squad ownCommander)
+        {
+            if (Archetype.unitType == UnitType.Commander) return;
+            if (ownCommander == null || !ownCommander.IsAlive || ownCommander.State == SquadState.Routing) return;
+            if (InOwnCommanderLoS) return;
+
+            int spottedCount = CountVisibleEnemies(mgr);
+            if (spottedCount > _lastSpottedEnemyCount && _urgentReportCooldown <= 0f)
+            {
+                _lastSpottedEnemyCount = spottedCount;
+                TrySendUrgentReport(mgr, $"{SquadName} spotted enemy forces!");
+                return;
+            }
+            _lastSpottedEnemyCount = spottedCount;
+
+            _reportTimer -= dt;
+            if (_reportTimer <= 0f)
+            {
+                _reportTimer = 18f;
+                SendStatusReport(mgr, $"{SquadName} status report");
+            }
+        }
+
+        public void TrySendUrgentReport(BattleManager mgr, string headline)
+        {
+            if (_urgentReportCooldown > 0f) return;
+            _urgentReportCooldown = 8f;
+            SendStatusReport(mgr, headline);
+        }
+
+        public List<SquadReport> GatherReportBundle(BattleManager mgr)
+        {
+            var bundle = new List<SquadReport> { CreateReport(mgr.BattleTime, false) };
+            float vision = GetEffectiveVisionRange(mgr.Map);
+
+            for (int i = 0; i < mgr.Squads.Count; i++)
+            {
+                Squad enemy = mgr.Squads[i];
+                if (enemy.Faction == Faction) continue;
+                if (Vector2.Distance(Position, enemy.Position) <= vision &&
+                    mgr.Map.HasLineOfSight(Position, enemy.Position, vision))
+                {
+                    bundle.Add(enemy.CreateReport(mgr.BattleTime, false));
+                }
+            }
+            return bundle;
+        }
+
+        private void SendStatusReport(BattleManager mgr, string headline)
+        {
+            if (!string.IsNullOrEmpty(PendingCourierNote))
+            {
+                headline = PendingCourierNote;
+                PendingCourierNote = null;
+            }
+            List<SquadReport> bundle = GatherReportBundle(mgr);
+            mgr.Couriers.DispatchReport(Faction, this, bundle, headline, mgr.BattleTime);
+        }
+
+        private int CountVisibleEnemies(BattleManager mgr)
+        {
+            int count = 0;
+            float vision = GetEffectiveVisionRange(mgr.Map);
+            for (int i = 0; i < mgr.Squads.Count; i++)
+            {
+                Squad enemy = mgr.Squads[i];
+                if (enemy.Faction == Faction || !enemy.IsAlive) continue;
+                if (mgr.Map.HasLineOfSight(Position, enemy.Position, vision))
+                    count++;
+            }
+            return count;
+        }
+    }
+}

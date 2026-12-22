@@ -26,32 +26,12 @@ $outDll = Join-Path $binDir "CampaignSimTests.dll"
 $sources = New-Object System.Collections.Generic.List[string]
 Get-ChildItem -Path $PSScriptRoot -Filter "*.cs" | ForEach-Object { $sources.Add($_.FullName) }
 
-$coreProdFiles = @(
-    "Assets\Scripts\Data\GameEnums.cs",
-    "Assets\Scripts\Data\BattleDataTypes.cs",
-    "Assets\Scripts\Data\EquipmentDatabase.cs",
-    "Assets\Scripts\Data\SkillTreeData.cs",
-    "Assets\Scripts\Map\MapGenerationConfig.cs",
-    "Assets\Scripts\Map\MapLayout.cs",
-    "Assets\Scripts\Map\SeededNoise.cs",
-    "Assets\Scripts\Map\MapNameGenerator.cs",
-    "Assets\Scripts\Map\BattlefieldGenerator.cs"
-)
-foreach ($rel in $coreProdFiles) {
-    $full = Join-Path $WorkspaceRoot $rel
-    if (Test-Path $full) { $sources.Add($full) }
-}
-
-# Automatically include pure-C# campaign Data and Simulation scripts once authored
-$campaignDirs = @(
-    "Assets\Scripts\Campaign\Data",
-    "Assets\Scripts\Campaign\Simulation"
-)
-foreach ($dirRel in $campaignDirs) {
-    $dirFull = Join-Path $WorkspaceRoot $dirRel
-    if (Test-Path $dirFull) {
-        Get-ChildItem -Path $dirFull -Filter "*.cs" -Recurse | ForEach-Object { $sources.Add($_.FullName) }
-    }
+# Collect all headless-safe production scripts under Assets\Scripts\Sim (mirrors WarGame.Sim.asmdef)
+$simDir = Join-Path $WorkspaceRoot "Assets\Scripts\Sim"
+if (Test-Path $simDir) {
+    Get-ChildItem -Path $simDir -Filter "*.cs" -Recurse | Sort-Object FullName | ForEach-Object { $sources.Add($_.FullName) }
+} else {
+    throw "Simulation directory not found at $simDir"
 }
 
 # Build .NET 9 runtime reference list (skip native DLLs)

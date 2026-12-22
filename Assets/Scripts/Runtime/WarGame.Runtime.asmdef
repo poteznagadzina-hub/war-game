@@ -1,0 +1,17 @@
+{
+    "name": "WarGame.Runtime",
+    "rootNamespace": "WarGame",
+    "references": [
+        "WarGame.Sim",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

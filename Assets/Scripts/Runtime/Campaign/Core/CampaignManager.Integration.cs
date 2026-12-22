@@ -1,0 +1,446 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace WarGame.Campaign
+{
+    public partial class CampaignManager
+    {
+        // ----------------------------------------------------------------
+        // Battle Encounter & Tactical Bridge Integration
+        // ----------------------------------------------------------------
+
+        public void LaunchTacticalBattleForActiveEncounter()
+        {
+            if (Sim == null || BattleManager.Instance == null) return;
+
+            CampaignBattleContext ctx = Sim.BuildActiveEncounterContext();
+            if (ctx == null)
+            {
+                EncounterModal?.Hide();
+                return;
+            }
+
+            Sim.SetPaused(true);
+            CloseAllModals();
+            EncounterModal?.Hide();
+            MapRenderer?.ClearHoveredPathPreview();
+            MapRenderer?.SetVisible(false);
+
+            _activeTacticalBattleCtx = ctx;
+            BattleManager.Instance.StartCampaignBattle(ctx, OnTacticalBattleFinished);
+        }
+
+        private void OnTacticalBattleFinished(CampaignBattleResult result)
+        {
+            CampaignBattleContext ctx = _activeTacticalBattleCtx;
+            _activeTacticalBattleCtx = null;
+
+            MapRenderer?.SetVisible(true);
+
+            if (Sim != null && ctx != null && result != null)
+            {
+                Sim.ApplyLiveBattleResult(ctx, result);
+                SaveAutosave();
+
+                Color color = result.playerWon ? ToastGreen : ToastRed;
+                string summary = !string.IsNullOrEmpty(result.summaryText)
+                    ? result.summaryText
+                    : (result.playerWon ? "Victory on the field!" : "Warhost defeated.");
+                HudUI?.ShowToast(summary, color);
+            }
+
+            RefreshCampaignMapVisuals();
+            HudUI?.RefreshNow();
+            if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.RefreshNow();
+        }
+
+        public void AutoResolveActiveEncounter()
+        {
+            if (Sim == null) return;
+
+            CampaignBattleContext ctx = Sim.BuildActiveEncounterContext();
+            if (ctx == null)
+            {
+                EncounterModal?.Hide();
+                return;
+            }
+
+            SkillTreeStore skills = BattleManager.Instance != null ? BattleManager.Instance.Skills : null;
+            CampaignBattleResult result = Sim.AutoResolveActiveEncounter(skills);
+            LastAutoResolveResult = result;
+
+            if (result != null)
+            {
+                EncounterModal?.ShowAutoResolveResult(ctx, result);
+                SaveAutosave();
+                HudUI?.ShowToast(result.playerWon ? "Auto-Resolve: Victory!" : "Auto-Resolve: Defeat.",
+                    result.playerWon ? ToastGreen : ToastRed);
+            }
+            else
+            {
+                EncounterModal?.Hide();
+            }
+
+            RefreshCampaignMapVisuals();
+            HudUI?.RefreshNow();
+            if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.RefreshNow();
+        }
+
+        public void WithdrawActiveEncounter()
+        {
+            if (Sim == null) return;
+
+            Sim.WithdrawFromActiveEncounter();
+            EncounterModal?.Hide();
+            NotifyStateChanged("Warhost withdrew to friendly territory.");
+        }
+
+        // ----------------------------------------------------------------
+        // Modals, Skill Tree & UI Sync
+        // ----------------------------------------------------------------
+
+        public void OpenPoliticsModal(int tabIndex = 0)
+        {
+            if (State == null) return;
+            DiplomacyUI?.Close();
+            WarhostUI?.Close();
+            EconomyUI?.Close();
+            TreasuryUI?.Close();
+            PoliticsUI?.Open(tabIndex);
+        }
+
+        public void OpenDiplomacyModal(int tabIndex = 0, int focusKingdomId = -1)
+        {
+            if (State == null) return;
+            PoliticsUI?.Close();
+            WarhostUI?.Close();
+            EconomyUI?.Close();
+            TreasuryUI?.Close();
+            DiplomacyUI?.Open(tabIndex, focusKingdomId);
+        }
+
+        public void OpenWarhostModal()
+        {
+            if (State == null) return;
+            PoliticsUI?.Close();
+            DiplomacyUI?.Close();
+            EconomyUI?.Close();
+            TreasuryUI?.Close();
+            WarhostUI?.Open();
+        }
+
+        public void OpenEconomyModal(int tabIndex = 0, int focusFiefId = -1)
+        {
+            if (State == null) return;
+            PoliticsUI?.Close();
+            DiplomacyUI?.Close();
+            WarhostUI?.Close();
+            TreasuryUI?.Close();
+            EconomyUI?.Open(tabIndex, focusFiefId);
+        }
+
+        public void OpenTreasuryModal(int tabIndex = 0)
+        {
+            if (State == null) return;
+            PoliticsUI?.Close();
+            DiplomacyUI?.Close();
+            WarhostUI?.Close();
+            EconomyUI?.Close();
+            TreasuryUI?.Open(tabIndex);
+        }
+
+        public void OpenSkillTreeFromCampaign()
+        {
+            Sim?.SetPaused(true);
+            CloseAllModals();
+            BattleManager.Instance?.OpenSkillTree(BattlePhase.CampaignMap);
+        }
+
+        public void CloseAllModals()
+        {
+            if (PoliticsUI != null && PoliticsUI.IsOpen) PoliticsUI.Close();
+            if (DiplomacyUI != null && DiplomacyUI.IsOpen) DiplomacyUI.Close();
+            if (WarhostUI != null && WarhostUI.IsOpen) WarhostUI.Close();
+            if (EconomyUI != null && EconomyUI.IsOpen) EconomyUI.Close();
+            if (TreasuryUI != null && TreasuryUI.IsOpen) TreasuryUI.Close();
+            if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.Hide();
+            SelectedFiefId = -1;
+            _mapRefreshNeeded = true;
+        }
+
+        public void NotifyStateChanged(string toastMsg = null)
+        {
+            _mapRefreshNeeded = true;
+
+            BattleManager bm = BattleManager.Instance;
+            if (bm != null && bm.Phase == BattlePhase.CampaignSetup)
+                RefreshSetupMapVisuals();
+            else if (bm != null && bm.Phase == BattlePhase.CampaignMap)
+                RefreshCampaignMapVisuals();
+
+            HudUI?.RefreshNow();
+            if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.RefreshNow();
+            if (PoliticsUI != null && PoliticsUI.IsOpen) PoliticsUI.RefreshNow();
+            if (DiplomacyUI != null && DiplomacyUI.IsOpen) DiplomacyUI.RefreshNow();
+            if (WarhostUI != null && WarhostUI.IsOpen) WarhostUI.RefreshNow();
+            if (EconomyUI != null && EconomyUI.IsOpen) EconomyUI.RefreshNow();
+            if (TreasuryUI != null && TreasuryUI.IsOpen) TreasuryUI.RefreshNow();
+
+            if (!string.IsNullOrEmpty(toastMsg))
+                HudUI?.ShowToast(toastMsg, ToastGold);
+        }
+
+        // ----------------------------------------------------------------
+        // Event Handlers from CampaignSimulation & WorldMapCameraController
+        // ----------------------------------------------------------------
+
+        private void HandleSimStateChanged()
+        {
+            _mapRefreshNeeded = true;
+            HudUI?.RefreshNow();
+            if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.RefreshNow();
+            if (PoliticsUI != null && PoliticsUI.IsOpen) PoliticsUI.RefreshNow();
+            if (DiplomacyUI != null && DiplomacyUI.IsOpen) DiplomacyUI.RefreshNow();
+            if (EconomyUI != null && EconomyUI.IsOpen) EconomyUI.RefreshNow();
+            if (TreasuryUI != null && TreasuryUI.IsOpen) TreasuryUI.RefreshNow();
+            if (WarhostUI != null && WarhostUI.IsOpen) WarhostUI.RefreshNow();
+        }
+
+        private void HandleArmiesMoved()
+        {
+            _armyVisualRefreshNeeded = true;
+        }
+
+        private void HandleEncounterTriggered(PendingEncounter encounter)
+        {
+            if (Sim == null || encounter == null) return;
+            CampaignBattleContext ctx = Sim.BuildActiveEncounterContext();
+            if (ctx == null) return;
+
+            CloseAllModals();
+            EncounterModal?.ShowEncounter(ctx);
+            RefreshCampaignMapVisuals();
+            HudUI?.RefreshNow();
+        }
+
+        private void HandleUrgentNotification(string message, int focusFiefId)
+        {
+            if (!string.IsNullOrEmpty(message))
+                HudUI?.ShowToast(message, ToastGold);
+        }
+
+        private void HandleFiefHovered(int fiefId)
+        {
+            HoveredFiefId = fiefId > 0 ? fiefId : -1;
+            _mapRefreshNeeded = true;
+
+            BattleManager bm = BattleManager.Instance;
+            if (bm != null && bm.Phase == BattlePhase.CampaignMap && State != null)
+            {
+                if (TerrainGrid == null)
+                    UpdateHoverPathPreview(fiefId);
+                else if (fiefId <= 0)
+                    MapRenderer?.ClearHoveredPathPreview();
+
+                HudUI?.RefreshNow();
+            }
+        }
+
+        private void HandleFiefClicked(int fiefId)
+        {
+            BattleManager bm = BattleManager.Instance;
+            if (bm == null) return;
+
+            if (bm.Phase == BattlePhase.CampaignSetup)
+            {
+                if (fiefId > 0)
+                {
+                    SetupUI?.OnMapFiefClicked(fiefId);
+                    RefreshSetupMapVisuals();
+                }
+                return;
+            }
+
+            if (bm.Phase == BattlePhase.CampaignMap)
+            {
+                SelectFief(fiefId, focusCamera: false);
+            }
+        }
+
+        private void HandleWorldRightClicked(Vector2 worldPos, int fiefId, int clickedArmyLordId)
+        {
+            BattleManager bm = BattleManager.Instance;
+            if (bm == null || bm.Phase != BattlePhase.CampaignMap) return;
+            if (State == null) return;
+
+            OrderPlayerArmyToWorldPos(worldPos, fiefId, clickedArmyLordId);
+        }
+
+        private void HandleMouseWorldMoved(Vector2 worldPos)
+        {
+            if (TerrainGrid == null || MapRenderer == null || State == null || World == null)
+                return;
+
+            BattleManager bm = BattleManager.Instance;
+            if (bm == null || bm.Phase != BattlePhase.CampaignMap)
+                return;
+
+            if ((PoliticsUI != null && PoliticsUI.IsOpen) ||
+                (DiplomacyUI != null && DiplomacyUI.IsOpen) ||
+                (WarhostUI != null && WarhostUI.IsOpen) ||
+                (EncounterModal != null && EncounterModal.IsOpen))
+            {
+                MapRenderer.ClearHoveredPathPreview();
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            if (now - _lastHoverPathTime < HoverPathThrottleSeconds &&
+                (worldPos - _lastHoverPathPos).sqrMagnitude < 0.16f)
+                return;
+
+            _lastHoverPathTime = now;
+            _lastHoverPathPos = worldPos;
+
+            LordState player = State.GetPlayerLord();
+            if (player == null || player.army == null)
+            {
+                MapRenderer.ClearHoveredPathPreview();
+                return;
+            }
+
+            // Check if hovering an enemy army for pursuit preview
+            int hoveredArmyId = MapRenderer.TryPickArmyAtWorldPos(State, worldPos);
+            float targetX = worldPos.x;
+            float targetY = worldPos.y;
+            bool hostile = false;
+
+            if (hoveredArmyId > 0)
+            {
+                LordState hoveredLord = State.GetLord(hoveredArmyId);
+                if (hoveredLord != null && hoveredLord.army != null &&
+                    DiplomacyTradeSystem.AreAtWar(State, player.kingdomId, hoveredLord.kingdomId))
+                {
+                    targetX = hoveredLord.army.worldX;
+                    targetY = hoveredLord.army.worldY;
+                    hostile = true;
+                }
+            }
+            else
+            {
+                if (!TerrainGrid.SnapToNearestWalkableLand(worldPos.x, worldPos.y, out targetX, out targetY, 6))
+                {
+                    MapRenderer.ClearHoveredPathPreview();
+                    return;
+                }
+
+                int provId = TerrainGrid.GetProvinceIdAtWorldPos(targetX, targetY);
+                if (provId > 0)
+                {
+                    FiefState dest = State.GetFief(provId);
+                    if (dest != null && DiplomacyTradeSystem.AreAtWar(State, player.kingdomId, dest.EffectiveControllerKingdomId))
+                    {
+                        hostile = true;
+                        CongiaFiefDef fDef = World.GetFief(provId);
+                        if (fDef != null)
+                        {
+                            float dx = targetX - fDef.worldX;
+                            float dy = targetY - fDef.worldY;
+                            if (dx * dx + dy * dy <= 9.0f)
+                            {
+                                targetX = fDef.worldX;
+                                targetY = fDef.worldY;
+                            }
+                        }
+                    }
+                }
+            }
+
+            float startX = player.army.worldX;
+            float startY = player.army.worldY;
+            if ((targetX - startX) * (targetX - startX) + (targetY - startY) * (targetY - startY) < 0.25f)
+            {
+                MapRenderer.ClearHoveredPathPreview();
+                return;
+            }
+
+            _hoverWaypointBuffer.Clear();
+            if (TerrainGrid.TryFindSmoothPath(State, World, startX, startY, targetX, targetY, player.kingdomId, _hoverWaypointBuffer) &&
+                _hoverWaypointBuffer.Count > 0)
+            {
+                MapRenderer.SetHoveredWorldPathPreview(_hoverWaypointBuffer, hostile);
+            }
+            else
+            {
+                MapRenderer.ClearHoveredPathPreview();
+            }
+        }
+
+        private void HandlePauseToggleRequested()
+        {
+            if (EncounterModal != null && EncounterModal.IsOpen) return;
+            Sim?.TogglePause();
+        }
+
+        private void HandleSpeedRequested(int requestedKey)
+        {
+            if (EncounterModal != null && EncounterModal.IsOpen) return;
+            // Keys 1/2/3/4 -> SpeedLevel 1 (1x), 2 (2x), 3 (4x)
+            int speedLevel = Mathf.Clamp(requestedKey, 1, 3);
+            Sim?.SetSpeed(speedLevel);
+        }
+
+        private void UpdateHoverPathPreview(int hoveredFiefId)
+        {
+            if (MapRenderer == null || State == null || World == null) return;
+
+            if (hoveredFiefId <= 0 || (PoliticsUI != null && PoliticsUI.IsOpen) ||
+                (DiplomacyUI != null && DiplomacyUI.IsOpen) ||
+                (WarhostUI != null && WarhostUI.IsOpen) ||
+                (EncounterModal != null && EncounterModal.IsOpen))
+            {
+                MapRenderer.ClearHoveredPathPreview();
+                return;
+            }
+
+            LordState player = State.GetPlayerLord();
+            if (player == null || player.army == null || player.army.currentFiefId <= 0 ||
+                player.army.currentFiefId == hoveredFiefId)
+            {
+                MapRenderer.ClearHoveredPathPreview();
+                return;
+            }
+
+            List<int> path = CampaignArmySystem.FindPath(State, World, player.army.currentFiefId, hoveredFiefId, player.kingdomId);
+            if (path == null || path.Count == 0)
+            {
+                MapRenderer.ClearHoveredPathPreview();
+                return;
+            }
+
+            // Prepend current fief for visual continuity
+            var fullPath = new List<int>(path.Count + 1) { player.army.currentFiefId };
+            fullPath.AddRange(path);
+
+            FiefState dest = State.GetFief(hoveredFiefId);
+            bool hostile = dest != null && DiplomacyTradeSystem.AreAtWar(State, player.kingdomId, dest.EffectiveControllerKingdomId);
+            MapRenderer.SetHoveredPathPreview(fullPath, hostile);
+        }
+
+        private void RefreshSetupMapVisuals()
+        {
+            if (MapRenderer == null) return;
+            int previewKingdom = SetupUI != null ? SetupUI.PreviewKingdomId : -1;
+            int startFief = SetupUI != null ? SetupUI.SelectedStartingFiefId : -1;
+            MapRenderer.RefreshVisuals(null, MapMode.Political, startFief, HoveredFiefId, previewKingdom);
+        }
+
+        private void RefreshCampaignMapVisuals()
+        {
+            if (MapRenderer == null) return;
+            MapRenderer.RefreshVisuals(State, ActiveMapMode, SelectedFiefId, HoveredFiefId, -1);
+        }
+    }
+}
