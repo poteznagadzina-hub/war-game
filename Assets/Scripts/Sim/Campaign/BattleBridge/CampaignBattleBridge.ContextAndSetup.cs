@@ -326,16 +326,19 @@ namespace WarGame.Campaign
                 enemyDefenderLordSquadCount = 0
             };
 
-            // Build player army preset + ratios
+            // Build player army preset + ratios + origin bonuses
             LordState resolvedPlayer = playerIsAttacker ? (attacker ?? playerLord) : (defender ?? playerLord);
             BuildPresetFromLord(
+                state,
                 resolvedPlayer,
                 "Player Warhost",
                 out ctx.playerPreset,
                 out ctx.playerSquadHpRatios,
-                out ctx.playerCommanderHpRatio);
+                out ctx.playerSquadOriginBonuses,
+                out ctx.playerCommanderHpRatio,
+                out ctx.playerCourierSpeedBonusPct);
 
-            // Build enemy army preset + ratios according to encounter kind
+            // Build enemy army preset + ratios + origin bonuses according to encounter kind
             if (encounter.kind == EncounterKind.SiegeAssault)
             {
                 int defKingdomId = fiefState != null
@@ -352,14 +355,18 @@ namespace WarGame.Campaign
                     if (defender != null && defender.army != null && defender.army.GetActiveSquadCount() > 0)
                     {
                         BuildPresetFromLord(
+                            state,
                             defender,
                             $"{defender.houseName} Garrison Force",
                             out ArmyPreset defPreset,
                             out List<float> defRatios,
-                            out float defCmdHp);
+                            out List<SquadOriginBonuses> defOrigins,
+                            out float defCmdHp,
+                            out float defCourierBonus);
 
                         ctx.enemyDefenderLordSquadCount = defPreset.squads.Count;
                         ctx.enemyCommanderHpRatio = defCmdHp;
+                        ctx.enemyCourierSpeedBonusPct = defCourierBonus;
 
                         // Append garrison squads into remaining slots up to MaxCombatSquads (10)
                         int room = Math.Max(0, EquipmentDatabase.MaxCombatSquads - defPreset.squads.Count);
@@ -368,10 +375,12 @@ namespace WarGame.Campaign
                         {
                             defPreset.squads.Add(garrisonPreset.squads[i].Clone());
                             defRatios.Add(garrisonHpRatio);
+                            defOrigins.Add(default);
                         }
 
                         ctx.enemyPreset = defPreset;
                         ctx.enemySquadHpRatios = defRatios;
+                        ctx.enemySquadOriginBonuses = defOrigins;
                     }
                     else
                     {
@@ -379,9 +388,16 @@ namespace WarGame.Campaign
                         ctx.enemyDefenderLordSquadCount = 0;
                         ctx.enemyPreset = garrisonPreset;
                         ctx.enemySquadHpRatios = new List<float>(garrisonPreset.squads.Count);
+                        ctx.enemySquadOriginBonuses = new List<SquadOriginBonuses>(garrisonPreset.squads.Count);
                         for (int i = 0; i < garrisonPreset.squads.Count; i++)
+                        {
                             ctx.enemySquadHpRatios.Add(garrisonHpRatio);
+                            ctx.enemySquadOriginBonuses.Add(default);
+                        }
                         ctx.enemyCommanderHpRatio = Math.Max(0.50f, garrisonHpRatio);
+                        ctx.enemyCourierSpeedBonusPct = fiefState != null
+                            ? BuildingDatabase.ComputeFiefBuildingBonuses(fiefState).courierSpeedBonusPct
+                            : 0f;
                     }
                 }
                 else
@@ -389,11 +405,14 @@ namespace WarGame.Campaign
                     // Player is defending their fief against besieging enemy lord
                     LordState enemyAttacker = attacker;
                     BuildPresetFromLord(
+                        state,
                         enemyAttacker,
                         enemyAttacker != null ? $"{enemyAttacker.houseName} Besiegers" : "Besieging Host",
                         out ctx.enemyPreset,
                         out ctx.enemySquadHpRatios,
-                        out ctx.enemyCommanderHpRatio);
+                        out ctx.enemySquadOriginBonuses,
+                        out ctx.enemyCommanderHpRatio,
+                        out ctx.enemyCourierSpeedBonusPct);
                     ctx.enemyDefenderLordSquadCount = ctx.enemyPreset.squads.Count;
                     ctx.enemyGarrisonStrength = 0;
                 }
@@ -405,11 +424,14 @@ namespace WarGame.Campaign
                 if (enemyLord != null)
                 {
                     BuildPresetFromLord(
+                        state,
                         enemyLord,
                         $"{enemyLord.houseName} Warhost",
                         out ctx.enemyPreset,
                         out ctx.enemySquadHpRatios,
-                        out ctx.enemyCommanderHpRatio);
+                        out ctx.enemySquadOriginBonuses,
+                        out ctx.enemyCommanderHpRatio,
+                        out ctx.enemyCourierSpeedBonusPct);
                     ctx.enemyDefenderLordSquadCount = ctx.enemyPreset.squads.Count;
                 }
                 else
@@ -420,8 +442,12 @@ namespace WarGame.Campaign
                     ArmyPreset fallback = GenerateGarrisonPreset(world, fiefState, fallbackKingdom);
                     ctx.enemyPreset = fallback;
                     ctx.enemySquadHpRatios = new List<float>(fallback.squads.Count);
+                    ctx.enemySquadOriginBonuses = new List<SquadOriginBonuses>(fallback.squads.Count);
                     for (int i = 0; i < fallback.squads.Count; i++)
+                    {
                         ctx.enemySquadHpRatios.Add(0.85f);
+                        ctx.enemySquadOriginBonuses.Add(default);
+                    }
                     ctx.enemyCommanderHpRatio = 1f;
                 }
             }

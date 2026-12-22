@@ -10,3 +10,4 @@
 | `Armies/` | `WarhostRecruitmentUI` | `Armies/` |
 | `BattleBridge/` | `BattleEncounterModal` | `BattleBridge/` |
 | `Economy/` | `EconomyLedgerUI.*`, `TreasuryFiscalUI.*` | `Economy/` |
+| `Logistics/` | `LogisticsControlsUI` | `Logistics/` |

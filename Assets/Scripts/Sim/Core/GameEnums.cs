@@ -115,7 +115,9 @@ namespace WarGame
         InspiringBanner,
         IronDiscipline,
         CustomPathDrawing,
-        UnitSplitting
+        UnitSplitting,
+        EagleEye,
+        Charisma
     }
 
     public enum SquadOrderType

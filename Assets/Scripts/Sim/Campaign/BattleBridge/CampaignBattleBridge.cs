@@ -5,6 +5,28 @@ using System.Text;
 namespace WarGame.Campaign
 {
     /// <summary>
+    /// Flat JsonUtility-compatible per-squad origin-town bonuses carried from recruitment into combat.
+    /// </summary>
+    [Serializable]
+    public struct SquadOriginBonuses
+    {
+        public float weaponDamageBonusPct;
+        public float armorBonusPct;
+        public float rangedDamageBonusPct;
+        public float rangedRangeBonusPct;
+        public float cavalrySpeedBonusPct;
+        public float courierSpeedBonusPct;
+
+        public bool HasAny =>
+            weaponDamageBonusPct > 0.0001f ||
+            armorBonusPct > 0.0001f ||
+            rangedDamageBonusPct > 0.0001f ||
+            rangedRangeBonusPct > 0.0001f ||
+            cavalrySpeedBonusPct > 0.0001f ||
+            courierSpeedBonusPct > 0.0001f;
+    }
+
+    /// <summary>
     /// Serializable snapshot of everything needed to launch either a live tactical battle
     /// or a deterministic headless auto-resolve from a Campaign PendingEncounter.
     /// 100% Unity JsonUtility-compatible and ECall-free.
@@ -28,11 +50,15 @@ namespace WarGame.Campaign
 
         public ArmyPreset playerPreset;
         public List<float> playerSquadHpRatios = new List<float>();
+        public List<SquadOriginBonuses> playerSquadOriginBonuses = new List<SquadOriginBonuses>();
         public float playerCommanderHpRatio = 1f;
+        public float playerCourierSpeedBonusPct;
 
         public ArmyPreset enemyPreset;
         public List<float> enemySquadHpRatios = new List<float>();
+        public List<SquadOriginBonuses> enemySquadOriginBonuses = new List<SquadOriginBonuses>();
         public float enemyCommanderHpRatio = 1f;
+        public float enemyCourierSpeedBonusPct;
         public int enemyGarrisonStrength;
 
         // Tracks how many squads in enemyPreset belong to a stationed defender lord (before appended garrison squads)

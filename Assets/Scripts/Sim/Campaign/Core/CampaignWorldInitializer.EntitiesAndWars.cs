@@ -129,7 +129,7 @@ namespace WarGame.Campaign
                 squads.Add(new CampaignSquadEntry { loadout = src, hpRatio = 1f });
             }
 
-            return new CampaignArmyState
+            var army = new CampaignArmyState
             {
                 currentFiefId = seatFief != null ? seatFief.id : -1,
                 worldX = seatFief != null ? seatFief.worldX : 0f,
@@ -142,6 +142,8 @@ namespace WarGame.Campaign
                 commanderHpRatio = 1f,
                 squads = squads
             };
+            LogisticsSystem.SeedStartingSupplies(army);
+            return army;
         }
 
         private static SquadLoadout MakeLoadout(string name, UnitType unitType, WeaponType weapon, ArmorType armor, SecondaryType secondary)

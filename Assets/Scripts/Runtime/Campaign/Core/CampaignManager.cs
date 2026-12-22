@@ -563,5 +563,39 @@ namespace WarGame.Campaign
             NotifyStateChanged();
         }
 
+        public void BuySuppliesAtFief(int fiefId, float requestedAmount = 0f)
+        {
+            if (State == null || Sim == null) return;
+
+            bool ok = Sim.BuySuppliesAtFief(fiefId, requestedAmount, out _, out _, out string reason);
+            if (ok)
+            {
+                NotifyStateChanged();
+                if (!string.IsNullOrEmpty(reason))
+                    HudUI?.ShowToast(reason, ToastGreen);
+            }
+            else if (!string.IsNullOrEmpty(reason))
+            {
+                HudUI?.ShowToast(reason, ToastRed);
+            }
+        }
+
+        public void PlunderFief(int fiefId)
+        {
+            if (State == null || Sim == null) return;
+
+            bool ok = Sim.PlunderFief(fiefId, out _, out _, out string reason);
+            if (ok)
+            {
+                NotifyStateChanged();
+                if (!string.IsNullOrEmpty(reason))
+                    HudUI?.ShowToast(reason, ToastGold);
+            }
+            else if (!string.IsNullOrEmpty(reason))
+            {
+                HudUI?.ShowToast(reason, ToastRed);
+            }
+        }
+
     }
 }

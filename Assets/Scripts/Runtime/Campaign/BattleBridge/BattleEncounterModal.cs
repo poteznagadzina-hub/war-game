@@ -602,7 +602,8 @@ namespace WarGame.Campaign
             float aura = (skills.GetAuraStrengthMultiplier() - 1f) * 0.65f;
             float disc = (1f - skills.GetOrgDamageMultiplier()) * 0.35f;
             float tac = (skills.HasCustomPathDrawing ? 0.03f : 0f) + skills.GetMaxSplitGeneration() * 0.03f;
-            return Mathf.Clamp(aura + disc + tac, 0f, 0.35f);
+            float vis = (skills.GetVisionRangeMultiplier() - 1f) * 0.08f;
+            return Mathf.Clamp(aura + disc + tac + vis, 0f, 0.40f);
         }
 
         private static int CountSurviving(List<float> ratios)

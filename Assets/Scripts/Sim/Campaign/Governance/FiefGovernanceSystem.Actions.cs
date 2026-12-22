@@ -78,9 +78,10 @@ namespace WarGame.Campaign
                     reason = $"Slot {upgradeSlotIndex} contains {slot.buildingType}, not {type}.";
                     return false;
                 }
-                if (slot.level >= BuildingDatabase.MaxBuildingLevel)
+                int maxLv = def.MaxLevel;
+                if (slot.level >= maxLv)
                 {
-                    reason = $"{def.displayName} is already at maximum level ({BuildingDatabase.MaxBuildingLevel}).";
+                    reason = $"{def.displayName} is already at maximum level ({maxLv}).";
                     return false;
                 }
                 resolvedSlot = upgradeSlotIndex;
@@ -93,9 +94,10 @@ namespace WarGame.Campaign
                 {
                     if (fief.buildings[i] != null && fief.buildings[i].buildingType == type)
                     {
-                        if (fief.buildings[i].level >= BuildingDatabase.MaxBuildingLevel)
+                        int maxLv = def.MaxLevel;
+                        if (fief.buildings[i].level >= maxLv)
                         {
-                            reason = $"{def.displayName} is already at maximum level ({BuildingDatabase.MaxBuildingLevel}).";
+                            reason = $"{def.displayName} is already at maximum level ({maxLv}).";
                             return false;
                         }
                         resolvedSlot = i;
@@ -458,12 +460,31 @@ namespace WarGame.Campaign
             if (string.IsNullOrWhiteSpace(clean.squadName))
                 clean.squadName = EquipmentDatabase.GetUnitClassLabel(clean.unitType);
 
-            lord.gold -= cost;
-            lord.army.squads.Add(new CampaignSquadEntry
+            FiefBuildingBonuses townBonuses = BuildingDatabase.ComputeFiefBuildingBonuses(fief);
+            var entry = new CampaignSquadEntry
             {
                 loadout = clean,
-                hpRatio = 1f
-            });
+                hpRatio = 1f,
+                originFiefId = fiefId
+            };
+            if (clean.unitType == UnitType.Infantry)
+            {
+                entry.weaponDamageBonusPct = townBonuses.weaponDamageBonusPct;
+                entry.armorBonusPct = townBonuses.armorBonusPct;
+            }
+            else if (clean.unitType == UnitType.Archers)
+            {
+                entry.rangedDamageBonusPct = townBonuses.rangedDamageBonusPct;
+                entry.rangedRangeBonusPct = townBonuses.rangedRangeBonusPct;
+            }
+            else if (clean.unitType == UnitType.Cavalry)
+            {
+                entry.cavalrySpeedBonusPct = townBonuses.cavalrySpeedBonusPct;
+                entry.courierSpeedBonusPct = townBonuses.courierSpeedBonusPct;
+            }
+
+            lord.gold -= cost;
+            lord.army.squads.Add(entry);
 
             if (lord.isPlayer)
             {

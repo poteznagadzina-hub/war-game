@@ -192,6 +192,9 @@ namespace WarGame.Campaign
                 HandleFiefOccupied,
                 advanceMovement: advanceArmyMovement);
 
+            // 5b. Logistics: daily supply consumption & zero-supply attrition/morale penalties
+            LogisticsSystem.DailyTick(State, World);
+
             // 6. Emit urgent notifications when new player-facing motions or challenges spawn
             int curOpenMotions = CountActivePlayerMotions(playerKingdomId);
             if (curOpenMotions > prevOpenMotions)
@@ -252,6 +255,70 @@ namespace WarGame.Campaign
                 OnArmiesMoved?.Invoke();
                 OnStateChanged?.Invoke();
             }
+
+            return ok;
+        }
+
+        public bool BuySuppliesAtFief(
+            int fiefId,
+            float requestedAmount,
+            out float purchasedAmount,
+            out float totalCost,
+            out string reason)
+        {
+            purchasedAmount = 0f;
+            totalCost = 0f;
+            reason = null;
+
+            if (State == null)
+            {
+                reason = "No active campaign.";
+                return false;
+            }
+
+            bool ok = LogisticsSystem.BuySupplies(
+                State,
+                World,
+                State.playerLordId,
+                fiefId,
+                requestedAmount,
+                out purchasedAmount,
+                out totalCost,
+                out reason);
+
+            if (ok)
+                OnStateChanged?.Invoke();
+
+            return ok;
+        }
+
+        public bool PlunderFief(
+            int fiefId,
+            out float gainedSupplies,
+            out float gainedGold,
+            out string reason)
+        {
+            gainedSupplies = 0f;
+            gainedGold = 0f;
+            reason = null;
+
+            if (State == null)
+            {
+                reason = "No active campaign.";
+                return false;
+            }
+
+            bool ok = LogisticsSystem.PlunderFief(
+                State,
+                World,
+                State.playerLordId,
+                fiefId,
+                out gainedSupplies,
+                out gainedGold,
+                out reason);
+
+            if (ok)
+                OnStateChanged?.Invoke();
 
             return ok;
         }

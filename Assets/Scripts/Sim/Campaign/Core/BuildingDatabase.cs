@@ -17,6 +17,14 @@ namespace WarGame.Campaign
         public int maxGarrisonBonus;
         public float defenseBonus;
         public float travelSpeedBonus;
+        public float cavalrySpeedBonusPct;
+        public float courierSpeedBonusPct;
+        public float weaponDamageBonusPct;
+        public float armorBonusPct;
+        public float rangedDamageBonusPct;
+        public float rangedRangeBonusPct;
+        public float seaSpeedBonusPct;
+        public int supplyStockBonus;
         public bool unlocksHeavyArmor;
         public bool unlocksArchers;
         public bool unlocksCavalry;
@@ -29,11 +37,13 @@ namespace WarGame.Campaign
         public BuildingCategory category;
         public bool requiresWater;
         public string description;
-        public BuildingLevelStats[] levels; // Index 0 = Lv1, 1 = Lv2, 2 = Lv3
+        public BuildingLevelStats[] levels; // Index 0 = Lv1, ... Length-1 = MaxLevel
 
         public bool unlocksHeavyArmor;
         public bool unlocksArchers;
         public bool unlocksCavalry;
+
+        public int MaxLevel => (levels != null && levels.Length > 0) ? levels.Length : BuildingDatabase.MaxBuildingLevel;
 
         public BuildingLevelStats GetLevel(int level)
         {
@@ -68,19 +78,28 @@ namespace WarGame.Campaign
         public int maxGarrisonBonus;
         public float defenseBonus;
         public float travelSpeedBonus;
+        public float cavalrySpeedBonusPct;
+        public float courierSpeedBonusPct;
+        public float weaponDamageBonusPct;
+        public float armorBonusPct;
+        public float rangedDamageBonusPct;
+        public float rangedRangeBonusPct;
+        public float seaSpeedBonusPct;
+        public int supplyStockBonus;
         public bool unlocksHeavyArmor;
         public bool unlocksArchers;
         public bool unlocksCavalry;
     }
 
     /// <summary>
-    /// Static catalog of all 11 campaign buildings (Lv 1-3), 4 fief investments,
-    /// fief tier caps, tax policy formulas, noble rank squad caps, and strategic resource synergies.
+    /// Static catalog of all 16 campaign buildings (10 legacy Lv 1-3, Stables &amp; 5 specialist buildings Lv 1-10),
+    /// 4 fief investments, fief tier caps, tax policy formulas, noble rank squad caps, and strategic resource synergies.
     /// Pure C# (no Unity ECalls) so headless simulations and tests can call every method directly.
     /// </summary>
     public static class BuildingDatabase
     {
         public const int MaxBuildingLevel = 3;
+        public const int ExtendedMaxBuildingLevel = 10;
 
         private static readonly BuildingDefinition[] Buildings =
         {
@@ -177,13 +196,8 @@ namespace WarGame.Campaign
                 category = BuildingCategory.Military,
                 requiresWater = false,
                 unlocksCavalry = true,
-                description = "Breeding paddocks and remount depots. Unlocks Cavalry recruitment and accelerates friendly movement.",
-                levels = new[]
-                {
-                    new BuildingLevelStats { level = 1, cost = 260, buildDays = 16, maxGarrisonBonus = 40, travelSpeedBonus = 0.05f, unlocksCavalry = true },
-                    new BuildingLevelStats { level = 2, cost = 520, buildDays = 26, maxGarrisonBonus = 90, travelSpeedBonus = 0.10f, unlocksCavalry = true },
-                    new BuildingLevelStats { level = 3, cost = 880, buildDays = 38, maxGarrisonBonus = 150, travelSpeedBonus = 0.15f, unlocksCavalry = true }
-                }
+                description = "Breeding paddocks and remount depots (Lv 1-10). Unlocks Cavalry and accelerates horsemen and couriers recruited here.",
+                levels = BuildStablesLevels()
             },
             new BuildingDefinition
             {
@@ -240,6 +254,51 @@ namespace WarGame.Campaign
                     new BuildingLevelStats { level = 2, cost = 450, buildDays = 25, tradeBonusPct = 0.20f, prosperityPerMonth = 0.6f, travelSpeedBonus = 0.30f },
                     new BuildingLevelStats { level = 3, cost = 780, buildDays = 35, tradeBonusPct = 0.32f, prosperityPerMonth = 1.0f, travelSpeedBonus = 0.45f }
                 }
+            },
+            new BuildingDefinition
+            {
+                buildingType = BuildingType.Forge,
+                displayName = "Forge",
+                category = BuildingCategory.Military,
+                requiresWater = false,
+                description = "Weaponsmiths and armorers (Lv 1-10). Infantry recruited in this fief receive scaling weapon damage and armor bonuses.",
+                levels = BuildForgeLevels()
+            },
+            new BuildingDefinition
+            {
+                buildingType = BuildingType.Fletcher,
+                displayName = "Fletcher",
+                category = BuildingCategory.Military,
+                requiresWater = false,
+                description = "Master bowyers and fletchers (Lv 1-10). Ranged squads recruited in this fief receive scaling damage and range bonuses.",
+                levels = BuildFletcherLevels()
+            },
+            new BuildingDefinition
+            {
+                buildingType = BuildingType.TradePost,
+                displayName = "Trade Post",
+                category = BuildingCategory.Economy,
+                requiresWater = false,
+                description = "Guild depot and counting house (Lv 1-10). Greatly expands local tax assessment, trade volume, and monthly prosperity.",
+                levels = BuildTradePostLevels()
+            },
+            new BuildingDefinition
+            {
+                buildingType = BuildingType.Shipyard,
+                displayName = "Shipyard",
+                category = BuildingCategory.Economy,
+                requiresWater = true,
+                description = "Drydocks and naval yards (Lv 1-10, water access required). Boosts trade income and increases owner's fleet speed at sea.",
+                levels = BuildShipyardLevels()
+            },
+            new BuildingDefinition
+            {
+                buildingType = BuildingType.Farms,
+                displayName = "Farms",
+                category = BuildingCategory.Economy,
+                requiresWater = false,
+                description = "Irrigated estates and granary fields (Lv 1-10). Expands purchasable supply stock for armies, prosperity, and modest tithes.",
+                levels = BuildFarmsLevels()
             }
         };
 
@@ -395,6 +454,12 @@ namespace WarGame.Campaign
             return NobleRank.Baron;
         }
 
+        public static int GetMaxBuildingLevel(BuildingType type)
+        {
+            BuildingDefinition def = GetDefinition(type);
+            return def != null ? def.MaxLevel : MaxBuildingLevel;
+        }
+
         public static FiefBuildingBonuses ComputeFiefBuildingBonuses(FiefState fief)
         {
             FiefBuildingBonuses total = new FiefBuildingBonuses();
@@ -416,6 +481,14 @@ namespace WarGame.Campaign
                 total.maxGarrisonBonus += stats.maxGarrisonBonus;
                 total.defenseBonus += stats.defenseBonus;
                 total.travelSpeedBonus += stats.travelSpeedBonus;
+                total.cavalrySpeedBonusPct += stats.cavalrySpeedBonusPct;
+                total.courierSpeedBonusPct += stats.courierSpeedBonusPct;
+                total.weaponDamageBonusPct += stats.weaponDamageBonusPct;
+                total.armorBonusPct += stats.armorBonusPct;
+                total.rangedDamageBonusPct += stats.rangedDamageBonusPct;
+                total.rangedRangeBonusPct += stats.rangedRangeBonusPct;
+                total.seaSpeedBonusPct += stats.seaSpeedBonusPct;
+                total.supplyStockBonus += stats.supplyStockBonus;
                 if (stats.unlocksHeavyArmor) total.unlocksHeavyArmor = true;
                 if (stats.unlocksArchers) total.unlocksArchers = true;
                 if (stats.unlocksCavalry) total.unlocksCavalry = true;
@@ -480,9 +553,10 @@ namespace WarGame.Campaign
                 BuildingSlotState slot = fiefState.buildings[i];
                 if (slot != null && slot.buildingType == type)
                 {
-                    if (slot.level >= MaxBuildingLevel)
+                    int maxLv = def.MaxLevel;
+                    if (slot.level >= maxLv)
                     {
-                        reason = $"{def.displayName} is already at maximum level ({MaxBuildingLevel}).";
+                        reason = $"{def.displayName} is already at maximum level ({maxLv}).";
                         return false;
                     }
                     targetSlotIndex = i;
@@ -582,6 +656,130 @@ namespace WarGame.Campaign
             if (def == null || def.localGoodIds == null || def.localGoodIds.Length == 0)
                 return "None";
             return GetStrategicSynergySummary(world, def.localGoodIds);
+        }
+
+        // ----------------------------------------------------------------
+        // 10-level curve generators (keeps catalog compact & consistent)
+        // ----------------------------------------------------------------
+
+        private static BuildingLevelStats[] BuildStablesLevels()
+        {
+            int[] costs = { 260, 520, 880, 1200, 1580, 2020, 2520, 3080, 3700, 4400 };
+            int[] days = { 16, 26, 38, 44, 50, 56, 62, 68, 74, 80 };
+            int[] garrison = { 40, 90, 150, 210, 270, 330, 390, 450, 510, 570 };
+            float[] travel = { 0.05f, 0.10f, 0.15f, 0.18f, 0.21f, 0.24f, 0.27f, 0.30f, 0.33f, 0.36f };
+
+            var levels = new BuildingLevelStats[ExtendedMaxBuildingLevel];
+            for (int i = 0; i < ExtendedMaxBuildingLevel; i++)
+            {
+                int lv = i + 1;
+                levels[i] = new BuildingLevelStats
+                {
+                    level = lv,
+                    cost = costs[i],
+                    buildDays = days[i],
+                    maxGarrisonBonus = garrison[i],
+                    travelSpeedBonus = travel[i],
+                    cavalrySpeedBonusPct = 0.04f * lv,
+                    courierSpeedBonusPct = 0.05f * lv,
+                    unlocksCavalry = true
+                };
+            }
+            return levels;
+        }
+
+        private static BuildingLevelStats[] BuildForgeLevels()
+        {
+            var levels = new BuildingLevelStats[ExtendedMaxBuildingLevel];
+            for (int i = 0; i < ExtendedMaxBuildingLevel; i++)
+            {
+                int lv = i + 1;
+                levels[i] = new BuildingLevelStats
+                {
+                    level = lv,
+                    cost = 220 + i * 180 + i * i * 35,
+                    buildDays = 14 + i * 6,
+                    weaponDamageBonusPct = 0.04f * lv,
+                    armorBonusPct = 0.04f * lv
+                };
+            }
+            return levels;
+        }
+
+        private static BuildingLevelStats[] BuildFletcherLevels()
+        {
+            var levels = new BuildingLevelStats[ExtendedMaxBuildingLevel];
+            for (int i = 0; i < ExtendedMaxBuildingLevel; i++)
+            {
+                int lv = i + 1;
+                levels[i] = new BuildingLevelStats
+                {
+                    level = lv,
+                    cost = 200 + i * 165 + i * i * 30,
+                    buildDays = 13 + i * 6,
+                    rangedDamageBonusPct = 0.04f * lv,
+                    rangedRangeBonusPct = 0.03f * lv
+                };
+            }
+            return levels;
+        }
+
+        private static BuildingLevelStats[] BuildTradePostLevels()
+        {
+            var levels = new BuildingLevelStats[ExtendedMaxBuildingLevel];
+            for (int i = 0; i < ExtendedMaxBuildingLevel; i++)
+            {
+                int lv = i + 1;
+                levels[i] = new BuildingLevelStats
+                {
+                    level = lv,
+                    cost = 230 + i * 185 + i * i * 35,
+                    buildDays = 14 + i * 6,
+                    taxBonusFlat = 10f * lv,
+                    taxBonusPct = 0.03f * lv,
+                    tradeBonusPct = 0.08f * lv,
+                    prosperityPerMonth = 0.25f * lv
+                };
+            }
+            return levels;
+        }
+
+        private static BuildingLevelStats[] BuildShipyardLevels()
+        {
+            var levels = new BuildingLevelStats[ExtendedMaxBuildingLevel];
+            for (int i = 0; i < ExtendedMaxBuildingLevel; i++)
+            {
+                int lv = i + 1;
+                levels[i] = new BuildingLevelStats
+                {
+                    level = lv,
+                    cost = 260 + i * 210 + i * i * 40,
+                    buildDays = 16 + i * 7,
+                    tradeBonusPct = 0.07f * lv,
+                    seaSpeedBonusPct = 0.05f * lv,
+                    prosperityPerMonth = 0.20f * lv
+                };
+            }
+            return levels;
+        }
+
+        private static BuildingLevelStats[] BuildFarmsLevels()
+        {
+            var levels = new BuildingLevelStats[ExtendedMaxBuildingLevel];
+            for (int i = 0; i < ExtendedMaxBuildingLevel; i++)
+            {
+                int lv = i + 1;
+                levels[i] = new BuildingLevelStats
+                {
+                    level = lv,
+                    cost = 160 + i * 140 + i * i * 25,
+                    buildDays = 10 + i * 5,
+                    supplyStockBonus = 25 * lv,
+                    prosperityPerMonth = 0.20f * lv,
+                    taxBonusFlat = 4f * lv
+                };
+            }
+            return levels;
         }
     }
 }

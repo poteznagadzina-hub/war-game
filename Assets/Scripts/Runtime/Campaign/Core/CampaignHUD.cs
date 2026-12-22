@@ -435,6 +435,9 @@ namespace WarGame.Campaign
                 TextAnchor.MiddleRight, BloodlinesUIHelper.GoldAccent,
                 new Vector2(0.42f, 1f), new Vector2(1f, 1f), new Vector2(0f, -32f), new Vector2(-78f, -4f),
                 _bodyFont, FontStyle.Bold);
+            _armyStatusText.resizeTextForBestFit = true;
+            _armyStatusText.resizeTextMinSize = 9;
+            _armyStatusText.resizeTextMaxSize = 12;
 
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesUIHelper.CreateButton(panel, "FocusArmyBtn", "Army", 12, _bodyFont, b1, _white, false,

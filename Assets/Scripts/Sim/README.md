@@ -14,5 +14,6 @@ Headless-safe simulation, data schemas, and procedural generators. Compiles both
 | `Campaign/Armies/` | `CampaignArmySystem.*` |
 | `Campaign/BattleBridge/` | `CampaignBattleBridge.*` |
 | `Campaign/Economy/` | `EconomyEnums`, `EconomyData`, `ProductionRecipeCatalog`, `EconomyInitializer`, `MarketPricingEngine`, `ProductionEngine`, `PopulationDemandEngine`, `WorldShockEngine`, `TradeFlowEngine`, `CaravanSystem`, `FiscalMonetaryEngine`, `BankingAndDebtEngine`, `PlayerTradingSystem`, `EconomySystem` |
+| `Campaign/Logistics/` | `LogisticsSystem` |
 
 Matching Unity views/UIs live under `Assets/Scripts/Runtime/`. See `docs/REPO_MAP.md` for line counts and partial files.

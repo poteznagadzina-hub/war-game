@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace WarGame.Campaign
@@ -42,18 +43,29 @@ namespace WarGame.Campaign
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
             Canvas.ForceUpdateCanvases();
 
+            float viewportH = scrollRect.viewport != null ? scrollRect.viewport.rect.height : 0f;
+            float contentH = content.rect.height;
+            float maxScrollY = Mathf.Max(0f, contentH - viewportH);
+
             if (resetToTop)
             {
                 scrollRect.StopMovement();
                 content.anchoredPosition = new Vector2(content.anchoredPosition.x, 0f);
-                return;
+            }
+            else
+            {
+                float clampedY = Mathf.Clamp(savedPixelY, 0f, maxScrollY);
+                content.anchoredPosition = new Vector2(content.anchoredPosition.x, clampedY);
             }
 
-            float viewportH = scrollRect.viewport != null ? scrollRect.viewport.rect.height : 0f;
-            float contentH = content.rect.height;
-            float maxScrollY = Mathf.Max(0f, contentH - viewportH);
-            float clampedY = Mathf.Clamp(savedPixelY, 0f, maxScrollY);
-            content.anchoredPosition = new Vector2(content.anchoredPosition.x, clampedY);
+            if (scrollRect.verticalScrollbar != null)
+            {
+                float curY = content.anchoredPosition.y;
+                float normY = maxScrollY > 0.001f ? Mathf.Clamp01(1f - (curY / maxScrollY)) : 1f;
+                scrollRect.verticalScrollbar.SetValueWithoutNotify(normY);
+            }
+
+            scrollRect.Rebuild(CanvasUpdate.PostLayout);
         }
 
         private static bool IsPlayerEligibleToAssault(CampaignState state, FiefState fief, LordState player)
@@ -87,6 +99,14 @@ namespace WarGame.Campaign
             if (s.maxGarrisonBonus > 0) parts.Add($"+{s.maxGarrisonBonus} Gar");
             if (s.defenseBonus > 0f) parts.Add($"+{Mathf.RoundToInt(s.defenseBonus * 100f)}% Fort");
             if (s.travelSpeedBonus > 0f) parts.Add($"+{Mathf.RoundToInt(s.travelSpeedBonus * 100f)}% Speed");
+            if (s.cavalrySpeedBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.cavalrySpeedBonusPct * 100f)}% Cav Speed");
+            if (s.courierSpeedBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.courierSpeedBonusPct * 100f)}% Courier Speed");
+            if (s.weaponDamageBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.weaponDamageBonusPct * 100f)}% Melee Dmg");
+            if (s.armorBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.armorBonusPct * 100f)}% Armor");
+            if (s.rangedDamageBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.rangedDamageBonusPct * 100f)}% Ranged Dmg");
+            if (s.rangedRangeBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.rangedRangeBonusPct * 100f)}% Range");
+            if (s.seaSpeedBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.seaSpeedBonusPct * 100f)}% Sea Speed");
+            if (s.supplyStockBonus > 0) parts.Add($"+{s.supplyStockBonus} Supply Stock");
             if (s.unlocksArchers) parts.Add("Unlocks Archers");
             if (s.unlocksCavalry) parts.Add("Unlocks Cavalry");
             if (s.unlocksHeavyArmor) parts.Add("Unlocks Plate");
@@ -119,6 +139,19 @@ namespace WarGame.Campaign
                 Transform child = parent.GetChild(i);
                 child.SetParent(null, false);
                 Destroy(child.gameObject);
+            }
+        }
+
+        private sealed class BuildCatalogScrollForwarder : MonoBehaviour, IScrollHandler
+        {
+            public ScrollRect target;
+
+            public void OnScroll(PointerEventData eventData)
+            {
+                if (target != null && target.isActiveAndEnabled)
+                {
+                    target.OnScroll(eventData);
+                }
             }
         }
     }

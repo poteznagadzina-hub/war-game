@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace WarGame.Campaign
@@ -176,10 +177,12 @@ namespace WarGame.Campaign
 
                     BuildBuildingSlotsCard(state, world, fief, fDef, player, econ, underSiege);
                     BuildInvestmentsCard(state, world, fief, player, underSiege);
+                    LogisticsControlsUI.BuildFiefLogisticsCard(_bodyContent, state, world, fief, player, _theme, _white, _bodyFont, _manager);
                     BuildPlayerShortcutsCard(fief, player);
                 }
                 else
                 {
+                    LogisticsControlsUI.BuildFiefLogisticsCard(_bodyContent, state, world, fief, player, _theme, _white, _bodyFont, _manager);
                     BuildForeignActionsCard(state, fief, player, ownerKingdom);
                     BuildForeignStructuresIntelCard(fief);
                 }
@@ -294,6 +297,23 @@ namespace WarGame.Campaign
                 new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(10f, 10f), new Vector2(-10f, -92f),
                 out _buildListContent);
 
+            VerticalLayoutGroup buildVlg = _buildListContent.GetComponent<VerticalLayoutGroup>();
+            if (buildVlg != null)
+            {
+                buildVlg.childControlWidth = true;
+                buildVlg.childControlHeight = true;
+                buildVlg.childForceExpandWidth = true;
+                buildVlg.childForceExpandHeight = false;
+                buildVlg.padding = new RectOffset(0, 0, 2, 10);
+            }
+
+            ContentSizeFitter buildCsf = _buildListContent.GetComponent<ContentSizeFitter>();
+            if (buildCsf != null)
+            {
+                buildCsf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+                buildCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            }
+
             _buildMenuRoot.SetActive(false);
         }
 
@@ -387,20 +407,21 @@ namespace WarGame.Campaign
             {
                 BuildingDefinition def = all[i];
                 int curLv = fief.GetBuildingLevel(def.buildingType);
-                int targetLv = Math.Min(BuildingDatabase.MaxBuildingLevel, curLv + 1);
+                int maxLv = def.MaxLevel;
+                int targetLv = Math.Min(maxLv, curLv + 1);
                 BuildingLevelStats lvStats = def.GetLevel(targetLv);
 
                 int finalCost = Math.Max(10, (int)Math.Round(lvStats.cost * discountMult));
                 int finalDays = Math.Max(1, (int)Math.Round(lvStats.buildDays * discountMult));
 
-                bool maxed = curLv >= BuildingDatabase.MaxBuildingLevel;
+                bool maxed = curLv >= maxLv;
                 bool missingWater = def.requiresWater && !fDef.HasWaterAccess;
                 bool slotsFull = curLv == 0 && builtCount >= maxSlots;
                 bool canAfford = player.gold >= finalCost;
                 bool canBuild = !maxed && !missingWater && !slotsFull && canAfford;
 
                 string costBadge;
-                if (maxed) costBadge = "<color=#8CD97A>[MAX LV 3]</color>";
+                if (maxed) costBadge = $"<color=#8CD97A>[MAX LV {maxLv}]</color>";
                 else if (missingWater) costBadge = "<color=#F05A4A>[Requires Coast or River]</color>";
                 else if (slotsFull) costBadge = "<color=#F05A4A>[All Slots Filled]</color>";
                 else
@@ -436,11 +457,23 @@ namespace WarGame.Campaign
                         }
                     });
 
+                RectTransform btnRt = btn.button.GetComponent<RectTransform>();
+                btnRt.anchorMin = new Vector2(0f, 1f);
+                btnRt.anchorMax = new Vector2(1f, 1f);
+                btnRt.pivot = new Vector2(0.5f, 1f);
+                btnRt.sizeDelta = new Vector2(0f, 76f);
+
                 LayoutElement le = btn.button.gameObject.AddComponent<LayoutElement>();
+                le.minHeight = 76f;
                 le.preferredHeight = 76f;
+                le.flexibleHeight = 0f;
 
                 btn.label.alignment = TextAnchor.MiddleLeft;
+                btn.label.raycastTarget = false;
                 btn.button.interactable = canBuild;
+
+                BuildCatalogScrollForwarder scrollFwd = btn.button.gameObject.AddComponent<BuildCatalogScrollForwarder>();
+                scrollFwd.target = _buildScrollRect;
             }
 
             RebuildLayoutAndRestoreScrollY(_buildScrollRect, _buildListContent, savedBuildY, resetScroll);
@@ -613,6 +646,14 @@ namespace WarGame.Campaign
                     bool armyHere = player.army != null && player.army.currentFiefId == fief.fiefId && !player.army.isMoving;
                     h = h * 31 + (armyHere ? 1 : 0);
                     h = h * 31 + (int)DiplomacyTradeSystem.GetRelation(state, player.kingdomId, fief.ownerKingdomId);
+                    h = h * 31 + (DiplomacyTradeSystem.HasActiveTradeAgreement(state, player.kingdomId, fief.EffectiveControllerKingdomId) ? 1 : 0);
+                    h = h * 31 + (fief.lastPlunderedDay + LogisticsSystem.PlunderCooldownDays > state.totalDays ? 1 : 0);
+                    if (player.army != null)
+                    {
+                        h = h * 31 + (int)Math.Floor(player.army.supplies);
+                        h = h * 31 + (player.army.supplies >= player.army.maxSupplies - 0.01f ? 1 : 0);
+                        h = h * 31 + (player.army.isMoving ? 1 : 0);
+                    }
                 }
 
                 return h;

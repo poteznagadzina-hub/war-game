@@ -169,13 +169,18 @@ namespace WarGame.Campaign
         }
 
         private static void BuildPresetFromLord(
+            CampaignState state,
             LordState lord,
             string fallbackName,
             out ArmyPreset preset,
             out List<float> hpRatios,
-            out float commanderHpRatio)
+            out List<SquadOriginBonuses> originBonuses,
+            out float commanderHpRatio,
+            out float courierSpeedBonusPct)
         {
             hpRatios = new List<float>();
+            originBonuses = new List<SquadOriginBonuses>();
+            courierSpeedBonusPct = 0f;
 
             if (lord == null || lord.army == null)
             {
@@ -193,8 +198,23 @@ namespace WarGame.Campaign
                 };
                 hpRatios.Add(0.85f);
                 hpRatios.Add(0.85f);
+                originBonuses.Add(default);
+                originBonuses.Add(default);
                 commanderHpRatio = 1f;
                 return;
+            }
+
+            // Courier speed bonus: best of lord's owned unoccupied fief Stables and recruited cavalry origin bonuses
+            if (state != null && state.fiefs != null)
+            {
+                for (int i = 0; i < state.fiefs.Count; i++)
+                {
+                    FiefState f = state.fiefs[i];
+                    if (f == null || f.ownerLordId != lord.id || f.IsOccupied) continue;
+                    float fBonus = BuildingDatabase.ComputeFiefBuildingBonuses(f).courierSpeedBonusPct;
+                    if (fBonus > courierSpeedBonusPct)
+                        courierSpeedBonusPct = fBonus;
+                }
             }
 
             CampaignArmyState army = lord.army;
@@ -224,6 +244,17 @@ namespace WarGame.Campaign
                     EquipmentDatabase.SanitizeLoadout(clone);
                     preset.squads.Add(clone);
                     hpRatios.Add(Clamp(entry.hpRatio, 0.05f, 1f));
+                    originBonuses.Add(new SquadOriginBonuses
+                    {
+                        weaponDamageBonusPct = entry.weaponDamageBonusPct,
+                        armorBonusPct = entry.armorBonusPct,
+                        rangedDamageBonusPct = entry.rangedDamageBonusPct,
+                        rangedRangeBonusPct = entry.rangedRangeBonusPct,
+                        cavalrySpeedBonusPct = entry.cavalrySpeedBonusPct,
+                        courierSpeedBonusPct = entry.courierSpeedBonusPct
+                    });
+                    if (entry.courierSpeedBonusPct > courierSpeedBonusPct)
+                        courierSpeedBonusPct = entry.courierSpeedBonusPct;
                 }
             }
 
@@ -233,12 +264,14 @@ namespace WarGame.Campaign
                 SquadLoadout levy = MakeLoadout("Battered Retinue", UnitType.Infantry, WeaponType.ArmingSword, ArmorType.Light, SecondaryType.HeaterShield);
                 preset.squads.Add(levy);
                 hpRatios.Add(0.35f);
+                originBonuses.Add(default);
             }
         }
 
         private static float ComputePresetCombatPower(
             ArmyPreset preset,
             List<float> hpRatios,
+            List<SquadOriginBonuses> originBonuses,
             float commanderHpRatio,
             MapGenerationConfig terrain)
         {
@@ -266,6 +299,16 @@ namespace WarGame.Campaign
                     if (ratio <= 0.01f) continue;
 
                     ComputedSquadStats st = EquipmentDatabase.ComputeStats(sl);
+                    if (originBonuses != null && i < originBonuses.Count)
+                    {
+                        SquadOriginBonuses ob = originBonuses[i];
+                        if (ob.weaponDamageBonusPct > 0f) st.meleeStrength *= 1f + ob.weaponDamageBonusPct;
+                        if (ob.armorBonusPct > 0f) st.armor *= 1f + ob.armorBonusPct;
+                        if (ob.rangedDamageBonusPct > 0f && st.attackRange > 0.1f) st.baseStrength *= 1f + ob.rangedDamageBonusPct;
+                        if (ob.rangedRangeBonusPct > 0f && st.attackRange > 0.1f) st.attackRange *= 1f + ob.rangedRangeBonusPct;
+                        if (ob.cavalrySpeedBonusPct > 0f && st.isMounted) st.moveSpeed *= 1f + ob.cavalrySpeedBonusPct;
+                    }
+
                     float sqScore =
                         st.maxHP * 0.55f +
                         st.baseStrength * 3.4f +
@@ -306,8 +349,9 @@ namespace WarGame.Campaign
             float auraBonus = (skills.GetAuraStrengthMultiplier() - 1f) * 0.65f;
             float disciplineBonus = (1f - skills.GetOrgDamageMultiplier()) * 0.35f;
             float tacticBonus = (skills.HasCustomPathDrawing ? 0.03f : 0f) + skills.GetMaxSplitGeneration() * 0.03f;
+            float visionBonus = (skills.GetVisionRangeMultiplier() - 1f) * 0.08f;
 
-            return Clamp(auraBonus + disciplineBonus + tacticBonus, 0f, 0.35f);
+            return Clamp(auraBonus + disciplineBonus + tacticBonus + visionBonus, 0f, 0.40f);
         }
 
         private static List<float> SimulateSquadSurvivals(

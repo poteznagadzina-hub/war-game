@@ -5,8 +5,9 @@ using UnityEngine.UI;
 namespace WarGame
 {
     /// <summary>
-    /// Bloodlines-styled War College Skill Tree screen showing the two connected branches
-    /// (Leadership and Tactics), rank status, inspector breakdown, Upgrade, and free Respec.
+    /// Bloodlines-styled War College Skill Tree screen showing all four branches
+    /// (Leadership, Tactics, Scouting, and Diplomacy), rank status, scrollable inspector
+    /// breakdown, dynamic SP cost Upgrade, and free Respec.
     /// </summary>
     public class SkillTreeUI : MonoBehaviour
     {
@@ -19,6 +20,8 @@ namespace WarGame
         private Text _pointsBanner;
         private Text _inspTitle;
         private Text _inspBody;
+        private ScrollRect _inspScroll;
+        private RectTransform _inspScrollContent;
         private StyledButton _upgradeBtn;
         private StyledButton _resetBtn;
         private Image _leadershipConnImg;
@@ -26,6 +29,7 @@ namespace WarGame
 
         private readonly Dictionary<SkillId, StyledButton> _nodeButtons = new Dictionary<SkillId, StyledButton>();
         private SkillId _selectedSkill = SkillId.InspiringBanner;
+        private SkillId _lastSelectedSkill = (SkillId)(-1);
         private BattlePhase _lastPhase = (BattlePhase)(-1);
 
         public void Initialize(Transform canvasRoot, BloodlinesUITheme theme)
@@ -74,64 +78,85 @@ namespace WarGame
 
             RectTransform card = BloodlinesUIHelper.CreatePanel(_root.transform, "SkillTreeCard", _theme, _white,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-600f, -385f), new Vector2(600f, 385f), useMainMenuFrame: true, redOutline: true);
+                new Vector2(-610f, -410f), new Vector2(610f, 410f), useMainMenuFrame: true, redOutline: true);
 
-            BloodlinesUIHelper.CreateText(card, "Header", "War College — Commander Skill Tree", 36, TextAnchor.MiddleCenter,
+            BloodlinesUIHelper.CreateText(card, "Header", "War College — Commander Skill Tree", 34, TextAnchor.MiddleCenter,
                 BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 0.89f), new Vector2(1f, 0.985f), Vector2.zero, Vector2.zero, _displayFont, FontStyle.Normal);
+                new Vector2(0f, 0.91f), new Vector2(1f, 0.985f), Vector2.zero, Vector2.zero, _displayFont, FontStyle.Normal);
 
             BloodlinesUIHelper.CreateCloseButton(card, _theme, _white, () => BattleManager.Instance?.CloseSkillTree());
 
-            _pointsBanner = BloodlinesUIHelper.CreateText(card, "PointsBanner", "", 17, TextAnchor.MiddleCenter,
+            _pointsBanner = BloodlinesUIHelper.CreateText(card, "PointsBanner", "", 16, TextAnchor.MiddleCenter,
                 BloodlinesUIHelper.GoldAccent,
-                new Vector2(0.05f, 0.82f), new Vector2(0.95f, 0.89f), Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Bold);
+                new Vector2(0.05f, 0.86f), new Vector2(0.95f, 0.91f), Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Bold);
 
             // Leadership Branch Row
             BloodlinesUIHelper.CreateNoticeHeader(card, "LeadHdr", "Leadership Branch", _theme, _white, _displayFont,
-                new Vector2(0.04f, 0.74f), new Vector2(0.96f, 0.81f), Vector2.zero, Vector2.zero, 20);
+                new Vector2(0.04f, 0.805f), new Vector2(0.96f, 0.850f), Vector2.zero, Vector2.zero, 18);
 
             _leadershipConnImg = CreateConnectorBar(card, "LeadConn",
-                new Vector2(0.415f, 0.625f), new Vector2(0.585f, 0.640f));
+                new Vector2(0.415f, 0.752f), new Vector2(0.585f, 0.766f));
 
             CreateSkillNode(card, SkillId.InspiringBanner,
-                new Vector2(0.06f, 0.55f), new Vector2(0.42f, 0.715f));
+                new Vector2(0.06f, 0.715f), new Vector2(0.42f, 0.800f));
             CreateSkillNode(card, SkillId.IronDiscipline,
-                new Vector2(0.58f, 0.55f), new Vector2(0.94f, 0.715f));
+                new Vector2(0.58f, 0.715f), new Vector2(0.94f, 0.800f));
 
             // Tactics Branch Row
             BloodlinesUIHelper.CreateNoticeHeader(card, "TacHdr", "Tactics Branch", _theme, _white, _displayFont,
-                new Vector2(0.04f, 0.45f), new Vector2(0.96f, 0.52f), Vector2.zero, Vector2.zero, 20);
+                new Vector2(0.04f, 0.660f), new Vector2(0.96f, 0.705f), Vector2.zero, Vector2.zero, 18);
 
             _tacticsConnImg = CreateConnectorBar(card, "TacConn",
-                new Vector2(0.415f, 0.335f), new Vector2(0.585f, 0.350f));
+                new Vector2(0.415f, 0.607f), new Vector2(0.585f, 0.621f));
 
             CreateSkillNode(card, SkillId.CustomPathDrawing,
-                new Vector2(0.06f, 0.26f), new Vector2(0.42f, 0.425f));
+                new Vector2(0.06f, 0.570f), new Vector2(0.42f, 0.655f));
             CreateSkillNode(card, SkillId.UnitSplitting,
-                new Vector2(0.58f, 0.26f), new Vector2(0.94f, 0.425f));
+                new Vector2(0.58f, 0.570f), new Vector2(0.94f, 0.655f));
 
-            // Bottom Inspector Panel
+            // Scouting Branch Row
+            BloodlinesUIHelper.CreateNoticeHeader(card, "ScoutHdr", "Scouting Branch", _theme, _white, _displayFont,
+                new Vector2(0.04f, 0.515f), new Vector2(0.96f, 0.560f), Vector2.zero, Vector2.zero, 18);
+
+            CreateSkillNode(card, SkillId.EagleEye,
+                new Vector2(0.06f, 0.425f), new Vector2(0.94f, 0.510f));
+
+            // Diplomacy Branch Row
+            BloodlinesUIHelper.CreateNoticeHeader(card, "DiploHdr", "Diplomacy Branch", _theme, _white, _displayFont,
+                new Vector2(0.04f, 0.370f), new Vector2(0.96f, 0.415f), Vector2.zero, Vector2.zero, 18);
+
+            CreateSkillNode(card, SkillId.Charisma,
+                new Vector2(0.06f, 0.280f), new Vector2(0.94f, 0.365f));
+
+            // Bottom Inspector Panel (scrollable so 10-rank skills never clip)
             RectTransform insp = BloodlinesUIHelper.CreatePanel(card, "InspectorPanel", _theme, _white,
-                new Vector2(0.04f, 0.115f), new Vector2(0.96f, 0.245f), Vector2.zero, Vector2.zero, false);
+                new Vector2(0.04f, 0.105f), new Vector2(0.96f, 0.268f), Vector2.zero, Vector2.zero, false);
 
-            _inspTitle = BloodlinesUIHelper.CreateText(insp, "InspTitle", "", 19, TextAnchor.MiddleLeft,
+            _inspTitle = BloodlinesUIHelper.CreateText(insp, "InspTitle", "", 18, TextAnchor.MiddleLeft,
                 BloodlinesUIHelper.GoldAccent,
-                new Vector2(0.02f, 0.62f), new Vector2(0.98f, 0.95f), Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Bold);
+                new Vector2(0.02f, 0.74f), new Vector2(0.98f, 0.96f), Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Bold);
 
-            _inspBody = BloodlinesUIHelper.CreateText(insp, "InspBody", "", 14, TextAnchor.UpperLeft,
+            _inspScroll = BloodlinesUIHelper.CreateScrollView(insp, "InspScroll", 2f,
+                new Vector2(0.02f, 0.05f), new Vector2(0.98f, 0.73f), Vector2.zero, Vector2.zero, out _inspScrollContent);
+            VerticalLayoutGroup scrollVlg = _inspScrollContent.GetComponent<VerticalLayoutGroup>();
+            if (scrollVlg != null) scrollVlg.childControlHeight = true;
+
+            _inspBody = BloodlinesUIHelper.CreateText(_inspScrollContent, "InspBody", "", 14, TextAnchor.UpperLeft,
                 BloodlinesUIHelper.MainWhite,
-                new Vector2(0.02f, 0.05f), new Vector2(0.98f, 0.62f), Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Normal);
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Normal);
+            _inspBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _inspBody.verticalOverflow = VerticalWrapMode.Overflow;
 
             // Action Footer
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
 
             BloodlinesUIHelper.CreateButton(card, "BackBtn", "Back", 18, _bodyFont, b1, _white, false,
-                new Vector2(0.04f, 0.025f), new Vector2(0.24f, 0.10f), Vector2.zero, Vector2.zero,
+                new Vector2(0.04f, 0.022f), new Vector2(0.24f, 0.088f), Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.CloseSkillTree());
 
             _resetBtn = BloodlinesUIHelper.CreateButton(card, "ResetSkillsBtn", "Reset Skills (Respec)", 17, _bodyFont, b1, _white, false,
-                new Vector2(0.27f, 0.025f), new Vector2(0.58f, 0.10f), Vector2.zero, Vector2.zero,
+                new Vector2(0.27f, 0.022f), new Vector2(0.58f, 0.088f), Vector2.zero, Vector2.zero,
                 () =>
                 {
                     BattleManager mgr = BattleManager.Instance;
@@ -140,8 +165,8 @@ namespace WarGame
                     RefreshUI(mgr);
                 });
 
-            _upgradeBtn = BloodlinesUIHelper.CreateButton(card, "UpgradeBtn", "Unlock (1 SP)", 22, _displayFont, b3, _white, true,
-                new Vector2(0.61f, 0.025f), new Vector2(0.96f, 0.10f), Vector2.zero, Vector2.zero,
+            _upgradeBtn = BloodlinesUIHelper.CreateButton(card, "UpgradeBtn", "Unlock (1 SP)", 20, _displayFont, b3, _white, true,
+                new Vector2(0.61f, 0.022f), new Vector2(0.96f, 0.088f), Vector2.zero, Vector2.zero,
                 () =>
                 {
                     BattleManager mgr = BattleManager.Instance;
@@ -177,7 +202,7 @@ namespace WarGame
         {
             BloodlinesButtonSprites b2 = _theme != null ? _theme.button2 : default;
             SkillDefinition def = SkillTreeStore.GetDefinition(id);
-            StyledButton btn = BloodlinesUIHelper.CreateButton(parent, $"Node_{id}", def.title, 16, _bodyFont,
+            StyledButton btn = BloodlinesUIHelper.CreateButton(parent, $"Node_{id}", def.title, 15, _bodyFont,
                 b2, _white, false, anchorMin, anchorMax, Vector2.zero, Vector2.zero,
                 () =>
                 {
@@ -212,19 +237,23 @@ namespace WarGame
                 SkillDefinition def = SkillTreeStore.GetDefinition(id);
                 int lv = skills.GetLevel(id);
                 bool canUp = skills.CanUpgrade(id, out _);
+                int nextCost = skills.GetNextUpgradeCost(id);
 
                 string statusColor = lv >= def.maxLevel ? "#E8C257" : (lv > 0 ? "#8CD97A" : (canUp ? "#D2D2D2" : "#7A7A7A"));
-                string stateText = lv >= def.maxLevel ? "MAXED" : (lv > 0 ? "ACTIVE" : (canUp ? "READY" : "LOCKED"));
+                string stateText = lv >= def.maxLevel ? "MAXED" : (lv > 0 ? $"ACTIVE · Next {nextCost} SP" : (canUp ? $"READY · {nextCost} SP" : "LOCKED"));
                 btn.label.text =
                     $"<b>{def.title}</b>   <color={statusColor}>[{lv} / {def.maxLevel} — {stateText}]</color>\n" +
-                    $"<size=12><color=#B8B2A6>{def.tagline}</color></size>";
+                    $"<size=11><color=#B8B2A6>{def.tagline}</color></size>";
 
                 BloodlinesUIHelper.SetButtonActiveStyle(btn, _white, id == _selectedSkill);
             }
 
             SkillDefinition selDef = SkillTreeStore.GetDefinition(_selectedSkill);
             int curLv = skills.GetLevel(_selectedSkill);
-            _inspTitle.text = $"{selDef.title}  —  Rank {curLv} / {selDef.maxLevel}";
+            int selNextCost = skills.GetNextUpgradeCost(_selectedSkill);
+            _inspTitle.text = curLv < selDef.maxLevel
+                ? $"{selDef.title}  —  Rank {curLv} / {selDef.maxLevel}   (Next: {selNextCost} SP)"
+                : $"{selDef.title}  —  Rank {curLv} / {selDef.maxLevel}   (MAXED)";
 
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < selDef.levelDescriptions.Length; i++)
@@ -235,12 +264,20 @@ namespace WarGame
             }
             _inspBody.text = sb.ToString().TrimEnd();
 
+            if (_inspScrollContent != null)
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_inspScrollContent);
+            if (_inspScroll != null && _lastSelectedSkill != _selectedSkill)
+            {
+                _inspScroll.verticalNormalizedPosition = 1f;
+                _lastSelectedSkill = _selectedSkill;
+            }
+
             bool canUpgrade = skills.CanUpgrade(_selectedSkill, out string blockReason);
             _upgradeBtn.button.interactable = canUpgrade;
             _upgradeBtn.label.text = curLv >= selDef.maxLevel
                 ? "Max Rank Reached"
                 : (canUpgrade
-                    ? (curLv == 0 ? "Unlock (1 SP)" : $"Upgrade to Lv {curLv + 1} (1 SP)")
+                    ? (curLv == 0 ? $"Unlock ({selNextCost} SP)" : $"Upgrade to Lv {curLv + 1} ({selNextCost} SP)")
                     : blockReason);
 
             _resetBtn.button.interactable = skills.SpentPoints > 0;

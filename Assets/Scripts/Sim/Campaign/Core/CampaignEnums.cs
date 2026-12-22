@@ -42,7 +42,12 @@ namespace WarGame.Campaign
         Fortifications,
         Courthouse,
         Temple,
-        PavedRoads
+        PavedRoads,
+        Forge,
+        Fletcher,
+        TradePost,
+        Shipyard,
+        Farms
     }
 
     public enum BuildingCategory

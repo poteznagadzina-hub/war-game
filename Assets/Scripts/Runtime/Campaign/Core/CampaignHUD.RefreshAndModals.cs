@@ -156,20 +156,21 @@ namespace WarGame.Campaign
             if (_armyStatusText != null && player != null && player.army != null)
             {
                 int squads = player.army.GetActiveSquadCount();
+                string supTag = LogisticsControlsUI.FormatCompactSupplyTag(state, world, player);
                 if (player.army.isInSiege)
                 {
                     CongiaFiefDef fd = world != null ? world.GetFief(player.army.currentFiefId) : null;
-                    _armyStatusText.text = $"<color=#F07854>Besieging {(fd != null ? fd.DisplayName : "Fief")} ({squads} sq)</color>";
+                    _armyStatusText.text = $"<color=#F07854>Besieging {(fd != null ? fd.DisplayName : "Fief")} ({squads} sq)</color> • {supTag}";
                 }
                 else if (player.army.isMoving)
                 {
                     CongiaFiefDef dest = world != null ? world.GetFief(player.army.targetFiefId) : null;
-                    _armyStatusText.text = $"<color=#E8C257>Marching -> {(dest != null ? dest.DisplayName : "...")} ({squads} sq)</color>";
+                    _armyStatusText.text = $"<color=#E8C257>Marching -> {(dest != null ? dest.DisplayName : "...")} ({squads} sq)</color> • {supTag}";
                 }
                 else
                 {
                     CongiaFiefDef cur = world != null ? world.GetFief(player.army.currentFiefId) : null;
-                    _armyStatusText.text = $"At {(cur != null ? cur.DisplayName : "Camp")} ({squads} sq)";
+                    _armyStatusText.text = $"At {(cur != null ? cur.DisplayName : "Camp")} ({squads} sq) • {supTag}";
                 }
             }
 

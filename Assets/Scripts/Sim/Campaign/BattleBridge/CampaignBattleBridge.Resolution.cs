@@ -18,9 +18,9 @@ namespace WarGame.Campaign
                 rng = new Random(ctx.mapSeed != 0 ? ctx.mapSeed : 1337);
 
             float playerRawPower = ComputePresetCombatPower(
-                ctx.playerPreset, ctx.playerSquadHpRatios, ctx.playerCommanderHpRatio, ctx.terrainConfig);
+                ctx.playerPreset, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses, ctx.playerCommanderHpRatio, ctx.terrainConfig);
             float enemyRawPower = ComputePresetCombatPower(
-                ctx.enemyPreset, ctx.enemySquadHpRatios, ctx.enemyCommanderHpRatio, ctx.terrainConfig);
+                ctx.enemyPreset, ctx.enemySquadHpRatios, ctx.enemySquadOriginBonuses, ctx.enemyCommanderHpRatio, ctx.terrainConfig);
 
             float skillBonusPct = ComputeSkillPowerBonusPct(skills);
             float fortBonus = Clamp(ctx.defenderFortificationBonus, 0f, MaxFortificationBonus);

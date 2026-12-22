@@ -14,9 +14,10 @@ namespace WarGame.Campaign
             ConstructionOrder order = f.activeConstruction;
             f.hasActiveConstruction = false;
 
+            int orderMaxLv = BuildingDatabase.GetMaxBuildingLevel(order.buildingType);
             if (order.targetSlotIndex >= 0 && order.targetSlotIndex < f.buildings.Count && f.buildings[order.targetSlotIndex] != null)
             {
-                f.buildings[order.targetSlotIndex].level = Math.Min(BuildingDatabase.MaxBuildingLevel, order.targetLevel);
+                f.buildings[order.targetSlotIndex].level = Math.Min(orderMaxLv, order.targetLevel);
             }
             else
             {
@@ -26,7 +27,7 @@ namespace WarGame.Campaign
                 {
                     if (f.buildings[i] != null && f.buildings[i].buildingType == order.buildingType)
                     {
-                        f.buildings[i].level = Math.Min(BuildingDatabase.MaxBuildingLevel, order.targetLevel);
+                        f.buildings[i].level = Math.Min(orderMaxLv, order.targetLevel);
                         upgraded = true;
                         break;
                     }
@@ -36,7 +37,7 @@ namespace WarGame.Campaign
                     f.buildings.Add(new BuildingSlotState
                     {
                         buildingType = order.buildingType,
-                        level = Math.Max(1, Math.Min(BuildingDatabase.MaxBuildingLevel, order.targetLevel))
+                        level = Math.Max(1, Math.Min(orderMaxLv, order.targetLevel))
                     });
                 }
             }
@@ -118,7 +119,7 @@ namespace WarGame.Campaign
                 {
                     BuildingType bType = priority[p];
                     int curLv = fief.GetBuildingLevel(bType);
-                    if (curLv >= BuildingDatabase.MaxBuildingLevel) continue;
+                    if (curLv >= BuildingDatabase.GetMaxBuildingLevel(bType)) continue;
 
                     // Skip new building if all slots full
                     if (curLv == 0 && fief.buildings.Count >= BuildingDatabase.GetMaxBuildingSlots(fief.tier))
@@ -152,16 +153,16 @@ namespace WarGame.Campaign
             {
                 case LordPersonality.Mercantile:
                     return hasWater
-                        ? new[] { BuildingType.MarketHall, BuildingType.HarborWharf, BuildingType.ResourceWorkshop, BuildingType.PavedRoads, BuildingType.Granary, BuildingType.Courthouse }
-                        : new[] { BuildingType.MarketHall, BuildingType.ResourceWorkshop, BuildingType.PavedRoads, BuildingType.Granary, BuildingType.Courthouse, BuildingType.Barracks };
+                        ? new[] { BuildingType.MarketHall, BuildingType.TradePost, BuildingType.Shipyard, BuildingType.HarborWharf, BuildingType.ResourceWorkshop, BuildingType.PavedRoads, BuildingType.Farms, BuildingType.Granary, BuildingType.Courthouse }
+                        : new[] { BuildingType.MarketHall, BuildingType.TradePost, BuildingType.ResourceWorkshop, BuildingType.PavedRoads, BuildingType.Farms, BuildingType.Granary, BuildingType.Courthouse, BuildingType.Barracks };
                 case LordPersonality.Warlike:
-                    return new[] { BuildingType.Barracks, BuildingType.Fortifications, BuildingType.Stables, BuildingType.ArcheryGrounds, BuildingType.Granary, BuildingType.MarketHall };
+                    return new[] { BuildingType.Barracks, BuildingType.Forge, BuildingType.Fletcher, BuildingType.Fortifications, BuildingType.Stables, BuildingType.ArcheryGrounds, BuildingType.Granary, BuildingType.MarketHall };
                 case LordPersonality.Cautious:
-                    return new[] { BuildingType.Fortifications, BuildingType.Granary, BuildingType.Courthouse, BuildingType.Barracks, BuildingType.Temple, BuildingType.MarketHall };
+                    return new[] { BuildingType.Fortifications, BuildingType.Granary, BuildingType.Farms, BuildingType.Courthouse, BuildingType.Barracks, BuildingType.Forge, BuildingType.Temple, BuildingType.MarketHall };
                 default:
                     return hasWater
-                        ? new[] { BuildingType.Granary, BuildingType.MarketHall, BuildingType.HarborWharf, BuildingType.Barracks, BuildingType.Courthouse, BuildingType.Fortifications }
-                        : new[] { BuildingType.Granary, BuildingType.MarketHall, BuildingType.ResourceWorkshop, BuildingType.Barracks, BuildingType.Courthouse, BuildingType.Fortifications };
+                        ? new[] { BuildingType.Granary, BuildingType.Farms, BuildingType.MarketHall, BuildingType.TradePost, BuildingType.Shipyard, BuildingType.HarborWharf, BuildingType.Barracks, BuildingType.Courthouse, BuildingType.Fortifications }
+                        : new[] { BuildingType.Granary, BuildingType.Farms, BuildingType.MarketHall, BuildingType.TradePost, BuildingType.ResourceWorkshop, BuildingType.Barracks, BuildingType.Courthouse, BuildingType.Fortifications };
             }
         }
 

@@ -199,6 +199,9 @@ namespace WarGame.Campaign
                     seaMult *= 1.15f;
                 if (LordHasStrategicCategory(state, world, lord, StrategicGoodCategory.Naval))
                     seaMult *= 1.20f;
+                float shipyardBonus = GetLordSeaSpeedBonusPct(state, lord);
+                if (shipyardBonus > 0f)
+                    seaMult *= 1.0f + shipyardBonus;
 
                 speed *= seaMult;
             }
@@ -281,6 +284,11 @@ namespace WarGame.Campaign
                 if (LordHasStrategicCategory(state, world, lord, StrategicGoodCategory.Naval))
                 {
                     speed *= 1.20f;
+                }
+                float shipyardBonus = GetLordSeaSpeedBonusPct(state, lord);
+                if (shipyardBonus > 0f)
+                {
+                    speed *= 1.0f + shipyardBonus;
                 }
             }
 

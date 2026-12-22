@@ -225,6 +225,24 @@ namespace WarGame.Campaign
             return active > 0 ? (float)mounted / active : 0f;
         }
 
+        private static float GetLordSeaSpeedBonusPct(CampaignState state, LordState lord)
+        {
+            if (state == null || lord == null || state.fiefs == null)
+                return 0f;
+
+            float best = 0f;
+            for (int i = 0; i < state.fiefs.Count; i++)
+            {
+                FiefState f = state.fiefs[i];
+                if (f == null || f.ownerLordId != lord.id || f.IsOccupied) continue;
+
+                FiefBuildingBonuses b = BuildingDatabase.ComputeFiefBuildingBonuses(f);
+                if (b.seaSpeedBonusPct > best)
+                    best = b.seaSpeedBonusPct;
+            }
+            return best;
+        }
+
         private static bool LordHasStrategicCategory(
             CampaignState state,
             CongiaWorldBlueprint world,
@@ -264,12 +282,44 @@ namespace WarGame.Campaign
             return false;
         }
 
-        private static bool IsHostileFiefForKingdom(CampaignState state, int kingdomId, FiefState fief)
+        public static bool IsHostileFiefForKingdom(CampaignState state, int kingdomId, FiefState fief)
         {
             if (fief == null || kingdomId <= 0) return false;
             if (!fief.IsOccupied)
                 return DiplomacyTradeSystem.AreAtWar(state, kingdomId, fief.ownerKingdomId);
             return DiplomacyTradeSystem.AreAtWar(state, kingdomId, fief.occupierKingdomId);
+        }
+
+        /// <summary>
+        /// Returns true when the lord's army is halted inside a non-hostile fief (city/town/village/capital),
+        /// not moving, not at sea, and not actively besieging a settlement.
+        /// </summary>
+        public static bool IsStationedInCity(CampaignState state, CongiaWorldBlueprint world, LordState lord, out int stationedFiefId)
+        {
+            stationedFiefId = -1;
+            if (state == null || lord == null || lord.army == null)
+                return false;
+
+            CampaignArmyState army = lord.army;
+            if (army.isMoving || army.isAtSea || army.isInSiege || army.currentFiefId <= 0)
+                return false;
+
+            FiefState fief = state.GetFief(army.currentFiefId);
+            if (fief == null)
+                return false;
+
+            if (IsHostileFiefForKingdom(state, lord.kingdomId, fief))
+                return false;
+
+            if (world != null)
+            {
+                CongiaFiefDef fDef = world.GetFief(army.currentFiefId);
+                if (fDef != null && Distance2D(army.worldX, army.worldY, fDef.worldX, fDef.worldY) > SiegeInitiationRadius + 0.5f)
+                    return false;
+            }
+
+            stationedFiefId = fief.fiefId;
+            return true;
         }
 
         private static int FindStationedHostileLordId(CampaignState state, int attackerKingdomId, int fiefId, int excludeLordId)
