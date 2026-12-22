@@ -197,6 +197,9 @@ namespace WarGame.Campaign
 
                 if (hasHarbor)
                     seaMult *= 1.15f;
+                float shipyardBonus = GetBestSeaSpeedBonusPct(state, lord, curFief, lord != null && lord.army != null ? FindUpcomingPortFiefId(lord.army) : -1);
+                if (shipyardBonus > 0f)
+                    seaMult *= 1.0f + shipyardBonus;
                 if (LordHasStrategicCategory(state, world, lord, StrategicGoodCategory.Naval))
                     seaMult *= 1.20f;
 
@@ -278,6 +281,11 @@ namespace WarGame.Campaign
                 {
                     speed *= 1.15f;
                 }
+                float shipyardBonus = GetBestSeaSpeedBonusPct(state, lord, fromState, toFiefId);
+                if (shipyardBonus > 0f)
+                {
+                    speed *= 1.0f + shipyardBonus;
+                }
                 if (LordHasStrategicCategory(state, world, lord, StrategicGoodCategory.Naval))
                 {
                     speed *= 1.20f;
@@ -312,6 +320,46 @@ namespace WarGame.Campaign
             }
 
             return ClampFloat(speed, 0.20f, 2.50f);
+        }
+
+        private static float GetBestSeaSpeedBonusPct(
+            CampaignState state,
+            LordState lord,
+            FiefState curFief,
+            int otherPortFiefId)
+        {
+            if (state == null) return 0f;
+            float best = 0f;
+
+            if (curFief != null && !curFief.IsOccupied && (lord == null || curFief.ownerKingdomId == lord.kingdomId))
+            {
+                float b = BuildingDatabase.ComputeFiefBuildingBonuses(curFief).seaSpeedBonusPct;
+                if (b > best) best = b;
+            }
+
+            if (otherPortFiefId > 0)
+            {
+                FiefState pf = state.GetFief(otherPortFiefId);
+                if (pf != null && !pf.IsOccupied && (lord == null || pf.ownerKingdomId == lord.kingdomId))
+                {
+                    float b = BuildingDatabase.ComputeFiefBuildingBonuses(pf).seaSpeedBonusPct;
+                    if (b > best) best = b;
+                }
+            }
+
+            if (lord != null && state.fiefs != null)
+            {
+                for (int i = 0; i < state.fiefs.Count; i++)
+                {
+                    FiefState f = state.fiefs[i];
+                    if (f == null || f.ownerLordId != lord.id || f.IsOccupied) continue;
+                    if (f.GetBuildingLevel(BuildingType.Shipyard) <= 0) continue;
+                    float b = BuildingDatabase.ComputeFiefBuildingBonuses(f).seaSpeedBonusPct;
+                    if (b > best) best = b;
+                }
+            }
+
+            return best;
         }
 
         // =========================================================================

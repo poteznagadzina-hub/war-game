@@ -14,6 +14,8 @@ namespace WarGame
         private readonly List<Courier> _activeCouriers = new List<Courier>();
         private int _nextCourierId = 1;
         private int _nextOrderId = 1;
+        private float _playerCourierSpeedBonusPct;
+        private float _enemyCourierSpeedBonusPct;
 
         public int PlayerCouriersSent { get; private set; }
         public int PlayerCouriersDelivered { get; private set; }
@@ -21,6 +23,19 @@ namespace WarGame
         public int EnemyCouriersIntercepted { get; private set; }
 
         public IReadOnlyList<Courier> ActiveCouriers => _activeCouriers;
+
+        public void SetFactionCourierSpeedBonus(Faction faction, float bonusPct)
+        {
+            float clamped = Mathf.Max(0f, bonusPct);
+            if (faction == Faction.Player) _playerCourierSpeedBonusPct = clamped;
+            else _enemyCourierSpeedBonusPct = clamped;
+        }
+
+        public float GetCourierSpeed(Faction faction)
+        {
+            float bonus = faction == Faction.Player ? _playerCourierSpeedBonusPct : _enemyCourierSpeedBonusPct;
+            return BaseCourierSpeed * (1f + bonus);
+        }
 
         public void ResetAll()
         {
@@ -34,6 +49,8 @@ namespace WarGame
             _activeCouriers.Clear();
             _nextCourierId = 1;
             _nextOrderId = 1;
+            _playerCourierSpeedBonusPct = 0f;
+            _enemyCourierSpeedBonusPct = 0f;
             PlayerCouriersSent = 0;
             PlayerCouriersDelivered = 0;
             PlayerCouriersIntercepted = 0;
@@ -62,7 +79,7 @@ namespace WarGame
                 mgr.BattleTime);
 
             c.Waypoints.AddRange(mgr.Map.ComputeWaypoints(commander.Position, targetSquad.Position));
-            float eta = mgr.BattleTime + EstimatePathLength(commander.Position, c.Waypoints) / BaseCourierSpeed;
+            float eta = mgr.BattleTime + EstimatePathLength(commander.Position, c.Waypoints) / GetCourierSpeed(faction);
             c.EstimatedArrivalTime = eta;
 
             FactionIntel intel = mgr.GetIntel(faction);
@@ -171,7 +188,7 @@ namespace WarGame
                         Vector2 dir = delta / dist;
                         c.HeadingDeg = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
                         float mult = mgr.Map.GetMovementMultiplier(c.Position, c.Position + dir * 0.5f, UnitType.Cavalry, true);
-                        float step = BaseCourierSpeed * mult * dt;
+                        float step = GetCourierSpeed(c.Faction) * mult * dt;
                         c.Position = Vector2.MoveTowards(c.Position, goal, step);
                     }
                 }

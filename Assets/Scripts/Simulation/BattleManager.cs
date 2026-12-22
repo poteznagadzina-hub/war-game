@@ -570,9 +570,15 @@ namespace WarGame
                 }
             }
 
-            SpawnCampaignPlayerColumn(pInf, pRect, pRect.xMax - 4.0f, pRect.yMin + 10f, pRect.yMax - 10f, ctx.playerSquadHpRatios);
-            SpawnCampaignPlayerColumn(pRng, pRect, pRect.xMin + 11.5f, pRect.yMin + 12f, pRect.yMax - 12f, ctx.playerSquadHpRatios);
-            SpawnCampaignPlayerColumn(pCav, pRect, pRect.xMax - 7.5f, pRect.yMin + 4.5f, pRect.yMax - 4.5f, ctx.playerSquadHpRatios);
+            SpawnCampaignPlayerColumn(pInf, pRect, pRect.xMax - 4.0f, pRect.yMin + 10f, pRect.yMax - 10f, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses);
+            SpawnCampaignPlayerColumn(pRng, pRect, pRect.xMin + 11.5f, pRect.yMin + 12f, pRect.yMax - 12f, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses);
+            SpawnCampaignPlayerColumn(pCav, pRect, pRect.xMax - 7.5f, pRect.yMin + 4.5f, pRect.yMax - 4.5f, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses);
+
+            if (Couriers != null)
+            {
+                Couriers.SetFactionCourierSpeedBonus(Faction.Player, ctx.playerCourierSpeedBonusPct);
+                Couriers.SetFactionCourierSpeedBonus(Faction.Enemy, ctx.enemyCourierSpeedBonusPct);
+            }
 
             // 2. Spawn Enemy army (East) adapted to tactical terrain with slot tracking and starting HP ratios
             Rect eRect = BattlefieldMap.EnemyDeployRect;
@@ -628,6 +634,7 @@ namespace WarGame
 
                 Squad sq = SpawnSquadFromLoadout(eInf[i].sl, Faction.Enemy, SafeSpawn(new Vector2(eInfX, y), eRect), 180f);
                 _campaignEnemySlotBySquadId[sq.SquadId] = eInf[i].idx;
+                sq.ApplyOriginBonuses(GetOriginBonusesOrDefault(ctx.enemySquadOriginBonuses, eInf[i].idx));
                 ApplyStartingHpRatio(sq, GetRatioOrDefault(ctx.enemySquadHpRatios, eInf[i].idx));
             }
 
@@ -644,6 +651,7 @@ namespace WarGame
                         : Mathf.Lerp(eRect.yMax - 10f, eRect.yMin + 10f, (float)i / (eRng.Count - 1)));
                 Squad sq = SpawnSquadFromLoadout(eRng[i].sl, Faction.Enemy, SafeSpawn(new Vector2(eRngX, y), eRect), 180f);
                 _campaignEnemySlotBySquadId[sq.SquadId] = eRng[i].idx;
+                sq.ApplyOriginBonuses(GetOriginBonusesOrDefault(ctx.enemySquadOriginBonuses, eRng[i].idx));
                 ApplyStartingHpRatio(sq, GetRatioOrDefault(ctx.enemySquadHpRatios, eRng[i].idx));
             }
 
@@ -659,6 +667,7 @@ namespace WarGame
                         : Mathf.Lerp(eRect.yMax - 4.5f, eRect.yMin + 4.5f, (float)i / (eCav.Count - 1)));
                 Squad sq = SpawnSquadFromLoadout(eCav[i].sl, Faction.Enemy, SafeSpawn(new Vector2(eCavX, y), eRect), 180f);
                 _campaignEnemySlotBySquadId[sq.SquadId] = eCav[i].idx;
+                sq.ApplyOriginBonuses(GetOriginBonusesOrDefault(ctx.enemySquadOriginBonuses, eCav[i].idx));
                 ApplyStartingHpRatio(sq, GetRatioOrDefault(ctx.enemySquadHpRatios, eCav[i].idx));
             }
 
@@ -693,7 +702,8 @@ namespace WarGame
             float xPos,
             float minY,
             float maxY,
-            List<float> hpRatios)
+            List<float> hpRatios,
+            List<Campaign.SquadOriginBonuses> originBonuses)
         {
             int count = list.Count;
             if (count == 0) return;
@@ -704,8 +714,15 @@ namespace WarGame
                 Vector2 pos = SafeSpawn(new Vector2(xPos, y), deployRect);
                 Squad sq = SpawnSquadFromLoadout(list[i].sl, Faction.Player, pos, 0f);
                 _campaignPlayerSlotBySquadId[sq.SquadId] = list[i].idx;
+                sq.ApplyOriginBonuses(GetOriginBonusesOrDefault(originBonuses, list[i].idx));
                 ApplyStartingHpRatio(sq, GetRatioOrDefault(hpRatios, list[i].idx));
             }
+        }
+
+        private static Campaign.SquadOriginBonuses GetOriginBonusesOrDefault(List<Campaign.SquadOriginBonuses> list, int index)
+        {
+            if (list == null || index < 0 || index >= list.Count) return default;
+            return list[index];
         }
 
         private static float GetRatioOrDefault(List<float> ratios, int index)

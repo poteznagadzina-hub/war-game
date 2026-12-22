@@ -591,6 +591,7 @@ namespace WarGame.Campaign
             int resolvedSlot = -1;
             int targetLevel = 1;
 
+            int maxLv = def.MaxLevel;
             if (upgradeSlotIndex >= 0)
             {
                 if (upgradeSlotIndex >= fief.buildings.Count || fief.buildings[upgradeSlotIndex] == null)
@@ -604,9 +605,9 @@ namespace WarGame.Campaign
                     reason = $"Slot {upgradeSlotIndex} contains {slot.buildingType}, not {type}.";
                     return false;
                 }
-                if (slot.level >= BuildingDatabase.MaxBuildingLevel)
+                if (slot.level >= maxLv)
                 {
-                    reason = $"{def.displayName} is already at maximum level ({BuildingDatabase.MaxBuildingLevel}).";
+                    reason = $"{def.displayName} is already at maximum level ({maxLv}).";
                     return false;
                 }
                 resolvedSlot = upgradeSlotIndex;
@@ -619,9 +620,9 @@ namespace WarGame.Campaign
                 {
                     if (fief.buildings[i] != null && fief.buildings[i].buildingType == type)
                     {
-                        if (fief.buildings[i].level >= BuildingDatabase.MaxBuildingLevel)
+                        if (fief.buildings[i].level >= maxLv)
                         {
-                            reason = $"{def.displayName} is already at maximum level ({BuildingDatabase.MaxBuildingLevel}).";
+                            reason = $"{def.displayName} is already at maximum level ({maxLv}).";
                             return false;
                         }
                         resolvedSlot = i;
@@ -980,12 +981,15 @@ namespace WarGame.Campaign
             if (string.IsNullOrWhiteSpace(clean.squadName))
                 clean.squadName = EquipmentDatabase.GetUnitClassLabel(clean.unitType);
 
-            lord.gold -= cost;
-            lord.army.squads.Add(new CampaignSquadEntry
+            var newEntry = new CampaignSquadEntry
             {
                 loadout = clean,
                 hpRatio = 1f
-            });
+            };
+            StampRecruitOriginBonuses(newEntry, fief);
+
+            lord.gold -= cost;
+            lord.army.squads.Add(newEntry);
 
             if (lord.isPlayer)
             {
@@ -996,6 +1000,48 @@ namespace WarGame.Campaign
 
             reason = $"Recruited {clean.squadName} for {cost} uncia.";
             return true;
+        }
+
+        public static SquadOriginBonuses ComputeSquadOriginBonusesForFief(FiefState fief, SquadLoadout loadout)
+        {
+            var result = new SquadOriginBonuses();
+            if (fief == null || loadout == null) return result;
+
+            FiefBuildingBonuses b = BuildingDatabase.ComputeFiefBuildingBonuses(fief);
+            result.courierSpeedBonusPct = b.courierSpeedBonusPct;
+
+            if (loadout.unitType == UnitType.Infantry)
+            {
+                result.weaponDamageBonusPct = b.weaponDamageBonusPct;
+                result.armorBonusPct = b.armorBonusPct;
+            }
+            else if (loadout.unitType == UnitType.Archers)
+            {
+                result.rangedDamageBonusPct = b.rangedDamageBonusPct;
+                result.rangedRangeBonusPct = b.rangedRangeBonusPct;
+            }
+            else if (loadout.unitType == UnitType.Cavalry)
+            {
+                result.cavalrySpeedBonusPct = b.cavalrySpeedBonusPct;
+                result.armorBonusPct = b.armorBonusPct;
+                if (loadout.weapon == WeaponType.HorseBow)
+                {
+                    result.rangedDamageBonusPct = b.rangedDamageBonusPct;
+                    result.rangedRangeBonusPct = b.rangedRangeBonusPct;
+                }
+                else
+                {
+                    result.weaponDamageBonusPct = b.weaponDamageBonusPct;
+                }
+            }
+
+            return result;
+        }
+
+        public static void StampRecruitOriginBonuses(CampaignSquadEntry entry, FiefState fief)
+        {
+            if (entry == null || fief == null) return;
+            entry.SetOriginBonuses(fief.fiefId, ComputeSquadOriginBonusesForFief(fief, entry.loadout));
         }
 
         public static bool ReinforceWarhost(CampaignState state, int lordId, int fiefId, out string reason)
@@ -1173,9 +1219,10 @@ namespace WarGame.Campaign
             ConstructionOrder order = f.activeConstruction;
             f.hasActiveConstruction = false;
 
+            int maxLv = BuildingDatabase.GetMaxBuildingLevel(order.buildingType);
             if (order.targetSlotIndex >= 0 && order.targetSlotIndex < f.buildings.Count && f.buildings[order.targetSlotIndex] != null)
             {
-                f.buildings[order.targetSlotIndex].level = Math.Min(BuildingDatabase.MaxBuildingLevel, order.targetLevel);
+                f.buildings[order.targetSlotIndex].level = Math.Min(maxLv, order.targetLevel);
             }
             else
             {
@@ -1185,7 +1232,7 @@ namespace WarGame.Campaign
                 {
                     if (f.buildings[i] != null && f.buildings[i].buildingType == order.buildingType)
                     {
-                        f.buildings[i].level = Math.Min(BuildingDatabase.MaxBuildingLevel, order.targetLevel);
+                        f.buildings[i].level = Math.Min(maxLv, order.targetLevel);
                         upgraded = true;
                         break;
                     }
@@ -1195,7 +1242,7 @@ namespace WarGame.Campaign
                     f.buildings.Add(new BuildingSlotState
                     {
                         buildingType = order.buildingType,
-                        level = Math.Max(1, Math.Min(BuildingDatabase.MaxBuildingLevel, order.targetLevel))
+                        level = Math.Max(1, Math.Min(maxLv, order.targetLevel))
                     });
                 }
             }
@@ -1277,7 +1324,7 @@ namespace WarGame.Campaign
                 {
                     BuildingType bType = priority[p];
                     int curLv = fief.GetBuildingLevel(bType);
-                    if (curLv >= BuildingDatabase.MaxBuildingLevel) continue;
+                    if (curLv >= BuildingDatabase.GetMaxBuildingLevel(bType)) continue;
 
                     // Skip new building if all slots full
                     if (curLv == 0 && fief.buildings.Count >= BuildingDatabase.GetMaxBuildingSlots(fief.tier))
@@ -1311,16 +1358,16 @@ namespace WarGame.Campaign
             {
                 case LordPersonality.Mercantile:
                     return hasWater
-                        ? new[] { BuildingType.MarketHall, BuildingType.HarborWharf, BuildingType.ResourceWorkshop, BuildingType.PavedRoads, BuildingType.Granary, BuildingType.Courthouse }
-                        : new[] { BuildingType.MarketHall, BuildingType.ResourceWorkshop, BuildingType.PavedRoads, BuildingType.Granary, BuildingType.Courthouse, BuildingType.Barracks };
+                        ? new[] { BuildingType.MarketHall, BuildingType.TradePost, BuildingType.Shipyard, BuildingType.HarborWharf, BuildingType.Farms, BuildingType.ResourceWorkshop, BuildingType.PavedRoads, BuildingType.Granary, BuildingType.Courthouse }
+                        : new[] { BuildingType.MarketHall, BuildingType.TradePost, BuildingType.ResourceWorkshop, BuildingType.Farms, BuildingType.PavedRoads, BuildingType.Granary, BuildingType.Courthouse, BuildingType.Barracks };
                 case LordPersonality.Warlike:
-                    return new[] { BuildingType.Barracks, BuildingType.Fortifications, BuildingType.Stables, BuildingType.ArcheryGrounds, BuildingType.Granary, BuildingType.MarketHall };
+                    return new[] { BuildingType.Barracks, BuildingType.Forge, BuildingType.Stables, BuildingType.Fletcher, BuildingType.Fortifications, BuildingType.ArcheryGrounds, BuildingType.Granary, BuildingType.MarketHall };
                 case LordPersonality.Cautious:
-                    return new[] { BuildingType.Fortifications, BuildingType.Granary, BuildingType.Courthouse, BuildingType.Barracks, BuildingType.Temple, BuildingType.MarketHall };
+                    return new[] { BuildingType.Fortifications, BuildingType.Farms, BuildingType.Granary, BuildingType.Courthouse, BuildingType.Barracks, BuildingType.Forge, BuildingType.Temple, BuildingType.MarketHall };
                 default:
                     return hasWater
-                        ? new[] { BuildingType.Granary, BuildingType.MarketHall, BuildingType.HarborWharf, BuildingType.Barracks, BuildingType.Courthouse, BuildingType.Fortifications }
-                        : new[] { BuildingType.Granary, BuildingType.MarketHall, BuildingType.ResourceWorkshop, BuildingType.Barracks, BuildingType.Courthouse, BuildingType.Fortifications };
+                        ? new[] { BuildingType.Granary, BuildingType.Farms, BuildingType.MarketHall, BuildingType.TradePost, BuildingType.Shipyard, BuildingType.HarborWharf, BuildingType.Barracks, BuildingType.Forge, BuildingType.Courthouse, BuildingType.Fortifications }
+                        : new[] { BuildingType.Granary, BuildingType.Farms, BuildingType.MarketHall, BuildingType.TradePost, BuildingType.ResourceWorkshop, BuildingType.Barracks, BuildingType.Forge, BuildingType.Fletcher, BuildingType.Courthouse, BuildingType.Fortifications };
             }
         }
 

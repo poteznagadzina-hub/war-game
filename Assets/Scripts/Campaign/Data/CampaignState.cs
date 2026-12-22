@@ -291,10 +291,60 @@ namespace WarGame.Campaign
     }
 
     [Serializable]
+    public struct SquadOriginBonuses
+    {
+        public float weaponDamageBonusPct;
+        public float armorBonusPct;
+        public float rangedDamageBonusPct;
+        public float rangedRangeBonusPct;
+        public float cavalrySpeedBonusPct;
+        public float courierSpeedBonusPct;
+
+        public bool HasAnyBonus =>
+            weaponDamageBonusPct > 0.0001f ||
+            armorBonusPct > 0.0001f ||
+            rangedDamageBonusPct > 0.0001f ||
+            rangedRangeBonusPct > 0.0001f ||
+            cavalrySpeedBonusPct > 0.0001f ||
+            courierSpeedBonusPct > 0.0001f;
+    }
+
+    [Serializable]
     public class CampaignSquadEntry
     {
         public SquadLoadout loadout;
         public float hpRatio = 1f;
+        public int originFiefId = -1;
+        public float weaponDamageBonusPct;
+        public float armorBonusPct;
+        public float rangedDamageBonusPct;
+        public float rangedRangeBonusPct;
+        public float cavalrySpeedBonusPct;
+        public float courierSpeedBonusPct;
+
+        public SquadOriginBonuses GetOriginBonuses()
+        {
+            return new SquadOriginBonuses
+            {
+                weaponDamageBonusPct = weaponDamageBonusPct,
+                armorBonusPct = armorBonusPct,
+                rangedDamageBonusPct = rangedDamageBonusPct,
+                rangedRangeBonusPct = rangedRangeBonusPct,
+                cavalrySpeedBonusPct = cavalrySpeedBonusPct,
+                courierSpeedBonusPct = courierSpeedBonusPct
+            };
+        }
+
+        public void SetOriginBonuses(int sourceFiefId, SquadOriginBonuses b)
+        {
+            originFiefId = sourceFiefId;
+            weaponDamageBonusPct = b.weaponDamageBonusPct;
+            armorBonusPct = b.armorBonusPct;
+            rangedDamageBonusPct = b.rangedDamageBonusPct;
+            rangedRangeBonusPct = b.rangedRangeBonusPct;
+            cavalrySpeedBonusPct = b.cavalrySpeedBonusPct;
+            courierSpeedBonusPct = b.courierSpeedBonusPct;
+        }
     }
 
     [Serializable]

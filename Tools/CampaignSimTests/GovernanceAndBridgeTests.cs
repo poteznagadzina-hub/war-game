@@ -19,6 +19,7 @@ namespace CampaignSimTests
             run("BattleBridge_AutoResolve_ApplyOutcome_SiegeAndClanDuel", () => TestBattleBridgeOutcomes(getWorld()));
             run("SaveLoad_MidCampaignComplexState_FullRoundTrip", () => TestMidCampaignSaveLoadRoundTrip(getWorld()));
             run("EdgeCases_HarborWater_OccupiedLocks_GarrisonBounds_AntiSoftLock", () => TestGovernanceAndBridgeEdgeCases(getWorld()));
+            run("ExtendedBuildings_Lv10_Water_SeaSpeed_Farms_And_RecruitBonuses", () => TestExtendedBuildingsAndRecruitBonuses(getWorld()));
         }
 
         private static void TestBuildingsAndInvestments(CongiaWorldBlueprint world)
@@ -421,6 +422,166 @@ namespace CampaignSimTests
             TestAssert.True(player.army.commanderHpRatio >= 0.25f, $"Anti-soft-lock recovered commander HP >= 0.25 (got {player.army.commanderHpRatio})");
             TestAssert.True(player.army.GetActiveSquadCount() >= 1, $"Anti-soft-lock preserved/spawned at least 1 battered levy squad (got {player.army.GetActiveSquadCount()})");
             TestAssert.NotNull(world.GetFief(player.army.currentFiefId), "Defeated player retreated to valid fief");
+        }
+
+        private static void TestExtendedBuildingsAndRecruitBonuses(CongiaWorldBlueprint world)
+        {
+            // 1. Verify per-building max levels: existing 10 stay Lv 3, Stables + 5 new are Lv 10
+            BuildingType[] lv3Types =
+            {
+                BuildingType.Granary,
+                BuildingType.MarketHall,
+                BuildingType.ResourceWorkshop,
+                BuildingType.HarborWharf,
+                BuildingType.Barracks,
+                BuildingType.ArcheryGrounds,
+                BuildingType.Fortifications,
+                BuildingType.Courthouse,
+                BuildingType.Temple,
+                BuildingType.PavedRoads
+            };
+            foreach (BuildingType t in lv3Types)
+            {
+                TestAssert.Equal(3, BuildingDatabase.GetMaxBuildingLevel(t), $"{t} remains capped at Lv 3");
+            }
+
+            BuildingType[] lv10Types =
+            {
+                BuildingType.Stables,
+                BuildingType.Forge,
+                BuildingType.Fletcher,
+                BuildingType.TradePost,
+                BuildingType.Shipyard,
+                BuildingType.Farms
+            };
+            foreach (BuildingType t in lv10Types)
+            {
+                TestAssert.Equal(10, BuildingDatabase.GetMaxBuildingLevel(t), $"{t} supports Lv 1-10");
+            }
+
+            var waterDef = world.fiefs.First(f => f.isCoastal || f.hasRiver);
+            var landlockedDef = world.fiefs.First(f => !f.isCoastal && !f.hasRiver);
+            var state = CampaignWorldInitializer.CreateNewCampaign(world, waterDef.initialKingdomId, waterDef.id, "Forgemaster", "House Iron", "#AA5522", 409);
+            var player = state.GetPlayerLord();
+            player.gold = 250000f;
+            player.rank = NobleRank.Sovereign; // 10 squad cap
+
+            var fief = state.GetFief(waterDef.id);
+            fief.tier = FiefTier.Capital; // 9 slots max
+            fief.buildings.Clear();
+
+            var llFief = state.GetFief(landlockedDef.id);
+            llFief.ownerKingdomId = player.kingdomId;
+            llFief.ownerLordId = player.id;
+            llFief.buildings.Clear();
+
+            // 2. Shipyard requires water
+            bool shipLandlocked = FiefGovernanceSystem.StartOrUpgradeBuilding(state, world, player.id, llFief.fiefId, BuildingType.Shipyard, -1, out string shipErr);
+            TestAssert.True(!shipLandlocked && !string.IsNullOrEmpty(shipErr), "Shipyard rejected on landlocked riverless fief");
+
+            // 3. Upgrade each Lv 1-10 building all the way to Lv 10 via StartOrUpgradeBuilding + DailyTick, then verify Lv 11 rejected
+            var rng = new System.Random(42);
+            foreach (BuildingType bt in lv10Types)
+            {
+                for (int lv = 1; lv <= 10; lv++)
+                {
+                    TestAssert.True(
+                        FiefGovernanceSystem.StartOrUpgradeBuilding(state, world, player.id, fief.fiefId, bt, -1, out string msg),
+                        $"Start {bt} Lv {lv}: {msg}");
+                    int days = fief.activeConstruction.daysRemaining;
+                    for (int d = 0; d < days; d++)
+                    {
+                        state.AdvanceCalendarDay();
+                        FiefGovernanceSystem.DailyTick(state, world, rng);
+                    }
+                    TestAssert.Equal(lv, fief.GetBuildingLevel(bt), $"{bt} reached Lv {lv}");
+                }
+                TestAssert.True(
+                    !FiefGovernanceSystem.StartOrUpgradeBuilding(state, world, player.id, fief.fiefId, bt, -1, out _),
+                    $"{bt} cannot exceed Lv 10");
+            }
+
+            // 4. Farms supplyStockBonus & TradePost income aggregation
+            FiefBuildingBonuses bonuses = BuildingDatabase.ComputeFiefBuildingBonuses(fief);
+            TestAssert.Equal(250, bonuses.supplyStockBonus, "Farms Lv 10 supplyStockBonus == 250");
+            TestAssert.True(bonuses.seaSpeedBonusPct >= 0.49f, $"Shipyard Lv 10 seaSpeedBonusPct ({bonuses.seaSpeedBonusPct})");
+            TestAssert.True(bonuses.weaponDamageBonusPct >= 0.29f, $"Forge Lv 10 weaponDamageBonusPct ({bonuses.weaponDamageBonusPct})");
+            TestAssert.True(bonuses.armorBonusPct >= 0.29f, $"Forge Lv 10 armorBonusPct ({bonuses.armorBonusPct})");
+            TestAssert.True(bonuses.rangedDamageBonusPct >= 0.29f, $"Fletcher Lv 10 rangedDamageBonusPct ({bonuses.rangedDamageBonusPct})");
+            TestAssert.True(bonuses.rangedRangeBonusPct >= 0.24f, $"Fletcher Lv 10 rangedRangeBonusPct ({bonuses.rangedRangeBonusPct})");
+            TestAssert.True(bonuses.cavalrySpeedBonusPct >= 0.29f, $"Stables Lv 10 cavalrySpeedBonusPct ({bonuses.cavalrySpeedBonusPct})");
+            TestAssert.True(bonuses.courierSpeedBonusPct >= 0.39f, $"Stables Lv 10 courierSpeedBonusPct ({bonuses.courierSpeedBonusPct})");
+
+            // Check TradePost increases tax and trade income vs without TradePost
+            var econWith = FiefGovernanceSystem.ComputeFiefMonthlyEconomy(state, world, fief);
+            int tradePostIdx = fief.buildings.FindIndex(b => b.buildingType == BuildingType.TradePost);
+            var savedTp = fief.buildings[tradePostIdx];
+            fief.buildings.RemoveAt(tradePostIdx);
+            var econWithout = FiefGovernanceSystem.ComputeFiefMonthlyEconomy(state, world, fief);
+            fief.buildings.Insert(tradePostIdx, savedTp);
+            TestAssert.True(econWith.taxIncome > econWithout.taxIncome, "TradePost boosts tax income");
+            TestAssert.True(econWith.tradeIncome > econWithout.tradeIncome, "TradePost boosts trade income");
+
+            // 5. Shipyard boosts owner's sea speed when isAtSea
+            float seaSpeedWith = CampaignArmySystem.ComputeLiveTileSpeed(state, world, null, player, waterDef.worldX, waterDef.worldY, isAtSea: true);
+            int shipIdx = fief.buildings.FindIndex(b => b.buildingType == BuildingType.Shipyard);
+            var savedShip = fief.buildings[shipIdx];
+            fief.buildings.RemoveAt(shipIdx);
+            float seaSpeedWithout = CampaignArmySystem.ComputeLiveTileSpeed(state, world, null, player, waterDef.worldX, waterDef.worldY, isAtSea: true);
+            fief.buildings.Insert(shipIdx, savedShip);
+            TestAssert.True(seaSpeedWith > seaSpeedWithout * 1.4f, $"Shipyard Lv 10 accelerates ships at sea ({seaSpeedWith:0.00} vs {seaSpeedWithout:0.00})");
+
+            // 6. Recruit Infantry, Archers, and Cavalry with town bonuses (add ArcheryGrounds to unlock Archers)
+            fief.buildings.Add(new BuildingSlotState { buildingType = BuildingType.ArcheryGrounds, level = 1 });
+            player.army.squads.Clear();
+            player.gold = 50000f;
+
+            var infLoadout = EquipmentDatabase.CreateDefaultLoadout(UnitType.Infantry, "Forged Footmen");
+            var arcLoadout = EquipmentDatabase.CreateDefaultLoadout(UnitType.Archers, "Fletched Bowmen");
+            var cavLoadout = EquipmentDatabase.CreateDefaultLoadout(UnitType.Cavalry, "Swift Lancers");
+
+            TestAssert.True(FiefGovernanceSystem.RecruitSquad(state, world, player.id, fief.fiefId, infLoadout, out string rInf), "Recruit Inf: " + rInf);
+            TestAssert.True(FiefGovernanceSystem.RecruitSquad(state, world, player.id, fief.fiefId, arcLoadout, out string rArc), "Recruit Arc: " + rArc);
+            TestAssert.True(FiefGovernanceSystem.RecruitSquad(state, world, player.id, fief.fiefId, cavLoadout, out string rCav), "Recruit Cav: " + rCav);
+
+            // 7. Save/load round-trip preserves origin bonus fields
+            string saveDir = Path.Combine(Application.persistentDataPath, "ExtendedBuildingsSaves");
+            var store = new CampaignSaveStore(saveDir);
+            TestAssert.True(store.SaveSlot("ext_bld", state), "SaveSlot ext_bld");
+            var loaded = store.LoadSlot("ext_bld");
+            TestAssert.NotNull(loaded, "LoadSlot ext_bld");
+
+            var lPlayer = loaded.GetPlayerLord();
+            TestAssert.Equal(3, lPlayer.army.squads.Count, "All 3 recruited squads persisted");
+            var lInf = lPlayer.army.squads[0];
+            var lArc = lPlayer.army.squads[1];
+            var lCav = lPlayer.army.squads[2];
+
+            TestAssert.Equal(fief.fiefId, lInf.originFiefId, "Infantry originFiefId persisted");
+            TestAssert.Approx(0.30f, lInf.weaponDamageBonusPct, 0.001f, "Infantry weaponDamageBonusPct persisted");
+            TestAssert.Approx(0.30f, lInf.armorBonusPct, 0.001f, "Infantry armorBonusPct persisted");
+            TestAssert.Approx(0.30f, lArc.rangedDamageBonusPct, 0.001f, "Archers rangedDamageBonusPct persisted");
+            TestAssert.Approx(0.25f, lArc.rangedRangeBonusPct, 0.001f, "Archers rangedRangeBonusPct persisted");
+            TestAssert.Approx(0.30f, lCav.cavalrySpeedBonusPct, 0.001f, "Cavalry cavalrySpeedBonusPct persisted");
+            TestAssert.Approx(0.40f, lCav.courierSpeedBonusPct, 0.001f, "Cavalry courierSpeedBonusPct persisted");
+
+            // 8. Flow through CampaignBattleBridge.BuildBattleContext
+            var enemy = loaded.lords.First(l => l.kingdomId != lPlayer.kingdomId);
+            var enc = new PendingEncounter
+            {
+                encounterId = loaded.AllocateId(),
+                kind = EncounterKind.FieldBattle,
+                fiefId = llFief.fiefId,
+                attackerLordId = lPlayer.id,
+                defenderLordId = enemy.id,
+                isPlayerAttacker = true
+            };
+            var ctx = CampaignBattleBridge.BuildBattleContext(loaded, world, enc);
+            TestAssert.Equal(3, ctx.playerSquadOriginBonuses.Count, "BattleContext carries 3 squad origin bonuses");
+            TestAssert.Approx(0.30f, ctx.playerSquadOriginBonuses[0].weaponDamageBonusPct, 0.001f, "BattleContext Infantry Forge bonus");
+            TestAssert.Approx(0.30f, ctx.playerSquadOriginBonuses[1].rangedDamageBonusPct, 0.001f, "BattleContext Archer Fletcher bonus");
+            TestAssert.Approx(0.30f, ctx.playerSquadOriginBonuses[2].cavalrySpeedBonusPct, 0.001f, "BattleContext Cavalry Stables bonus");
+            TestAssert.Approx(0.40f, ctx.playerCourierSpeedBonusPct, 0.001f, "BattleContext playerCourierSpeedBonusPct");
         }
     }
 }

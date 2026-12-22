@@ -14,7 +14,8 @@ namespace WarGame
         public Faction Faction { get; }
         public UnitArchetype Archetype { get; }
         public SquadLoadout Loadout { get; }
-        public ComputedSquadStats Stats { get; }
+        public ComputedSquadStats Stats { get; private set; }
+        public Campaign.SquadOriginBonuses OriginBonuses { get; private set; }
 
         public float CurrentHP { get; private set; }
         public float CurrentOrg { get; private set; }
@@ -197,6 +198,46 @@ namespace WarGame
             a.commanderAuraRadius = s.commanderAuraRadius;
             a.commanderAuraOrgPerSec = s.commanderAuraOrgPerSec;
             return a;
+        }
+
+        public void ApplyOriginBonuses(Campaign.SquadOriginBonuses bonuses)
+        {
+            OriginBonuses = bonuses;
+            if (!bonuses.HasAnyBonus) return;
+
+            ComputedSquadStats s = Stats;
+            if (bonuses.weaponDamageBonusPct > 0f)
+            {
+                float meleeMult = 1f + bonuses.weaponDamageBonusPct;
+                s.meleeStrength *= meleeMult;
+                if (Archetype != null && (Archetype.unitType == UnitType.Infantry || s.attackRange <= 0.1f))
+                    s.baseStrength *= meleeMult;
+            }
+            if (bonuses.armorBonusPct > 0f)
+            {
+                s.armor *= (1f + bonuses.armorBonusPct);
+            }
+            if (bonuses.rangedDamageBonusPct > 0f && s.attackRange > 0.1f)
+            {
+                s.baseStrength *= (1f + bonuses.rangedDamageBonusPct);
+            }
+            if (bonuses.rangedRangeBonusPct > 0f && s.attackRange > 0.1f)
+            {
+                s.attackRange *= (1f + bonuses.rangedRangeBonusPct);
+            }
+            if (bonuses.cavalrySpeedBonusPct > 0f && ((Archetype != null && Archetype.unitType == UnitType.Cavalry) || s.isMounted))
+            {
+                s.moveSpeed *= (1f + bonuses.cavalrySpeedBonusPct);
+            }
+
+            Stats = s;
+            if (Archetype != null)
+            {
+                Archetype.baseStrength = s.baseStrength;
+                Archetype.meleeStrength = s.meleeStrength;
+                Archetype.attackRange = s.attackRange;
+                Archetype.moveSpeed = s.moveSpeed;
+            }
         }
 
         public Vector2 Forward

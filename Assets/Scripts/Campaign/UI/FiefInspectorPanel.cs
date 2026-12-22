@@ -386,26 +386,27 @@ namespace WarGame.Campaign
             for (int i = 0; i < all.Count; i++)
             {
                 BuildingDefinition def = all[i];
+                int maxLv = def.MaxLevel;
                 int curLv = fief.GetBuildingLevel(def.buildingType);
-                int targetLv = Math.Min(BuildingDatabase.MaxBuildingLevel, curLv + 1);
+                int targetLv = Math.Min(maxLv, curLv + 1);
                 BuildingLevelStats lvStats = def.GetLevel(targetLv);
 
                 int finalCost = Math.Max(10, (int)Math.Round(lvStats.cost * discountMult));
                 int finalDays = Math.Max(1, (int)Math.Round(lvStats.buildDays * discountMult));
 
-                bool maxed = curLv >= BuildingDatabase.MaxBuildingLevel;
+                bool maxed = curLv >= maxLv;
                 bool missingWater = def.requiresWater && !fDef.HasWaterAccess;
                 bool slotsFull = curLv == 0 && builtCount >= maxSlots;
                 bool canAfford = player.gold >= finalCost;
                 bool canBuild = !maxed && !missingWater && !slotsFull && canAfford;
 
                 string costBadge;
-                if (maxed) costBadge = "<color=#8CD97A>[MAX LV 3]</color>";
+                if (maxed) costBadge = $"<color=#8CD97A>[MAX LV {maxLv}]</color>";
                 else if (missingWater) costBadge = "<color=#F05A4A>[Requires Coast or River]</color>";
                 else if (slotsFull) costBadge = "<color=#F05A4A>[All Slots Filled]</color>";
                 else
                 {
-                    string actionTag = curLv > 0 ? $" <color=#7EC4F2>[Upgrade -> Lv {targetLv}]</color>" : string.Empty;
+                    string actionTag = curLv > 0 ? $" <color=#7EC4F2>[Upgrade -> Lv {targetLv}/{maxLv}]</color>" : string.Empty;
                     costBadge = $"<color={(canAfford ? "#E8C257" : "#F05A4A")}>{finalCost}u  •  {finalDays}d</color>{actionTag}";
                 }
 
@@ -511,8 +512,10 @@ namespace WarGame.Campaign
                 string prospSign = econ.prosperityDelta >= 0f ? "+" : "";
                 string loySign = econ.loyaltyDelta >= 0f ? "+" : "";
                 string loyColor = fief.loyalty < 30f ? "#F05A4A" : (fief.loyalty >= 70f ? "#78D872" : "#E8C257");
+                FiefBuildingBonuses eb = BuildingDatabase.ComputeFiefBuildingBonuses(fief);
+                string supplyTag = eb.supplyStockBonus > 0 ? $"   |   <b>Supply:</b> <color=#8CD97A>+{eb.supplyStockBonus}</color>" : "";
                 _liveEconomyStatsText.text =
-                    $"<b>Pop:</b> {fief.population:N0}   |   <b>Dev:</b> {fief.development:0.0}\n" +
+                    $"<b>Pop:</b> {fief.population:N0}   |   <b>Dev:</b> {fief.development:0.0}{supplyTag}\n" +
                     $"<b>Prosperity:</b> {fief.prosperity:0.0} <size=12>({prospSign}{econ.prosperityDelta:0.0}/mo)</size>   |   " +
                     $"<b>Loyalty:</b> <color={loyColor}>{fief.loyalty:0.0}</color> <size=12>({loySign}{econ.loyaltyDelta:0.0}/mo)</size>";
             }
@@ -830,8 +833,10 @@ namespace WarGame.Campaign
             string loySign = econ.loyaltyDelta >= 0f ? "+" : "";
             string loyColor = fief.loyalty < 30f ? "#F05A4A" : (fief.loyalty >= 70f ? "#78D872" : "#E8C257");
 
+            FiefBuildingBonuses eb = BuildingDatabase.ComputeFiefBuildingBonuses(fief);
+            string supplyTag = eb.supplyStockBonus > 0 ? $"   |   <b>Supply:</b> <color=#8CD97A>+{eb.supplyStockBonus}</color>" : "";
             string statsBlock =
-                $"<b>Pop:</b> {fief.population:N0}   |   <b>Dev:</b> {fief.development:0.0}\n" +
+                $"<b>Pop:</b> {fief.population:N0}   |   <b>Dev:</b> {fief.development:0.0}{supplyTag}\n" +
                 $"<b>Prosperity:</b> {fief.prosperity:0.0} <size=12>({prospSign}{econ.prosperityDelta:0.0}/mo)</size>   |   " +
                 $"<b>Loyalty:</b> <color={loyColor}>{fief.loyalty:0.0}</color> <size=12>({loySign}{econ.loyaltyDelta:0.0}/mo)</size>";
 
@@ -1041,8 +1046,9 @@ namespace WarGame.Campaign
                     cBg.sprite = _white;
                     cBg.color = new Color(0.15f, 0.13f, 0.12f, 0.92f);
 
+                    int maxLv = def.MaxLevel;
                     BloodlinesUIHelper.CreateText(cell.transform, "Name",
-                        $"<b>{def.displayName}</b> <color=#E8C257>Lv {slot.level}</color>", 12, TextAnchor.UpperLeft,
+                        $"<b>{def.displayName}</b> <color=#E8C257>Lv {slot.level}/{maxLv}</color>", 12, TextAnchor.UpperLeft,
                         BloodlinesUIHelper.MainWhite,
                         new Vector2(0f, 0.56f), new Vector2(1f, 1f), new Vector2(6f, 0f), new Vector2(-28f, -4f),
                         _bodyFont, FontStyle.Bold);
@@ -1068,7 +1074,7 @@ namespace WarGame.Campaign
                     delBtn.button.interactable = !underSiege && !upgradingThis;
 
                     // Upgrade button or MAX badge
-                    if (slot.level < BuildingDatabase.MaxBuildingLevel)
+                    if (slot.level < maxLv)
                     {
                         BuildingLevelStats nextLv = def.GetLevel(slot.level + 1);
                         int upCost = Math.Max(10, (int)Math.Round(nextLv.cost * discountMult));
@@ -1095,7 +1101,7 @@ namespace WarGame.Campaign
                     }
                     else
                     {
-                        BloodlinesUIHelper.CreateText(cell.transform, "MaxLbl", "<color=#8CD97A>MAX LEVEL (Lv 3)</color>",
+                        BloodlinesUIHelper.CreateText(cell.transform, "MaxLbl", $"<color=#8CD97A>MAX LEVEL (Lv {maxLv})</color>",
                             11, TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
                             new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(5f, 6f), new Vector2(-5f, 30f),
                             _bodyFont, FontStyle.Bold);
@@ -1381,10 +1387,18 @@ namespace WarGame.Campaign
             if (s.taxBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.taxBonusPct * 100f)}% Tax");
             if (s.tradeBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.tradeBonusPct * 100f)}% Trade");
             if (s.prosperityPerMonth > 0f) parts.Add($"+{s.prosperityPerMonth:0.0} Prosp/mo");
-            if (s.loyaltyBonus > 0f) parts.Add($"+{s.loyaltyBonus:0} Loy");
+            if (s.loyaltyBonus > 0f) parts.Add($"+{s.loyaltyBonus:0.#} Loy");
             if (s.maxGarrisonBonus > 0) parts.Add($"+{s.maxGarrisonBonus} Gar");
             if (s.defenseBonus > 0f) parts.Add($"+{Mathf.RoundToInt(s.defenseBonus * 100f)}% Fort");
             if (s.travelSpeedBonus > 0f) parts.Add($"+{Mathf.RoundToInt(s.travelSpeedBonus * 100f)}% Speed");
+            if (s.weaponDamageBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.weaponDamageBonusPct * 100f)}% Melee Dmg");
+            if (s.armorBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.armorBonusPct * 100f)}% Armor");
+            if (s.rangedDamageBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.rangedDamageBonusPct * 100f)}% Ranged Dmg");
+            if (s.rangedRangeBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.rangedRangeBonusPct * 100f)}% Range");
+            if (s.cavalrySpeedBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.cavalrySpeedBonusPct * 100f)}% Cav Spd");
+            if (s.courierSpeedBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.courierSpeedBonusPct * 100f)}% Courier Spd");
+            if (s.seaSpeedBonusPct > 0f) parts.Add($"+{Mathf.RoundToInt(s.seaSpeedBonusPct * 100f)}% Sea Spd");
+            if (s.supplyStockBonus > 0) parts.Add($"+{s.supplyStockBonus} Supply Stock");
             if (s.unlocksArchers) parts.Add("Unlocks Archers");
             if (s.unlocksCavalry) parts.Add("Unlocks Cavalry");
             if (s.unlocksHeavyArmor) parts.Add("Unlocks Plate");

@@ -562,6 +562,20 @@ namespace WarGame.Campaign
             int barLv = curFief.GetBuildingLevel(BuildingType.Barracks);
             int arcLv = curFief.GetBuildingLevel(BuildingType.ArcheryGrounds);
             int stbLv = curFief.GetBuildingLevel(BuildingType.Stables);
+            int frgLv = curFief.GetBuildingLevel(BuildingType.Forge);
+            int fltLv = curFief.GetBuildingLevel(BuildingType.Fletcher);
+            FiefBuildingBonuses fBonuses = BuildingDatabase.ComputeFiefBuildingBonuses(curFief);
+
+            var recruitBonusParts = new List<string>();
+            if (fBonuses.weaponDamageBonusPct > 0f) recruitBonusParts.Add($"+{Mathf.RoundToInt(fBonuses.weaponDamageBonusPct * 100f)}% Melee Dmg");
+            if (fBonuses.armorBonusPct > 0f) recruitBonusParts.Add($"+{Mathf.RoundToInt(fBonuses.armorBonusPct * 100f)}% Armor");
+            if (fBonuses.rangedDamageBonusPct > 0f) recruitBonusParts.Add($"+{Mathf.RoundToInt(fBonuses.rangedDamageBonusPct * 100f)}% Rng Dmg");
+            if (fBonuses.rangedRangeBonusPct > 0f) recruitBonusParts.Add($"+{Mathf.RoundToInt(fBonuses.rangedRangeBonusPct * 100f)}% Range");
+            if (fBonuses.cavalrySpeedBonusPct > 0f) recruitBonusParts.Add($"+{Mathf.RoundToInt(fBonuses.cavalrySpeedBonusPct * 100f)}% Cav Spd");
+            if (fBonuses.courierSpeedBonusPct > 0f) recruitBonusParts.Add($"+{Mathf.RoundToInt(fBonuses.courierSpeedBonusPct * 100f)}% Courier Spd");
+            string recruitBonusStr = recruitBonusParts.Count > 0
+                ? $"<color=#7EC4F2>{string.Join(", ", recruitBonusParts)}</color>"
+                : "None";
 
             HashSet<StrategicGoodCategory> cats = FiefGovernanceSystem.GetLordStrategicCategories(state, world, player.id);
             var bonuses = new List<string>();
@@ -571,7 +585,8 @@ namespace WarGame.Campaign
             string bonusStr = bonuses.Count > 0 ? string.Join(" | ", bonuses) : "None";
 
             _fiefInfraText.text =
-                $"<b>{fname}:</b> Barracks Lv {barLv} | Archery Lv {arcLv} | Stables Lv {stbLv}   |   <b>Synergies:</b> {bonusStr}";
+                $"<b>{fname}:</b> Barracks Lv {barLv} | Archery Lv {arcLv} | Stables Lv {stbLv} | Forge Lv {frgLv} | Fletcher Lv {fltLv}\n" +
+                $"<b>Town Recruit Bonuses:</b> {recruitBonusStr}   |   <b>Synergies:</b> {bonusStr}";
 
             if (!_squadNameInput.isFocused)
                 _squadNameInput.SetTextWithoutNotify(_draftLoadout.squadName);
