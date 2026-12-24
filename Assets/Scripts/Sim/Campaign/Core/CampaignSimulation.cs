@@ -556,6 +556,11 @@ namespace WarGame.Campaign
                         State, motion.kingdomId, motion.targetKingdomId, out _);
                     break;
 
+                case MotionType.RecruitmentPact:
+                    DiplomacyTradeSystem.SignRecruitmentDeal(
+                        State, motion.kingdomId, motion.targetKingdomId, out _);
+                    break;
+
                 case MotionType.TariffChange:
                     DiplomacyTradeSystem.SetKingdomTariff(
                         State, motion.kingdomId, motion.targetKingdomId, motion.newTaxRate, false, out _);

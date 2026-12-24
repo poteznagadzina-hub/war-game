@@ -33,11 +33,12 @@ namespace WarGame.Campaign
                 renown = PlayerStartingRenown,
                 imperialMerit = PlayerStartingMerit,
                 factionId = -1,
-                army = BuildCultureWarhost(polSys, culture, startFief, 4, $"{houseName} Guard")
+                army = BuildCultureWarhost(kingdomId, polSys, culture, startFief, 4, $"{houseName} Guard")
             };
         }
 
         private static CampaignArmyState BuildCultureWarhost(
+            int kingdomId,
             PoliticalSystemType polSys,
             string cultureName,
             CongiaFiefDef seatFief,
@@ -126,7 +127,15 @@ namespace WarGame.Campaign
             {
                 SquadLoadout src = template[i % template.Count].Clone();
                 EquipmentDatabase.SanitizeLoadout(src);
-                squads.Add(new CampaignSquadEntry { loadout = src, hpRatio = 1f });
+                var entry = new CampaignSquadEntry
+                {
+                    loadout = src,
+                    hpRatio = 1f,
+                    originFiefId = seatFief != null ? seatFief.id : -1,
+                    originKingdomId = kingdomId
+                };
+                NationSpecialtyDatabase.ApplySpecialtyToSquadEntry(entry, kingdomId);
+                squads.Add(entry);
             }
 
             var army = new CampaignArmyState
@@ -428,6 +437,8 @@ namespace WarGame.Campaign
                         {
                             deal.isEmbargo = true;
                             deal.isTradePact = false;
+                            deal.isRecruitmentPact = false;
+                            deal.recruitmentRoyaltyRate = 0f;
                             deal.tariffRate = 1.0f;
                         }
                         else

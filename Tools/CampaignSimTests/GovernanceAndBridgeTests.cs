@@ -543,14 +543,19 @@ namespace CampaignSimTests
             TestAssert.NotNull(loaded, "LoadSlot ext_buildings");
 
             var loadedPlayer = loaded.GetPlayerLord();
+            var infSpec = NationSpecialtyDatabase.GetSpecialtyForUnit(loadedPlayer.kingdomId, UnitType.Infantry);
+            var arcSpec = NationSpecialtyDatabase.GetSpecialtyForUnit(loadedPlayer.kingdomId, UnitType.Archers);
+            var cavSpec = NationSpecialtyDatabase.GetSpecialtyForUnit(loadedPlayer.kingdomId, UnitType.Cavalry);
+
             TestAssert.Equal(3, loadedPlayer.army.squads.Count, "All 3 recruited squads persisted");
             TestAssert.Equal(fief.fiefId, loadedPlayer.army.squads[0].originFiefId, "originFiefId persisted");
-            TestAssert.Approx(0.40f, loadedPlayer.army.squads[0].weaponDamageBonusPct, 0.001f, "Infantry weaponDamageBonusPct persisted");
-            TestAssert.Approx(0.40f, loadedPlayer.army.squads[0].armorBonusPct, 0.001f, "Infantry armorBonusPct persisted");
-            TestAssert.Approx(0.40f, loadedPlayer.army.squads[1].rangedDamageBonusPct, 0.001f, "Archer rangedDamageBonusPct persisted");
-            TestAssert.Approx(0.30f, loadedPlayer.army.squads[1].rangedRangeBonusPct, 0.001f, "Archer rangedRangeBonusPct persisted");
-            TestAssert.Approx(0.40f, loadedPlayer.army.squads[2].cavalrySpeedBonusPct, 0.001f, "Cavalry cavalrySpeedBonusPct persisted");
-            TestAssert.Approx(0.50f, loadedPlayer.army.squads[2].courierSpeedBonusPct, 0.001f, "Cavalry courierSpeedBonusPct persisted");
+            TestAssert.Equal(loadedPlayer.kingdomId, loadedPlayer.army.squads[0].originKingdomId, "originKingdomId persisted");
+            TestAssert.Approx(0.40f + infSpec.weaponDamageBonusPct, loadedPlayer.army.squads[0].weaponDamageBonusPct, 0.001f, "Infantry weaponDamageBonusPct persisted");
+            TestAssert.Approx(0.40f + infSpec.armorBonusPct, loadedPlayer.army.squads[0].armorBonusPct, 0.001f, "Infantry armorBonusPct persisted");
+            TestAssert.Approx(0.40f + arcSpec.rangedDamageBonusPct, loadedPlayer.army.squads[1].rangedDamageBonusPct, 0.001f, "Archer rangedDamageBonusPct persisted");
+            TestAssert.Approx(0.30f + arcSpec.rangedRangeBonusPct, loadedPlayer.army.squads[1].rangedRangeBonusPct, 0.001f, "Archer rangedRangeBonusPct persisted");
+            TestAssert.Approx(0.40f + cavSpec.cavalrySpeedBonusPct, loadedPlayer.army.squads[2].cavalrySpeedBonusPct, 0.001f, "Cavalry cavalrySpeedBonusPct persisted");
+            TestAssert.Approx(0.50f + cavSpec.courierSpeedBonusPct, loadedPlayer.army.squads[2].courierSpeedBonusPct, 0.001f, "Cavalry courierSpeedBonusPct persisted");
 
             // Propagate through CampaignBattleBridge.BuildBattleContext
             var enemy = loaded.lords.First(l => l.kingdomId != loadedPlayer.kingdomId);
@@ -565,10 +570,10 @@ namespace CampaignSimTests
             };
             var ctx = CampaignBattleBridge.BuildBattleContext(loaded, world, enc);
             TestAssert.Equal(3, ctx.playerSquadOriginBonuses.Count, "Context has 3 origin bonus entries");
-            TestAssert.Approx(0.40f, ctx.playerSquadOriginBonuses[0].weaponDamageBonusPct, 0.001f, "Context Inf weaponDamageBonusPct");
-            TestAssert.Approx(0.40f, ctx.playerSquadOriginBonuses[1].rangedDamageBonusPct, 0.001f, "Context Arc rangedDamageBonusPct");
-            TestAssert.Approx(0.40f, ctx.playerSquadOriginBonuses[2].cavalrySpeedBonusPct, 0.001f, "Context Cav cavalrySpeedBonusPct");
-            TestAssert.Approx(0.50f, ctx.playerCourierSpeedBonusPct, 0.001f, "Context playerCourierSpeedBonusPct");
+            TestAssert.Approx(0.40f + infSpec.weaponDamageBonusPct, ctx.playerSquadOriginBonuses[0].weaponDamageBonusPct, 0.001f, "Context Inf weaponDamageBonusPct");
+            TestAssert.Approx(0.40f + arcSpec.rangedDamageBonusPct, ctx.playerSquadOriginBonuses[1].rangedDamageBonusPct, 0.001f, "Context Arc rangedDamageBonusPct");
+            TestAssert.Approx(0.40f + cavSpec.cavalrySpeedBonusPct, ctx.playerSquadOriginBonuses[2].cavalrySpeedBonusPct, 0.001f, "Context Cav cavalrySpeedBonusPct");
+            TestAssert.Approx(0.50f + cavSpec.courierSpeedBonusPct, ctx.playerCourierSpeedBonusPct, 0.001f, "Context playerCourierSpeedBonusPct");
         }
     }
 }

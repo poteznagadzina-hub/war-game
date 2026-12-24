@@ -57,6 +57,80 @@ namespace WarGame.Campaign
             return true;
         }
 
+        public static bool SignRecruitmentDeal(CampaignState state, int kingdomA, int kingdomB, out string reason)
+        {
+            reason = null;
+            if (state == null || kingdomA <= 0 || kingdomB <= 0 || kingdomA == kingdomB)
+            {
+                reason = "Invalid kingdoms for recruitment deal.";
+                return false;
+            }
+
+            KingdomState ka = state.GetKingdom(kingdomA);
+            KingdomState kb = state.GetKingdom(kingdomB);
+            if (ka == null || kb == null)
+            {
+                reason = "Kingdom not found.";
+                return false;
+            }
+
+            if (AreAtWar(state, kingdomA, kingdomB))
+            {
+                reason = $"Cannot sign a recruitment deal while {ka.name} and {kb.name} are at war.";
+                return false;
+            }
+
+            if (HasActiveEmbargo(state, kingdomA, kingdomB))
+            {
+                reason = $"Cannot sign a recruitment deal while an embargo stands between {ka.name} and {kb.name}.";
+                return false;
+            }
+
+            DiplomaticStance stance = GetRelation(state, kingdomA, kingdomB);
+            if (stance == DiplomaticStance.War || stance == DiplomaticStance.Rival || stance == DiplomaticStance.Suspicion)
+            {
+                reason = $"Cannot sign a recruitment deal with hostile relations ({stance}) between {ka.name} and {kb.name}.";
+                return false;
+            }
+
+            KingdomTradeDeal deal = GetOrCreateTradeDeal(state, kingdomA, kingdomB);
+            deal.isRecruitmentPact = true;
+            deal.recruitmentRoyaltyRate = DefaultRecruitmentRoyaltyRate;
+            deal.expiresOnDay = -1;
+
+            reason = $"Recruitment Deal signed between {ka.name} and {kb.name} ({Math.Round(DefaultRecruitmentRoyaltyRate * 100f)}% royalty per recruit).";
+            state.AddLog("Diplomacy", reason, ka.capitalFiefId);
+            return true;
+        }
+
+        public static bool CancelRecruitmentDeal(CampaignState state, int kingdomA, int kingdomB, out string reason)
+        {
+            reason = null;
+            if (state == null || kingdomA <= 0 || kingdomB <= 0 || kingdomA == kingdomB)
+            {
+                reason = "Invalid kingdoms for recruitment deal.";
+                return false;
+            }
+
+            KingdomState ka = state.GetKingdom(kingdomA);
+            KingdomState kb = state.GetKingdom(kingdomB);
+            KingdomTradeDeal deal = state.GetTradeDeal(kingdomA, kingdomB);
+            if (deal == null || !deal.isRecruitmentPact)
+            {
+                reason = "No active recruitment deal to cancel.";
+                return false;
+            }
+
+            deal.isRecruitmentPact = false;
+            deal.recruitmentRoyaltyRate = 0f;
+
+            string aName = ka != null ? ka.name : $"Kingdom #{kingdomA}";
+            string bName = kb != null ? kb.name : $"Kingdom #{kingdomB}";
+            reason = $"Recruitment Deal cancelled between {aName} and {bName}. Previously recruited squads retain their specialties.";
+            state.AddLog("Diplomacy", reason, ka != null ? ka.capitalFiefId : -1);
+            return true;
+        }
+
         public static bool SetKingdomTariff(
             CampaignState state,
             int fromKingdomId,
@@ -94,6 +168,8 @@ namespace WarGame.Campaign
             {
                 deal.isEmbargo = true;
                 deal.isTradePact = false;
+                deal.isRecruitmentPact = false;
+                deal.recruitmentRoyaltyRate = 0f;
                 deal.tariffRate = 1.0f;
                 deal.expiresOnDay = -1;
 

@@ -373,9 +373,10 @@ namespace WarGame.Campaign
                         int addCount = Math.Min(room, garrisonPreset.squads.Count);
                         for (int i = 0; i < addCount; i++)
                         {
-                            defPreset.squads.Add(garrisonPreset.squads[i].Clone());
+                            SquadLoadout gSquad = garrisonPreset.squads[i].Clone();
+                            defPreset.squads.Add(gSquad);
                             defRatios.Add(garrisonHpRatio);
-                            defOrigins.Add(default);
+                            defOrigins.Add(NationSpecialtyDatabase.GetSpecialtyForUnit(defKingdomId, gSquad.unitType));
                         }
 
                         ctx.enemyPreset = defPreset;
@@ -392,7 +393,7 @@ namespace WarGame.Campaign
                         for (int i = 0; i < garrisonPreset.squads.Count; i++)
                         {
                             ctx.enemySquadHpRatios.Add(garrisonHpRatio);
-                            ctx.enemySquadOriginBonuses.Add(default);
+                            ctx.enemySquadOriginBonuses.Add(NationSpecialtyDatabase.GetSpecialtyForUnit(defKingdomId, garrisonPreset.squads[i].unitType));
                         }
                         ctx.enemyCommanderHpRatio = Math.Max(0.50f, garrisonHpRatio);
                         ctx.enemyCourierSpeedBonusPct = fiefState != null
@@ -436,9 +437,8 @@ namespace WarGame.Campaign
                 }
                 else
                 {
-                    KingdomState fallbackKingdom = (state != null && fiefState != null)
-                        ? state.GetKingdom(fiefState.EffectiveControllerKingdomId)
-                        : null;
+                    int fallbackKingdomId = fiefState != null ? fiefState.EffectiveControllerKingdomId : 0;
+                    KingdomState fallbackKingdom = state != null ? state.GetKingdom(fallbackKingdomId) : null;
                     ArmyPreset fallback = GenerateGarrisonPreset(world, fiefState, fallbackKingdom);
                     ctx.enemyPreset = fallback;
                     ctx.enemySquadHpRatios = new List<float>(fallback.squads.Count);
@@ -446,7 +446,7 @@ namespace WarGame.Campaign
                     for (int i = 0; i < fallback.squads.Count; i++)
                     {
                         ctx.enemySquadHpRatios.Add(0.85f);
-                        ctx.enemySquadOriginBonuses.Add(default);
+                        ctx.enemySquadOriginBonuses.Add(NationSpecialtyDatabase.GetSpecialtyForUnit(fallbackKingdomId, fallback.squads[i].unitType));
                     }
                     ctx.enemyCommanderHpRatio = 1f;
                 }

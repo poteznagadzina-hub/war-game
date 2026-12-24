@@ -186,6 +186,20 @@ namespace WarGame
             if (!bonuses.HasAny) return;
 
             ComputedSquadStats s = Stats;
+            if (bonuses.maxHpBonusPct > 0.0001f)
+            {
+                float hpRatio = s.maxHP > 0.01f ? Mathf.Clamp01(CurrentHP / s.maxHP) : 1f;
+                s.maxHP *= 1f + bonuses.maxHpBonusPct;
+                if (Archetype != null) Archetype.maxHP = s.maxHP;
+                CurrentHP = s.maxHP * hpRatio;
+            }
+            if (bonuses.orgBonusPct > 0.0001f)
+            {
+                float orgRatio = s.maxOrg > 0.01f ? Mathf.Clamp01(CurrentOrg / s.maxOrg) : 1f;
+                s.maxOrg *= 1f + bonuses.orgBonusPct;
+                if (Archetype != null) Archetype.maxOrg = s.maxOrg;
+                CurrentOrg = s.maxOrg * orgRatio;
+            }
             if (bonuses.weaponDamageBonusPct > 0.0001f)
             {
                 s.meleeStrength *= 1f + bonuses.weaponDamageBonusPct;
@@ -204,6 +218,16 @@ namespace WarGame
             {
                 s.attackRange *= 1f + bonuses.rangedRangeBonusPct;
                 if (Archetype != null) Archetype.attackRange = s.attackRange;
+            }
+            if (bonuses.fireRateBonusPct > 0.0001f && s.attackRange > 0.1f && s.fireCooldown > 0.01f)
+            {
+                s.fireCooldown /= 1f + bonuses.fireRateBonusPct;
+                if (Archetype != null) Archetype.fireCooldown = s.fireCooldown;
+            }
+            if (bonuses.chargeBonusPct > 0.0001f)
+            {
+                s.chargeBonus *= 1f + bonuses.chargeBonusPct;
+                if (Archetype != null) Archetype.chargeBonus = s.chargeBonus;
             }
             if (bonuses.cavalrySpeedBonusPct > 0.0001f && s.isMounted)
             {

@@ -246,12 +246,17 @@ namespace WarGame.Campaign
                     hpRatios.Add(Clamp(entry.hpRatio, 0.05f, 1f));
                     originBonuses.Add(new SquadOriginBonuses
                     {
+                        originKingdomId = entry.originKingdomId,
                         weaponDamageBonusPct = entry.weaponDamageBonusPct,
                         armorBonusPct = entry.armorBonusPct,
                         rangedDamageBonusPct = entry.rangedDamageBonusPct,
                         rangedRangeBonusPct = entry.rangedRangeBonusPct,
                         cavalrySpeedBonusPct = entry.cavalrySpeedBonusPct,
-                        courierSpeedBonusPct = entry.courierSpeedBonusPct
+                        courierSpeedBonusPct = entry.courierSpeedBonusPct,
+                        maxHpBonusPct = entry.maxHpBonusPct,
+                        orgBonusPct = entry.orgBonusPct,
+                        chargeBonusPct = entry.chargeBonusPct,
+                        fireRateBonusPct = entry.fireRateBonusPct
                     });
                     if (entry.courierSpeedBonusPct > courierSpeedBonusPct)
                         courierSpeedBonusPct = entry.courierSpeedBonusPct;
@@ -299,6 +304,9 @@ namespace WarGame.Campaign
                     if (ratio <= 0.01f) continue;
 
                     ComputedSquadStats st = EquipmentDatabase.ComputeStats(sl);
+                    float fireRateMult = 1f;
+                    float orgBonusScore = 0f;
+                    float chargeBonusScore = 0f;
                     if (originBonuses != null && i < originBonuses.Count)
                     {
                         SquadOriginBonuses ob = originBonuses[i];
@@ -307,15 +315,33 @@ namespace WarGame.Campaign
                         if (ob.rangedDamageBonusPct > 0f && st.attackRange > 0.1f) st.baseStrength *= 1f + ob.rangedDamageBonusPct;
                         if (ob.rangedRangeBonusPct > 0f && st.attackRange > 0.1f) st.attackRange *= 1f + ob.rangedRangeBonusPct;
                         if (ob.cavalrySpeedBonusPct > 0f && st.isMounted) st.moveSpeed *= 1f + ob.cavalrySpeedBonusPct;
+                        if (ob.maxHpBonusPct > 0f) st.maxHP *= 1f + ob.maxHpBonusPct;
+                        if (ob.orgBonusPct > 0f)
+                        {
+                            st.maxOrg *= 1f + ob.orgBonusPct;
+                            orgBonusScore = st.maxOrg * ob.orgBonusPct * 0.18f;
+                        }
+                        if (ob.chargeBonusPct > 0f)
+                        {
+                            st.chargeBonus *= 1f + ob.chargeBonusPct;
+                            chargeBonusScore = st.chargeBonus * 6f * ob.chargeBonusPct;
+                        }
+                        if (ob.fireRateBonusPct > 0f && st.attackRange > 0.1f && st.fireCooldown > 0.01f)
+                        {
+                            st.fireCooldown /= 1f + ob.fireRateBonusPct;
+                            fireRateMult = 1f + ob.fireRateBonusPct * 0.45f;
+                        }
                     }
 
                     float sqScore =
                         st.maxHP * 0.55f +
-                        st.baseStrength * 3.4f +
+                        st.baseStrength * 3.4f * fireRateMult +
                         st.meleeStrength * 1.15f +
                         st.armor * 0.75f +
                         (st.shieldBlockMelee + st.shieldBlockRanged) * 32f +
                         st.armorPiercing * 26f +
+                        orgBonusScore +
+                        chargeBonusScore +
                         st.goldCost * 0.45f;
 
                     // Terrain synergy modifiers matching live tactical rules

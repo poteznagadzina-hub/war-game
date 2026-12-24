@@ -18,6 +18,7 @@ namespace WarGame.Campaign
                 case MotionType.ProposePeace: return 30f;
                 case MotionType.TaxLawChange:
                 case MotionType.Embargo:
+                case MotionType.RecruitmentPact:
                 case MotionType.TradePact: return 25f;
                 default: return 20f;
             }
@@ -70,6 +71,7 @@ namespace WarGame.Campaign
 
                 case MotionType.DeclareWar:
                 case MotionType.TradePact:
+                case MotionType.RecruitmentPact:
                 case MotionType.TariffChange:
                 case MotionType.Embargo:
                     if (draft.targetKingdomId <= 0 || draft.targetKingdomId == kingdom.id || state.GetKingdom(draft.targetKingdomId) == null)
@@ -86,6 +88,25 @@ namespace WarGame.Campaign
                     {
                         reason = "Cannot propose war during an active truce.";
                         return false;
+                    }
+                    if (draft.motionType == MotionType.RecruitmentPact)
+                    {
+                        if (DiplomacyTradeSystem.AreAtWar(state, kingdom.id, draft.targetKingdomId))
+                        {
+                            reason = "Cannot propose a recruitment deal while at war.";
+                            return false;
+                        }
+                        if (DiplomacyTradeSystem.HasActiveEmbargo(state, kingdom.id, draft.targetKingdomId))
+                        {
+                            reason = "Cannot propose a recruitment deal during an embargo.";
+                            return false;
+                        }
+                        DiplomaticStance recStance = DiplomacyTradeSystem.GetRelation(state, kingdom.id, draft.targetKingdomId);
+                        if (recStance == DiplomaticStance.Rival || recStance == DiplomaticStance.Suspicion)
+                        {
+                            reason = $"Cannot propose a recruitment deal with a hostile realm ({recStance}).";
+                            return false;
+                        }
                     }
                     break;
 

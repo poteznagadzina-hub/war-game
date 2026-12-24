@@ -94,6 +94,9 @@ namespace CampaignSimTests
                 // Dynasty, Family Tree, Bonds, Marriages/Divorce, Spouse Fiefs, Balls, Intrigue & Succession
                 DynastyTests.Register(Run, () => _world);
 
+                // Nation Troop Specialties & Recruitment Deals
+                NationSpecialtyTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

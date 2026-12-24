@@ -38,6 +38,7 @@ namespace WarGame.Campaign
         private Text _dossierAuthorityNote;
         private StyledButton _warActionBtn;
         private StyledButton _tradePactBtn;
+        private StyledButton _recruitDealBtn;
         private StyledButton _tariffCycleBtn;
         private StyledButton _embargoToggleBtn;
         private StyledButton _focusMapBtn;
@@ -296,8 +297,12 @@ namespace WarGame.Campaign
                 new Vector2(0.51f, 0f), new Vector2(0.97f, 0f), new Vector2(0f, 80f), new Vector2(0f, 134f),
                 OnToggleEmbargoClicked);
 
-            _focusMapBtn = BloodlinesUIHelper.CreateButton(right, "FocusMapBtn", "Focus Capital on World Map", 14, _bodyFont, b1, _white, false,
-                new Vector2(0.03f, 0f), new Vector2(0.97f, 0f), new Vector2(0f, 16f), new Vector2(0f, 64f),
+            _recruitDealBtn = BloodlinesUIHelper.CreateButton(right, "RecruitDealBtn", "Sign Recruitment Deal", 13, _bodyFont, b1, _white, false,
+                new Vector2(0.03f, 0f), new Vector2(0.57f, 0f), new Vector2(0f, 16f), new Vector2(0f, 64f),
+                OnRecruitmentDealClicked);
+
+            _focusMapBtn = BloodlinesUIHelper.CreateButton(right, "FocusMapBtn", "Focus Capital", 13, _bodyFont, b1, _white, false,
+                new Vector2(0.59f, 0f), new Vector2(0.97f, 0f), new Vector2(0f, 16f), new Vector2(0f, 64f),
                 () =>
                 {
                     if (_selectedKingdomId > 0)

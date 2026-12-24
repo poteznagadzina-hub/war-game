@@ -11,7 +11,7 @@ namespace WarGame.Campaign
     /// with EquipmentDatabase, FiefGovernanceSystem recruitment/reinforcement/garrison transfer,
     /// and the Commander Skill Tree.
     /// </summary>
-    public class WarhostRecruitmentUI : MonoBehaviour
+    public partial class WarhostRecruitmentUI : MonoBehaviour
     {
         private BloodlinesUITheme _theme;
         private CampaignManager _manager;
@@ -112,9 +112,13 @@ namespace WarGame.Campaign
             FiefState curFief = state.GetFief(player.army.currentFiefId);
             CongiaFiefDef curFiefDef = world.GetFief(player.army.currentFiefId);
 
+            RefreshEligibleRecruitFiefs(state, world, player, curFief);
+            FiefState selFief = ResolveSelectedRecruitFief(state, player, curFief);
+            CongiaFiefDef selFiefDef = selFief != null ? world.GetFief(selFief.fiefId) : curFiefDef;
+
             RefreshTopBar(state, world, player, myKingdom, curFief, curFiefDef);
-            RefreshLeftRosterAndLogistics(state, world, player, curFief, curFiefDef);
-            RefreshRightRecruitBuilder(state, world, player, curFief, curFiefDef);
+            RefreshLeftRosterAndLogistics(state, world, player, curFief, curFiefDef, selFief);
+            RefreshRightRecruitBuilder(state, world, player, selFief, selFiefDef);
         }
 
         private void Update()
@@ -246,11 +250,15 @@ namespace WarGame.Campaign
             BloodlinesUIHelper.CreateNoticeHeader(col, "RecruitHdr", "Recruit New Squad", _theme, _white, _displayFont,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, -44f), new Vector2(-10f, -8f), 21);
 
-            // Blocked Overlay Group (when not stationed in a friendly unoccupied fief)
+            BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
+            BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
+            BuildFiefSelectorStrip(col, b1);
+
+            // Blocked Overlay Group (when no eligible recruitment fief is selected)
             _recruitBlockedGroup = CreateStretchContainer(col, "RecruitBlocked");
             RectTransform blockRt = _recruitBlockedGroup.GetComponent<RectTransform>();
             blockRt.offsetMin = new Vector2(16f, 16f);
-            blockRt.offsetMax = new Vector2(-16f, -54f);
+            blockRt.offsetMax = new Vector2(-16f, -78f);
 
             RectTransform noticePanel = BloodlinesUIHelper.CreatePanel(_recruitBlockedGroup.transform, "BlockNotice", _theme, _white,
                 new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.78f), Vector2.zero, Vector2.zero, false, redOutline: true);
@@ -260,32 +268,29 @@ namespace WarGame.Campaign
                 new Vector2(0f, 0.28f), new Vector2(1f, 1f), new Vector2(20f, 8f), new Vector2(-20f, -14f),
                 _bodyFont, FontStyle.Normal);
 
-            BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
-
             BloodlinesUIHelper.CreateButton(noticePanel, "BackToMapBtn", "Return to World Map", 16, _bodyFont, b1, _white, true,
                 new Vector2(0.24f, 0.08f), new Vector2(0.76f, 0.25f), Vector2.zero, Vector2.zero, Close);
 
             // Active Recruit Composer Group
             _recruitActiveGroup = CreateStretchContainer(col, "RecruitActive");
             RectTransform actRt = _recruitActiveGroup.GetComponent<RectTransform>();
-            actRt.offsetMin = new Vector2(12f, 10f);
-            actRt.offsetMax = new Vector2(-12f, -48f);
+            actRt.offsetMin = new Vector2(12f, 8f);
+            actRt.offsetMax = new Vector2(-12f, -74f);
 
-            _fiefInfraText = BloodlinesUIHelper.CreateText(actRt, "InfraTxt", "", 13, TextAnchor.MiddleLeft,
+            _fiefInfraText = BloodlinesUIHelper.CreateText(actRt, "InfraTxt", "", 12, TextAnchor.UpperLeft,
                 BloodlinesUIHelper.GoldAccent,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -34f), new Vector2(-4f, -2f),
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -46f), new Vector2(-4f, -2f),
                 _bodyFont, FontStyle.Normal);
 
             // Squad Name + Class Selector Row
-            BloodlinesUIHelper.CreateText(actRt, "NameLbl", "Squad Name:", 13, TextAnchor.MiddleLeft,
+            BloodlinesUIHelper.CreateText(actRt, "NameLbl", "Squad Name:", 12, TextAnchor.MiddleLeft,
                 BloodlinesUIHelper.MutedGrey,
-                new Vector2(0f, 1f), new Vector2(0.16f, 1f), new Vector2(4f, -74f), new Vector2(0f, -38f),
+                new Vector2(0f, 1f), new Vector2(0.16f, 1f), new Vector2(4f, -80f), new Vector2(0f, -48f),
                 _bodyFont, FontStyle.Bold);
 
             _squadNameInput = BloodlinesUIHelper.CreateInputField(actRt, "SquadNameInput", _theme, _white, _bodyFont,
-                "Squad Name...", 14,
-                new Vector2(0.165f, 1f), new Vector2(0.50f, 1f), new Vector2(0f, -74f), new Vector2(-6f, -38f));
+                "Squad Name...", 13,
+                new Vector2(0.165f, 1f), new Vector2(0.50f, 1f), new Vector2(0f, -80f), new Vector2(-6f, -48f));
             _squadNameInput.onEndEdit.AddListener(val =>
             {
                 if (_draftLoadout != null && !string.IsNullOrWhiteSpace(val))
@@ -301,55 +306,55 @@ namespace WarGame.Campaign
                 UnitType cls = RecruitableClasses[i];
                 float x0 = 0.51f + i * 0.164f;
                 _unitTypeBtns[i] = BloodlinesUIHelper.CreateButton(actRt, $"Cls_{i}", classLabels[i], 13, _bodyFont, b1, _white, i == 0,
-                    new Vector2(x0, 1f), new Vector2(x0 + 0.156f, 1f), new Vector2(0f, -74f), new Vector2(0f, -38f),
+                    new Vector2(x0, 1f), new Vector2(x0 + 0.156f, 1f), new Vector2(0f, -80f), new Vector2(0f, -48f),
                     () => OnUnitTypeSelected(cls));
             }
 
             // 1. Primary Weapon
-            BloodlinesUIHelper.CreateText(actRt, "WepHdr", "1. Primary Weapon", 14, TextAnchor.MiddleLeft,
+            BloodlinesUIHelper.CreateText(actRt, "WepHdr", "1. Primary Weapon", 13, TextAnchor.MiddleLeft,
                 BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -100f), new Vector2(-4f, -78f),
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -102f), new Vector2(-4f, -84f),
                 _bodyFont, FontStyle.Bold);
             for (int i = 0; i < 4; i++)
             {
                 int idx = i;
                 float x0 = i * 0.335f;
                 _weaponBtns[i] = BloodlinesUIHelper.CreateButton(actRt, $"Wep_{i}", "", 12, _bodyFont, b1, _white, false,
-                    new Vector2(x0, 1f), new Vector2(x0 + 0.324f, 1f), new Vector2(0f, -152f), new Vector2(0f, -102f),
+                    new Vector2(x0, 1f), new Vector2(x0 + 0.324f, 1f), new Vector2(0f, -148f), new Vector2(0f, -104f),
                     () => OnWeaponSelected(idx));
             }
 
             // 2. Armor
-            BloodlinesUIHelper.CreateText(actRt, "ArmHdr", "2. Armor", 14, TextAnchor.MiddleLeft,
+            BloodlinesUIHelper.CreateText(actRt, "ArmHdr", "2. Armor", 13, TextAnchor.MiddleLeft,
                 BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -178f), new Vector2(-4f, -156f),
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -170f), new Vector2(-4f, -152f),
                 _bodyFont, FontStyle.Bold);
             for (int i = 0; i < 3; i++)
             {
                 int idx = i;
                 float x0 = i * 0.335f;
                 _armorBtns[i] = BloodlinesUIHelper.CreateButton(actRt, $"Arm_{i}", "", 12, _bodyFont, b1, _white, false,
-                    new Vector2(x0, 1f), new Vector2(x0 + 0.324f, 1f), new Vector2(0f, -230f), new Vector2(0f, -180f),
+                    new Vector2(x0, 1f), new Vector2(x0 + 0.324f, 1f), new Vector2(0f, -216f), new Vector2(0f, -172f),
                     () => OnArmorSelected(idx));
             }
 
             // 3. Shield / Mount
-            BloodlinesUIHelper.CreateText(actRt, "SecHdr", "3. Shield / Mount", 14, TextAnchor.MiddleLeft,
+            BloodlinesUIHelper.CreateText(actRt, "SecHdr", "3. Shield / Mount", 13, TextAnchor.MiddleLeft,
                 BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -256f), new Vector2(-4f, -234f),
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(4f, -238f), new Vector2(-4f, -220f),
                 _bodyFont, FontStyle.Bold);
             for (int i = 0; i < 4; i++)
             {
                 int idx = i;
                 float x0 = i * 0.335f;
                 _secondaryBtns[i] = BloodlinesUIHelper.CreateButton(actRt, $"Sec_{i}", "", 12, _bodyFont, b1, _white, false,
-                    new Vector2(x0, 1f), new Vector2(x0 + 0.324f, 1f), new Vector2(0f, -308f), new Vector2(0f, -258f),
+                    new Vector2(x0, 1f), new Vector2(x0 + 0.324f, 1f), new Vector2(0f, -284f), new Vector2(0f, -240f),
                     () => OnSecondarySelected(idx));
             }
 
             // Live Stats Preview Box
             RectTransform statsBox = BloodlinesUIHelper.CreatePanel(actRt, "StatsPreviewBox", _theme, _white,
-                new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 114f), new Vector2(0f, -316f), false);
+                new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 110f), new Vector2(0f, -290f), false);
 
             // 4 compact progress bars on left 40% of stats box
             BuildCompactStatBar(statsBox, "HP (Manpower)", 0, Color.white, false, out _hpPreviewBar);
@@ -359,19 +364,19 @@ namespace WarGame.Campaign
 
             _statsBodyText = BloodlinesUIHelper.CreateText(statsBox, "StatsBody", "", 13, TextAnchor.UpperLeft,
                 BloodlinesUIHelper.MainWhite,
-                new Vector2(0.41f, 0f), new Vector2(1f, 1f), new Vector2(8f, 8f), new Vector2(-10f, -8f),
+                new Vector2(0.41f, 0f), new Vector2(1f, 1f), new Vector2(8f, 6f), new Vector2(-10f, -6f),
                 _bodyFont, FontStyle.Normal);
 
             // Cost, Lock Reason & Recruit CTA Footer
             RectTransform costBox = BloodlinesUIHelper.CreatePanel(actRt, "CostBox", _theme, _white,
-                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 56f), new Vector2(0f, 108f), false);
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 54f), new Vector2(0f, 104f), false);
 
-            _costAndLockText = BloodlinesUIHelper.CreateText(costBox, "CostLockTxt", "", 13, TextAnchor.MiddleLeft,
+            _costAndLockText = BloodlinesUIHelper.CreateText(costBox, "CostLockTxt", "", 12, TextAnchor.MiddleLeft,
                 BloodlinesUIHelper.MainWhite,
                 Vector2.zero, Vector2.one, new Vector2(12f, 2f), new Vector2(-12f, -2f), _bodyFont, FontStyle.Bold);
 
-            _recruitBtn = BloodlinesUIHelper.CreateButton(actRt, "RecruitBtn", "Recruit Squad", 21, _displayFont, b3, _white, true,
-                new Vector2(0.16f, 0f), new Vector2(0.84f, 0f), new Vector2(0f, 4f), new Vector2(0f, 50f),
+            _recruitBtn = BloodlinesUIHelper.CreateButton(actRt, "RecruitBtn", "Recruit Squad", 20, _displayFont, b3, _white, true,
+                new Vector2(0.16f, 0f), new Vector2(0.84f, 0f), new Vector2(0f, 4f), new Vector2(0f, 48f),
                 OnRecruitSquadClicked);
         }
 
@@ -423,7 +428,7 @@ namespace WarGame.Campaign
         }
 
         private void RefreshLeftRosterAndLogistics(CampaignState state, CongiaWorldBlueprint world, LordState player,
-            FiefState curFief, CongiaFiefDef curFiefDef)
+            FiefState curFief, CongiaFiefDef curFiefDef, FiefState selFief)
         {
             ClearChildren(_rosterContent);
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
@@ -459,7 +464,7 @@ namespace WarGame.Campaign
                 string infoLine = string.IsNullOrEmpty(originTag)
                     ? $"<b>{entry.loadout.squadName}</b> <color=#B0B0B0>({cls}, ~{sqUpkeep:0}u/mo)</color>\n" +
                       $"<size=11><color=#C0C0C0>{st.gearSummary}</color></size>"
-                    : $"<b>{entry.loadout.squadName}</b> <color=#B0B0B0>({cls}, ~{sqUpkeep:0}u/mo)</color> <size=11><color=#8CD97A>{originTag}</color></size>\n" +
+                    : $"<b>{entry.loadout.squadName}</b> <color=#B0B0B0>({cls}, ~{sqUpkeep:0}u/mo)</color> <size=10><color=#8CD97A>{originTag}</color></size>\n" +
                       $"<size=11><color=#C0C0C0>{st.gearSummary}</color></size>";
 
                 RectTransform row = CreateCardRow(_rosterContent, $"Squad_{i}", 66f, redOutline: false);
@@ -478,13 +483,14 @@ namespace WarGame.Campaign
             }
 
             // 3. Reinforce All Wounded Button
-            bool friendlyStationed = IsStationedInFriendlyFief(player, curFief);
-            float missingRatio = Mathf.Max(0f, 1f - player.army.commanderHpRatio);
-            for (int i = 0; i < player.army.squads.Count; i++)
+            bool canReinforce = selFief != null && CanRecruitAtFief(state, player, selFief);
+            int reinforceCost = selFief != null
+                ? FiefGovernanceSystem.GetReinforcementCost(state, player.id, selFief.fiefId, out int reinforceRoyalty, out float missingRatio)
+                : 0;
+            if (selFief == null)
             {
-                CampaignSquadEntry sq = player.army.squads[i];
-                if (sq != null && sq.hpRatio > 0.01f && sq.hpRatio < 1f)
-                    missingRatio += (1f - sq.hpRatio);
+                reinforceRoyalty = 0;
+                missingRatio = 0f;
             }
 
             if (missingRatio <= 0.005f)
@@ -494,15 +500,15 @@ namespace WarGame.Campaign
             }
             else
             {
-                int reinforceCost = Mathf.Max(15, Mathf.CeilToInt(missingRatio * 55f));
-                _reinforceBtn.label.text = friendlyStationed
-                    ? $"Reinforce All Wounded ({reinforceCost}u)"
-                    : $"Reinforce Requires Friendly Fief ({reinforceCost}u)";
-                _reinforceBtn.button.interactable = friendlyStationed && player.gold >= reinforceCost;
+                string royTag = reinforceRoyalty > 0 ? $" +{reinforceRoyalty}u roy." : string.Empty;
+                _reinforceBtn.label.text = canReinforce
+                    ? $"Reinforce All Wounded ({reinforceCost}u{royTag})"
+                    : $"Reinforce Requires Eligible Fief ({reinforceCost}u)";
+                _reinforceBtn.button.interactable = canReinforce && player.gold >= reinforceCost;
             }
 
             // 4. Garrison Transfer Controls (only at player-owned unoccupied fief)
-            bool ownStationed = friendlyStationed && curFief != null && curFief.ownerLordId == player.id;
+            bool ownStationed = IsStationedInOwnedFief(player, curFief);
             if (ownStationed)
             {
                 int maxGarr = BuildingDatabase.ComputeFiefMaxGarrison(curFief);
@@ -539,7 +545,7 @@ namespace WarGame.Campaign
         private void RefreshRightRecruitBuilder(CampaignState state, CongiaWorldBlueprint world, LordState player,
             FiefState curFief, CongiaFiefDef curFiefDef)
         {
-            bool canRecruitHere = IsStationedInFriendlyFief(player, curFief);
+            bool canRecruitHere = CanRecruitAtFief(state, player, curFief);
             _recruitActiveGroup.SetActive(canRecruitHere);
             _recruitBlockedGroup.SetActive(!canRecruitHere);
 
@@ -548,11 +554,14 @@ namespace WarGame.Campaign
                 string fName = curFiefDef != null ? curFiefDef.DisplayName : "the field";
                 string why;
                 if (player.army.isInSiege)
-                    why = $"Your Warhost is currently besieging <b>{fName}</b>.\nBreak siege or capture the fief, then station in a friendly settlement to recruit new squads.";
+                    why = $"Your Warhost is currently besieging <b>{fName}</b>.\nUse the fief selector above to recruit from an owned or eligible foreign realm.";
                 else if (player.army.isMoving)
-                    why = $"Your Warhost is currently marching across Congia (near <b>{fName}</b>).\nWait until your army arrives at a friendly or owned fief to recruit new squads.";
+                    why = $"Your Warhost is currently marching across Congia (near <b>{fName}</b>).\nUse the fief selector above or arrive at a friendly fief to recruit new squads.";
                 else
-                    why = $"Your Warhost is stationed in foreign or occupied territory (<b>{fName}</b>).\nMarch your Warhost to an owned or friendly kingdom fief to recruit and reinforce squads.";
+                {
+                    FiefGovernanceSystem.CanRecruitOrReinforceAtFief(state, player.id, curFief != null ? curFief.fiefId : -1, out _, out string blockMsg);
+                    why = $"Recruitment unavailable at <b>{fName}</b>.\n{blockMsg}";
+                }
 
                 _recruitBlockedText.text = why;
                 return;
@@ -563,7 +572,8 @@ namespace WarGame.Campaign
                 _draftLoadout = EquipmentDatabase.CreateDefaultLoadout(UnitType.Infantry, "Men-at-Arms");
             EquipmentDatabase.SanitizeLoadout(_draftLoadout);
 
-            // Fief Military Infrastructure & Strategic Discounts
+            // Fief Military Infrastructure, Nation Specialty & Strategic Discounts
+            int hostKingdomId = curFief.EffectiveControllerKingdomId;
             string fname = curFiefDef != null ? curFiefDef.DisplayName : $"Fief #{curFief.fiefId}";
             int barLv = curFief.GetBuildingLevel(BuildingType.Barracks);
             int arcLv = curFief.GetBuildingLevel(BuildingType.ArcheryGrounds);
@@ -574,22 +584,23 @@ namespace WarGame.Campaign
 
             HashSet<StrategicGoodCategory> cats = FiefGovernanceSystem.GetLordStrategicCategories(state, world, player.id);
             var bonuses = new List<string>();
-            if (cats.Contains(StrategicGoodCategory.Metal)) bonuses.Add("<color=#66DD77>Metal (-15% Heavy)</color>");
-            if (cats.Contains(StrategicGoodCategory.Mounts)) bonuses.Add("<color=#66DD77>Mounts (-20% Cav)</color>");
-            if (cats.Contains(StrategicGoodCategory.Supply)) bonuses.Add("<color=#66DD77>Supply (-15% Upkeep)</color>");
+            if (cats.Contains(StrategicGoodCategory.Metal)) bonuses.Add("<color=#66DD77>Metal (-15%)</color>");
+            if (cats.Contains(StrategicGoodCategory.Mounts)) bonuses.Add("<color=#66DD77>Mounts (-20%)</color>");
+            if (cats.Contains(StrategicGoodCategory.Supply)) bonuses.Add("<color=#66DD77>Supply (-15%)</color>");
             string bonusStr = bonuses.Count > 0 ? string.Join(" | ", bonuses) : "None";
 
             var townParts = new List<string>();
             if (townBonuses.weaponDamageBonusPct > 0f || townBonuses.armorBonusPct > 0f)
-                townParts.Add($"Forge +{Mathf.RoundToInt(townBonuses.weaponDamageBonusPct * 100f)}% Dmg/+{Mathf.RoundToInt(townBonuses.armorBonusPct * 100f)}% Arm");
+                townParts.Add($"Forge +{Mathf.RoundToInt(townBonuses.weaponDamageBonusPct * 100f)}%/+{Mathf.RoundToInt(townBonuses.armorBonusPct * 100f)}%");
             if (townBonuses.rangedDamageBonusPct > 0f || townBonuses.rangedRangeBonusPct > 0f)
-                townParts.Add($"Fletcher +{Mathf.RoundToInt(townBonuses.rangedDamageBonusPct * 100f)}% Dmg/+{Mathf.RoundToInt(townBonuses.rangedRangeBonusPct * 100f)}% Rng");
+                townParts.Add($"Fletcher +{Mathf.RoundToInt(townBonuses.rangedDamageBonusPct * 100f)}%/+{Mathf.RoundToInt(townBonuses.rangedRangeBonusPct * 100f)}%");
             if (townBonuses.cavalrySpeedBonusPct > 0f || townBonuses.courierSpeedBonusPct > 0f)
-                townParts.Add($"Stables +{Mathf.RoundToInt(townBonuses.cavalrySpeedBonusPct * 100f)}% Cav/+{Mathf.RoundToInt(townBonuses.courierSpeedBonusPct * 100f)}% Courier");
-            string townStr = townParts.Count > 0 ? $"\n<size=11><color=#8CD97A>Recruit Bonuses: {string.Join("  |  ", townParts)}</color></size>" : string.Empty;
+                townParts.Add($"Stables +{Mathf.RoundToInt(townBonuses.cavalrySpeedBonusPct * 100f)}%");
+            string townStr = townParts.Count > 0 ? $"  |  <color=#8CD97A>{string.Join(" ", townParts)}</color>" : string.Empty;
+            string specBanner = FormatSpecialtyBanner(hostKingdomId, _draftLoadout.unitType);
 
             _fiefInfraText.text =
-                $"<b>{fname}:</b> Bar Lv {barLv} | Arc Lv {arcLv} | Stb Lv {stbLv} | Frg Lv {frgLv} | Flt Lv {fltLv}   |   <b>Synergies:</b> {bonusStr}{townStr}";
+                $"<b>{fname}:</b> Bar {barLv} | Arc {arcLv} | Stb {stbLv} | Frg {frgLv} | Flt {fltLv}  |  <b>Goods:</b> {bonusStr}{townStr}{specBanner}";
 
             if (!_squadNameInput.isFocused)
                 _squadNameInput.SetTextWithoutNotify(_draftLoadout.squadName);
@@ -640,26 +651,10 @@ namespace WarGame.Campaign
                 BloodlinesUIHelper.SetButtonActiveStyle(_secondaryBtns[i], _white, compat && _draftLoadout.secondary == sc);
             }
 
-            // Live Stats Preview (including active town Forge/Fletcher/Stables bonuses for selected class)
+            // Live Stats Preview (additive town Forge/Fletcher/Stables + nation specialty bonuses)
             ComputedSquadStats stats = EquipmentDatabase.ComputeStats(_draftLoadout);
-            bool hasPreviewBonus = false;
-            if (_draftLoadout.unitType == UnitType.Infantry && (townBonuses.weaponDamageBonusPct > 0f || townBonuses.armorBonusPct > 0f))
-            {
-                stats.meleeStrength *= 1f + townBonuses.weaponDamageBonusPct;
-                stats.armor *= 1f + townBonuses.armorBonusPct;
-                hasPreviewBonus = true;
-            }
-            else if (_draftLoadout.unitType == UnitType.Archers && (townBonuses.rangedDamageBonusPct > 0f || townBonuses.rangedRangeBonusPct > 0f))
-            {
-                stats.baseStrength *= 1f + townBonuses.rangedDamageBonusPct;
-                stats.attackRange *= 1f + townBonuses.rangedRangeBonusPct;
-                hasPreviewBonus = true;
-            }
-            else if (_draftLoadout.unitType == UnitType.Cavalry && townBonuses.cavalrySpeedBonusPct > 0f)
-            {
-                stats.moveSpeed *= 1f + townBonuses.cavalrySpeedBonusPct;
-                hasPreviewBonus = true;
-            }
+            ApplyCombinedPreviewBonuses(ref stats, _draftLoadout.unitType, townBonuses, hostKingdomId,
+                out bool hasTownBonus, out bool hasNationBonus);
 
             _hpPreviewBar.fillAmount = Mathf.Clamp01(stats.maxHP / 160f);
             _armorPreviewBar.fillAmount = Mathf.Clamp01(stats.armor / 90f);
@@ -669,7 +664,9 @@ namespace WarGame.Campaign
             string rangeLine = stats.attackRange > 0.1f
                 ? $"Ranged: {stats.baseStrength:0.#} ({stats.attackRange:0}u, {stats.fireCooldown:0.1}s)"
                 : "Ranged: None (Melee)";
-            string bonusTag = hasPreviewBonus ? "   <color=#8CD97A>[Town Bonus Applied]</color>" : string.Empty;
+            string bonusTag = (hasTownBonus && hasNationBonus) ? "   <color=#8CD97A>[Nation + Town]</color>"
+                : (hasNationBonus ? "   <color=#8CD97A>[Nation Specialty]</color>"
+                : (hasTownBonus ? "   <color=#8CD97A>[Town Bonus]</color>" : string.Empty));
 
             _statsBodyText.text =
                 $"<b>HP:</b> {stats.maxHP:0}   |   <b>Melee:</b> {stats.meleeStrength:0.#}   |   <b>Charge:</b> {stats.chargeBonus:0.2}x{bonusTag}\n" +
@@ -677,13 +674,13 @@ namespace WarGame.Campaign
                 $"<b>Armor:</b> {stats.armor:0}   |   <b>AP:</b> {stats.armorPiercing * 100f:0}%   |   <b>Shield:</b> M {stats.shieldBlockMelee * 100f:0}% / R {stats.shieldBlockRanged * 100f:0}%\n" +
                 $"<b>Org:</b> {stats.maxOrg:0}   |   <b>Speed:</b> {stats.moveSpeed:0.1} u/s" +
                 (stats.antiCavalryBonus > 1.05f ? "   |   <color=#66DD77>Anti-Cav +45%</color>" : "") +
-                $"\n<size=12><color=#C0C0C0>{EquipmentDatabase.GetWeaponNote(_draftLoadout.weapon)}</color></size>";
+                $"\n<size=11><color=#C0C0C0>{EquipmentDatabase.GetWeaponNote(_draftLoadout.weapon)}</color></size>";
 
-            // Recruitment Cost, Unlocks & CTA
+            // Recruitment Cost (base + royalty), Unlocks & CTA
             int recruitCost = FiefGovernanceSystem.GetRecruitmentCost(
-                state, world, player.id, curFief.fiefId, _draftLoadout, out bool unlocked, out string lockReason);
+                state, world, player.id, curFief.fiefId, _draftLoadout, out int royaltyFee, out bool unlocked, out string lockReason);
+            int baseRecruitPart = recruitCost - royaltyFee;
 
-            int baseCost = Mathf.Max(60, stats.goldCost);
             bool hasGold = player.gold >= recruitCost;
             int addedSoldiers = LogisticsSystem.GetBaseSoldiersForUnitType(_draftLoadout.unitType);
             float addedDailySup = addedSoldiers * LogisticsSystem.DailySupplyPerSoldier;
@@ -691,28 +688,30 @@ namespace WarGame.Campaign
                 ? $"  <color=#E8C257>(Reserve: battles deploy up to {EquipmentDatabase.MaxCombatSquads})</color>"
                 : string.Empty;
 
-            string discountNote = recruitCost < baseCost
-                ? $" <color=#66DD77>(Discounted from {baseCost}u via Strategic Goods!)</color>"
+            KingdomState hostK = state.GetKingdom(hostKingdomId);
+            string hostName = hostK != null ? hostK.name : "Host";
+            string costBreakdown = royaltyFee > 0
+                ? $" <color=#E8C257>(Base {baseRecruitPart}u + {royaltyFee}u royalty to {hostName})</color>"
                 : string.Empty;
 
             if (!unlocked)
             {
                 _costAndLockText.text =
-                    $"<b>Cost:</b> <color=#E8C257>{recruitCost} uncia</color>{discountNote}\n" +
+                    $"<b>Cost:</b> <color=#E8C257>{recruitCost} uncia</color>{costBreakdown}\n" +
                     $"<color=#EE4444>LOCKED: {lockReason}</color>";
             }
             else if (!hasGold)
             {
                 _costAndLockText.text =
-                    $"<b>Cost:</b> <color=#EE4444>{recruitCost} uncia</color> (Have {player.gold:0}u){discountNote}\n" +
+                    $"<b>Cost:</b> <color=#EE4444>{recruitCost} uncia</color> (Have {player.gold:0}u){costBreakdown}\n" +
                     "<color=#C0C0C0>Insufficient treasury to recruit this squad.</color>";
             }
             else
             {
                 float estUpkeep = Mathf.Max(8f, stats.goldCost * 0.08f) * (cats.Contains(StrategicGoodCategory.Supply) ? 0.85f : 1f);
                 _costAndLockText.text =
-                    $"<b>Recruitment Cost:</b> <color=#E8C257>{recruitCost} uncia</color>{discountNote}\n" +
-                    $"<color=#66DD77>Ready to recruit in {fname}</color>  |  Upkeep: ~{estUpkeep:0.#}u/mo  |  Supply: +{addedDailySup:0.#}/d{reserveNote}";
+                    $"<b>Recruitment Cost:</b> <color=#E8C257>{recruitCost} uncia</color>{costBreakdown}\n" +
+                    $"<color=#66DD77>Ready in {fname}</color>  |  Upkeep: ~{estUpkeep:0.#}u/mo  |  Supply: +{addedDailySup:0.#}/d{reserveNote}";
             }
 
             _recruitBtn.label.text = unlocked ? $"Recruit Squad ({recruitCost}u)" : "Locked — Build Infrastructure";
@@ -771,8 +770,11 @@ namespace WarGame.Campaign
             if (_squadNameInput != null && !string.IsNullOrWhiteSpace(_squadNameInput.text))
                 _draftLoadout.squadName = _squadNameInput.text.Trim();
 
+            FiefState targetFief = ResolveSelectedRecruitFief(_manager.State, player, _manager.State.GetFief(player.army.currentFiefId));
+            int fiefId = targetFief != null ? targetFief.fiefId : player.army.currentFiefId;
+
             if (FiefGovernanceSystem.RecruitSquad(
-                _manager.State, _manager.World, player.id, player.army.currentFiefId, _draftLoadout, out string reason))
+                _manager.State, _manager.World, player.id, fiefId, _draftLoadout, out string reason))
             {
                 _customNameEntered = false;
                 _manager.NotifyStateChanged(reason);
@@ -812,7 +814,10 @@ namespace WarGame.Campaign
             LordState player = _manager.State.GetPlayerLord();
             if (player == null || player.army == null) return;
 
-            if (FiefGovernanceSystem.ReinforceWarhost(_manager.State, player.id, player.army.currentFiefId, out string reason))
+            FiefState targetFief = ResolveSelectedRecruitFief(_manager.State, player, _manager.State.GetFief(player.army.currentFiefId));
+            int fiefId = targetFief != null ? targetFief.fiefId : player.army.currentFiefId;
+
+            if (FiefGovernanceSystem.ReinforceWarhost(_manager.State, player.id, fiefId, out string reason))
                 _manager.NotifyStateChanged(reason);
 
             SetStatus(reason);
@@ -835,37 +840,6 @@ namespace WarGame.Campaign
         // =====================================================================
         // HELPERS
         // =====================================================================
-
-        private static bool IsStationedInFriendlyFief(LordState player, FiefState curFief)
-        {
-            if (player == null || player.army == null || curFief == null) return false;
-            if (player.army.isMoving || player.army.isInSiege) return false;
-            if (curFief.IsOccupied || (curFief.siege != null && curFief.siege.active)) return false;
-            return curFief.ownerLordId == player.id || curFief.ownerKingdomId == player.kingdomId;
-        }
-
-        private static string GetDefaultNameForClass(UnitType cls)
-        {
-            switch (cls)
-            {
-                case UnitType.Archers: return "Longbowmen";
-                case UnitType.Cavalry: return "House Lancers";
-                default: return "Men-at-Arms";
-            }
-        }
-
-        private static string FormatOriginBonusTag(CampaignSquadEntry entry)
-        {
-            if (entry == null) return string.Empty;
-            var parts = new List<string>(2);
-            if (entry.weaponDamageBonusPct > 0.001f || entry.armorBonusPct > 0.001f)
-                parts.Add($"+{Mathf.RoundToInt(entry.weaponDamageBonusPct * 100f)}% Dmg/+{Mathf.RoundToInt(entry.armorBonusPct * 100f)}% Arm");
-            if (entry.rangedDamageBonusPct > 0.001f || entry.rangedRangeBonusPct > 0.001f)
-                parts.Add($"+{Mathf.RoundToInt(entry.rangedDamageBonusPct * 100f)}% RDmg/+{Mathf.RoundToInt(entry.rangedRangeBonusPct * 100f)}% Rng");
-            if (entry.cavalrySpeedBonusPct > 0.001f)
-                parts.Add($"+{Mathf.RoundToInt(entry.cavalrySpeedBonusPct * 100f)}% Spd");
-            return parts.Count > 0 ? $"[{string.Join(", ", parts)}]" : string.Empty;
-        }
 
         private RectTransform CreateCardRow(Transform parent, string name, float height, bool redOutline)
         {

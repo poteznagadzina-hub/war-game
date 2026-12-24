@@ -134,6 +134,7 @@ namespace WarGame.Campaign
             if (state.totalDays > 0 && state.totalDays % 14 == 0)
             {
                 RunAiTradePacts(state, rng);
+                RunAiRecruitmentDeals(state, rng);
             }
 
             if (state.totalDays >= 21 && state.totalDays % 21 == 0)
@@ -586,6 +587,45 @@ namespace WarGame.Campaign
                     {
                         SignKingdomTradePact(state, ka.id, kb.id, out _);
                         return; // At most one AI trade pact signed per biweekly cycle
+                    }
+                }
+            }
+        }
+
+        private static void RunAiRecruitmentDeals(CampaignState state, Random rng)
+        {
+            if (state.kingdoms == null || state.kingdoms.Count < 2) return;
+
+            for (int i = 0; i < state.kingdoms.Count; i++)
+            {
+                KingdomState ka = state.kingdoms[i];
+                if (ka == null) continue;
+                LordState ra = state.GetLord(ka.rulerLordId);
+                if (ra != null && ra.isPlayer) continue;
+
+                for (int j = i + 1; j < state.kingdoms.Count; j++)
+                {
+                    KingdomState kb = state.kingdoms[j];
+                    if (kb == null) continue;
+                    LordState rb = state.GetLord(kb.rulerLordId);
+                    if (rb != null && rb.isPlayer) continue;
+
+                    if (AreAtWar(state, ka.id, kb.id) || HasActiveEmbargo(state, ka.id, kb.id)) continue;
+
+                    KingdomTradeDeal deal = state.GetTradeDeal(ka.id, kb.id);
+                    if (deal != null && (deal.isRecruitmentPact || deal.isEmbargo)) continue;
+
+                    DiplomaticStance stance = GetRelation(state, ka.id, kb.id);
+                    if (stance != DiplomaticStance.Friendly) continue;
+
+                    bool warlike = (ra != null && ra.personality == LordPersonality.Warlike) ||
+                                   (rb != null && rb.personality == LordPersonality.Warlike);
+                    double chance = warlike ? 0.30 : 0.16;
+
+                    if (rng.NextDouble() < chance)
+                    {
+                        SignRecruitmentDeal(state, ka.id, kb.id, out _);
+                        return; // At most one AI recruitment deal signed per biweekly cycle
                     }
                 }
             }

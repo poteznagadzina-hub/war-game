@@ -37,13 +37,14 @@ namespace WarGame.Campaign
         private Text _realmStatsText;
         private Text _playerStandingText;
 
-        private readonly StyledButton[] _motionTypeBtns = new StyledButton[5];
+        private readonly StyledButton[] _motionTypeBtns = new StyledButton[6];
         private static readonly MotionType[] ProposableTypes =
         {
             MotionType.PoliticalLawReform,
             MotionType.TaxLawChange,
             MotionType.DeclareWar,
             MotionType.TradePact,
+            MotionType.RecruitmentPact,
             MotionType.Embargo
         };
         private static readonly string[] ProposableLabels =
@@ -52,6 +53,7 @@ namespace WarGame.Campaign
             "Tax Law",
             "Declare War",
             "Trade Pact",
+            "Recruit Deal",
             "Embargo"
         };
 
@@ -316,9 +318,9 @@ namespace WarGame.Campaign
             for (int i = 0; i < ProposableTypes.Length; i++)
             {
                 int idx = i;
-                float x0 = 0.022f + i * 0.193f;
-                float x1 = x0 + 0.184f;
-                _motionTypeBtns[i] = BloodlinesUIHelper.CreateButton(right, $"MotionType_{i}", ProposableLabels[i], 13, _bodyFont, b1, _white, i == 0,
+                float x0 = 0.018f + i * 0.162f;
+                float x1 = x0 + 0.155f;
+                _motionTypeBtns[i] = BloodlinesUIHelper.CreateButton(right, $"MotionType_{i}", ProposableLabels[i], 11, _bodyFont, b1, _white, i == 0,
                     new Vector2(x0, 1f), new Vector2(x1, 1f), new Vector2(0f, -120f), new Vector2(0f, -80f),
                     () =>
                     {

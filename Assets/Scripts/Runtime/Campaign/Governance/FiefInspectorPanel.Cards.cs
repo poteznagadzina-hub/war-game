@@ -23,7 +23,9 @@ namespace WarGame.Campaign
             bool underSiege)
         {
             bool playerBesieging = IsPlayerEligibleToAssault(state, fief, player);
-            float cardHeight = 136f;
+            int hostKid = fief.EffectiveControllerKingdomId;
+            NationSpecialtyDef spec = NationSpecialtyDatabase.GetSpecialty(hostKid);
+            float cardHeight = 136f + (spec != null ? 36f : 0f);
             if (fief.IsOccupied) cardHeight += 28f;
             if (underSiege) cardHeight += playerBesieging ? 104f : 62f;
 
@@ -76,6 +78,32 @@ namespace WarGame.Campaign
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, yCursor - 22f), new Vector2(-10f, yCursor),
                 _bodyFont, FontStyle.Normal);
             yCursor -= 24f;
+
+            if (spec != null)
+            {
+                string accessBadge = string.Empty;
+                if (player != null)
+                {
+                    bool canRec = FiefGovernanceSystem.CanRecruitOrReinforceAtFief(state, player.id, fief.fiefId, out float royRate, out _);
+                    if (canRec)
+                    {
+                        accessBadge = royRate > 0.0001f
+                            ? $" <color=#E8C257>[Recruit +{Mathf.RoundToInt(royRate * 100f)}% roy.]</color>"
+                            : " <color=#78D872>[Recruit OK]</color>";
+                    }
+                    else
+                    {
+                        accessBadge = " <color=#F05A4A>[Recruit Locked]</color>";
+                    }
+                }
+                string specSummary = NationSpecialtyDatabase.FormatSpecialtySummary(hostKid);
+                BloodlinesUIHelper.CreateText(card, "SpecialtyLine",
+                    $"<color=#8CD97A><b>{spec.title}</b></color>{accessBadge}\n<size=11><color=#D8D2C6>{specSummary}</color></size>",
+                    12, TextAnchor.UpperLeft, BloodlinesUIHelper.MainWhite,
+                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, yCursor - 34f), new Vector2(-10f, yCursor),
+                    _bodyFont, FontStyle.Normal);
+                yCursor -= 36f;
+            }
 
             if (fief.IsOccupied)
             {

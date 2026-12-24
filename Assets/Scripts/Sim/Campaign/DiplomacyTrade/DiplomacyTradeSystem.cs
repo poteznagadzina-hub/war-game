@@ -159,6 +159,113 @@ namespace WarGame.Campaign
                    (deal.expiresOnDay < 0 || deal.expiresOnDay > state.totalDays);
         }
 
+        public const float AllyRecruitmentRoyaltyRate = 0.05f;
+        public const float DefaultRecruitmentRoyaltyRate = 0.15f;
+
+        public static bool HasActiveEmbargo(CampaignState state, int kingdomA, int kingdomB)
+        {
+            if (state == null || kingdomA <= 0 || kingdomB <= 0 || kingdomA == kingdomB)
+                return false;
+
+            KingdomState ka = state.GetKingdom(kingdomA);
+            KingdomState kb = state.GetKingdom(kingdomB);
+            KingdomTariffEntry ta = ka != null ? ka.GetTariff(kingdomB) : null;
+            KingdomTariffEntry tb = kb != null ? kb.GetTariff(kingdomA) : null;
+            KingdomTradeDeal deal = state.GetTradeDeal(kingdomA, kingdomB);
+
+            return (deal != null && deal.isEmbargo) ||
+                   (ta != null && ta.embargo) ||
+                   (tb != null && tb.embargo);
+        }
+
+        public static bool HasActiveRecruitmentDeal(CampaignState state, int kingdomA, int kingdomB)
+        {
+            if (state == null || kingdomA <= 0 || kingdomB <= 0 || kingdomA == kingdomB)
+                return false;
+
+            if (AreAtWar(state, kingdomA, kingdomB) || HasActiveEmbargo(state, kingdomA, kingdomB))
+                return false;
+
+            DiplomaticStance stance = GetRelation(state, kingdomA, kingdomB);
+            if (stance == DiplomaticStance.War || stance == DiplomaticStance.Rival || stance == DiplomaticStance.Suspicion)
+                return false;
+
+            KingdomTradeDeal deal = state.GetTradeDeal(kingdomA, kingdomB);
+            return deal != null && deal.isRecruitmentPact &&
+                   (deal.expiresOnDay < 0 || deal.expiresOnDay > state.totalDays);
+        }
+
+        public static bool CanRecruitAtForeignKingdom(
+            CampaignState state,
+            int lordKingdomId,
+            int hostKingdomId,
+            out float royaltyRate,
+            out string blockReason)
+        {
+            royaltyRate = 0f;
+            blockReason = null;
+
+            if (state == null || hostKingdomId <= 0)
+            {
+                blockReason = "Invalid host kingdom.";
+                return false;
+            }
+
+            if (lordKingdomId == hostKingdomId)
+                return true;
+
+            KingdomState hostK = state.GetKingdom(hostKingdomId);
+            string hostName = hostK != null ? hostK.name : $"Kingdom #{hostKingdomId}";
+
+            if (AreAtWar(state, lordKingdomId, hostKingdomId))
+            {
+                blockReason = $"At war with {hostName}.";
+                return false;
+            }
+
+            if (HasActiveEmbargo(state, lordKingdomId, hostKingdomId))
+            {
+                blockReason = $"Blocked by trade embargo with {hostName}.";
+                return false;
+            }
+
+            DiplomaticStance stance = GetRelation(state, lordKingdomId, hostKingdomId);
+            switch (stance)
+            {
+                case DiplomaticStance.Suzerain:
+                case DiplomaticStance.Vassal:
+                    royaltyRate = 0f;
+                    return true;
+
+                case DiplomaticStance.Ally:
+                    royaltyRate = AllyRecruitmentRoyaltyRate;
+                    return true;
+
+                case DiplomaticStance.Neutral:
+                case DiplomaticStance.Friendly:
+                {
+                    if (HasActiveRecruitmentDeal(state, lordKingdomId, hostKingdomId))
+                    {
+                        KingdomTradeDeal deal = state.GetTradeDeal(lordKingdomId, hostKingdomId);
+                        float rate = deal != null && deal.recruitmentRoyaltyRate > 0f
+                            ? ClampFloat(deal.recruitmentRoyaltyRate, 0f, 0.50f)
+                            : DefaultRecruitmentRoyaltyRate;
+                        royaltyRate = rate;
+                        return true;
+                    }
+                    blockReason = $"Requires an active Recruitment Deal with {hostName} ({stance}).";
+                    return false;
+                }
+
+                case DiplomaticStance.War:
+                case DiplomaticStance.Rival:
+                case DiplomaticStance.Suspicion:
+                default:
+                    blockReason = $"Recruitment blocked by hostile relations with {hostName} ({stance}).";
+                    return false;
+            }
+        }
+
         public static WarState FindActiveWarBetween(CampaignState state, int kingdomA, int kingdomB)
         {
             if (state == null || state.wars == null || kingdomA <= 0 || kingdomB <= 0 || kingdomA == kingdomB)
@@ -336,6 +443,8 @@ namespace WarGame.Campaign
                     KingdomTradeDeal deal = GetOrCreateTradeDeal(state, aid, did);
                     deal.isEmbargo = true;
                     deal.isTradePact = false;
+                    deal.isRecruitmentPact = false;
+                    deal.recruitmentRoyaltyRate = 0f;
                     deal.tariffRate = 1.0f;
                     deal.expiresOnDay = -1;
 
