@@ -44,13 +44,18 @@ namespace WarGame.Campaign
                     _eligibleRecruitFiefIds.Add(curFief.fiefId);
             }
 
-            // 2. All personally owned accessible fiefs
-            List<FiefState> owned = state.GetFiefsOwnedByLord(player.id);
-            for (int i = 0; i < owned.Count; i++)
+            // 2. All personally owned or spouse-managed accessible fiefs
+            if (state.fiefs != null)
             {
-                FiefState f = owned[i];
-                if (f != null && !f.IsOccupied && !(f.siege != null && f.siege.active) && seen.Add(f.fiefId))
-                    _eligibleRecruitFiefIds.Add(f.fiefId);
+                for (int i = 0; i < state.fiefs.Count; i++)
+                {
+                    FiefState f = state.fiefs[i];
+                    if (f != null && !f.IsOccupied && !(f.siege != null && f.siege.active) &&
+                        DynastySystem.CanManageFief(state, player.id, f) && seen.Add(f.fiefId))
+                    {
+                        _eligibleRecruitFiefIds.Add(f.fiefId);
+                    }
+                }
             }
 
             // 3. Best eligible fief per foreign kingdom (preferring Capital / highest military infra)

@@ -139,7 +139,9 @@ namespace WarGame.Campaign
             LordState ownerLord = state.GetLord(fief.ownerLordId);
             FiefEconomyBreakdown econ = FiefGovernanceSystem.ComputeFiefMonthlyEconomy(state, world, fief);
 
-            bool isPlayerOwned = player != null && fief.ownerLordId == player.id;
+            bool isDirectlyOwned = player != null && fief.ownerLordId == player.id;
+            bool isSpouseOwned = player != null && !isDirectlyOwned && DynastySystem.CanManageFief(state, player.id, fief);
+            bool isPlayerOwned = isDirectlyOwned || isSpouseOwned;
             bool underSiege = fief.siege != null && fief.siege.active;
             bool playerBesieging = IsPlayerEligibleToAssault(state, fief, player);
 
@@ -150,7 +152,7 @@ namespace WarGame.Campaign
             }
 
             // 1. Always update Fixed Header (lightweight, outside ScrollView)
-            UpdateFixedHeader(fief, fDef, ownerKingdom);
+            UpdateFixedHeader(fief, fDef, ownerKingdom, isSpouseOwned);
 
             // 2. Check lightweight UI state signature before rebuilding Inspector ScrollView
             int bodySig = ComputeBodySignature(state, fief, player, underSiege, playerBesieging);
@@ -360,7 +362,7 @@ namespace WarGame.Campaign
         {
             if (_buildMenuRoot == null) return;
 
-            bool shouldShow = _showBuildPicker && player != null && fief.ownerLordId == player.id &&
+            bool shouldShow = _showBuildPicker && player != null && DynastySystem.CanManageFief(state, player.id, fief) &&
                               !fief.IsOccupied && !underSiege && !fief.hasActiveConstruction;
 
             if (!shouldShow)
@@ -485,16 +487,17 @@ namespace WarGame.Campaign
         // HEADER & IN-PLACE LIVE UPDATES
         // =========================================================================
 
-        private void UpdateFixedHeader(FiefState fief, CongiaFiefDef fDef, KingdomState ownerKingdom)
+        private void UpdateFixedHeader(FiefState fief, CongiaFiefDef fDef, KingdomState ownerKingdom, bool isSpouseOwned = false)
         {
             _headerSwatchImg.color = ownerKingdom != null
                 ? ParseHexColor(ownerKingdom.colorHex, BloodlinesUIHelper.MainRed)
                 : BloodlinesUIHelper.MutedGrey;
 
             string fiefTitle = !string.IsNullOrEmpty(fDef.fullName) ? fDef.fullName : fDef.name;
-            _headerTitleText.text = fiefTitle;
+            _headerTitleText.text = isSpouseOwned ? $"{fiefTitle}  <size=14><color=#E8C257>[Spouse's Fief]</color></size>" : fiefTitle;
 
             var geoTags = new List<string>();
+            if (isSpouseOwned) geoTags.Add("<color=#E8C257>[Spouse's Fief]</color>");
             geoTags.Add($"<color=#E8C257>[{fief.tier}]</color>");
             geoTags.Add($"Seat: {fDef.DisplayName}");
             geoTags.Add(fDef.biomeName);

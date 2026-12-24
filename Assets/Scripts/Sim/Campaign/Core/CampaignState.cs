@@ -754,6 +754,7 @@ namespace WarGame.Campaign
 
         public List<CampaignLogEntry> chronicle = new List<CampaignLogEntry>();
         public EconomyState economy = new EconomyState();
+        public DynastyState dynasty = new DynastyState();
 
         [NonSerialized] private Dictionary<int, KingdomState> _kingdomCache;
         [NonSerialized] private Dictionary<int, FiefState> _fiefCache;
@@ -797,6 +798,7 @@ namespace WarGame.Campaign
             }
             else _cachedLordCount = 0;
             economy?.RebuildCaches();
+            dynasty?.RebuildCaches();
         }
 
         public void InvalidateLookupCaches()

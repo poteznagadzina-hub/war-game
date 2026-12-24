@@ -108,6 +108,7 @@ namespace WarGame.Campaign
             WarhostUI?.Close();
             EconomyUI?.Close();
             TreasuryUI?.Close();
+            DynastyUI?.Close();
             PoliticsUI?.Open(tabIndex);
         }
 
@@ -118,6 +119,7 @@ namespace WarGame.Campaign
             WarhostUI?.Close();
             EconomyUI?.Close();
             TreasuryUI?.Close();
+            DynastyUI?.Close();
             DiplomacyUI?.Open(tabIndex, focusKingdomId);
         }
 
@@ -128,6 +130,7 @@ namespace WarGame.Campaign
             DiplomacyUI?.Close();
             EconomyUI?.Close();
             TreasuryUI?.Close();
+            DynastyUI?.Close();
             WarhostUI?.Open();
         }
 
@@ -138,6 +141,7 @@ namespace WarGame.Campaign
             DiplomacyUI?.Close();
             WarhostUI?.Close();
             TreasuryUI?.Close();
+            DynastyUI?.Close();
             EconomyUI?.Open(tabIndex, focusFiefId);
         }
 
@@ -148,7 +152,19 @@ namespace WarGame.Campaign
             DiplomacyUI?.Close();
             WarhostUI?.Close();
             EconomyUI?.Close();
+            DynastyUI?.Close();
             TreasuryUI?.Open(tabIndex);
+        }
+
+        public void OpenDynastyModal(int tabIndex = 0)
+        {
+            if (State == null) return;
+            PoliticsUI?.Close();
+            DiplomacyUI?.Close();
+            WarhostUI?.Close();
+            EconomyUI?.Close();
+            TreasuryUI?.Close();
+            DynastyUI?.Open(tabIndex);
         }
 
         public void OpenSkillTreeFromCampaign()
@@ -165,6 +181,7 @@ namespace WarGame.Campaign
             if (WarhostUI != null && WarhostUI.IsOpen) WarhostUI.Close();
             if (EconomyUI != null && EconomyUI.IsOpen) EconomyUI.Close();
             if (TreasuryUI != null && TreasuryUI.IsOpen) TreasuryUI.Close();
+            if (DynastyUI != null && DynastyUI.IsOpen) DynastyUI.Close();
             if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.Hide();
             SelectedFiefId = -1;
             _mapRefreshNeeded = true;
@@ -187,6 +204,7 @@ namespace WarGame.Campaign
             if (WarhostUI != null && WarhostUI.IsOpen) WarhostUI.RefreshNow();
             if (EconomyUI != null && EconomyUI.IsOpen) EconomyUI.RefreshNow();
             if (TreasuryUI != null && TreasuryUI.IsOpen) TreasuryUI.RefreshNow();
+            if (DynastyUI != null && DynastyUI.IsOpen) DynastyUI.RefreshNow();
 
             if (!string.IsNullOrEmpty(toastMsg))
                 HudUI?.ShowToast(toastMsg, ToastGold);
@@ -206,6 +224,7 @@ namespace WarGame.Campaign
             if (EconomyUI != null && EconomyUI.IsOpen) EconomyUI.RefreshNow();
             if (TreasuryUI != null && TreasuryUI.IsOpen) TreasuryUI.RefreshNow();
             if (WarhostUI != null && WarhostUI.IsOpen) WarhostUI.RefreshNow();
+            if (DynastyUI != null && DynastyUI.IsOpen) DynastyUI.RefreshNow();
         }
 
         private void HandleArmiesMoved()
@@ -290,6 +309,7 @@ namespace WarGame.Campaign
             if ((PoliticsUI != null && PoliticsUI.IsOpen) ||
                 (DiplomacyUI != null && DiplomacyUI.IsOpen) ||
                 (WarhostUI != null && WarhostUI.IsOpen) ||
+                (DynastyUI != null && DynastyUI.IsOpen) ||
                 (EncounterModal != null && EncounterModal.IsOpen))
             {
                 MapRenderer.ClearHoveredPathPreview();

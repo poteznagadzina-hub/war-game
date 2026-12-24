@@ -260,6 +260,15 @@ namespace WarGame.Campaign
             if (s.economy.caravans == null) s.economy.caravans = new List<TradeCaravan>();
             if (s.economy.playerArmyCargo == null) s.economy.playerArmyCargo = new List<WarehouseSlot>();
             s.economy.RebuildCaches();
+            if (s.dynasty == null) s.dynasty = new DynastyState();
+            if (s.dynasty.characters == null) s.dynasty.characters = new List<DynastyCharacter>();
+            if (s.dynasty.bonds == null) s.dynasty.bonds = new List<CharacterBond>();
+            if (s.dynasty.marriages == null) s.dynasty.marriages = new List<MarriageContract>();
+            if (s.dynasty.secrets == null) s.dynasty.secrets = new List<SecretRecord>();
+            if (s.dynasty.plots == null) s.dynasty.plots = new List<IntriguePlot>();
+            if (s.dynasty.activeBall == null) s.dynasty.activeBall = new BallSession();
+            if (s.dynasty.dramaLog == null) s.dynasty.dramaLog = new List<DramaEventEntry>();
+            s.dynasty.RebuildCaches();
 
             for (int i = 0; i < s.kingdoms.Count; i++)
             {

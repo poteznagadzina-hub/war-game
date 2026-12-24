@@ -296,6 +296,10 @@ namespace WarGame.Campaign
 
             // 5) Right Action Drawer Buttons
             Transform hudParent = bar.parent != null ? bar.parent : bar;
+            BloodlinesUIHelper.CreateButton(hudParent, "DynastyBtn", "Dynasty & Court", 14, _bodyFont, b1, _white, false,
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-446f, -106f), new Vector2(-304f, -68f),
+                () => _manager?.OpenDynastyModal(0));
+
             BloodlinesUIHelper.CreateButton(hudParent, "EconomyBtn", "Economy Ledger", 14, _bodyFont, b1, _white, false,
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-298f, -106f), new Vector2(-156f, -68f),
                 () => _manager?.OpenEconomyModal(0));
