@@ -315,6 +315,141 @@ namespace WarGame
             return field;
         }
 
+        public static Dropdown CreateDropdown(Transform parent, string name, BloodlinesUITheme theme, Sprite white, Font bodyFont,
+            System.Collections.Generic.List<string> options, int fontSize,
+            Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax,
+            UnityAction<int> onValueChanged = null)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            RectTransform rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = anchorMin;
+            rt.anchorMax = anchorMax;
+            rt.offsetMin = offsetMin;
+            rt.offsetMax = offsetMax;
+
+            Image bg = go.AddComponent<Image>();
+            bg.sprite = theme != null && theme.inputFieldBg != null ? theme.inputFieldBg : white;
+            bg.type = Image.Type.Simple;
+            bg.color = theme != null && theme.inputFieldBg != null ? Color.white : new Color(0.14f, 0.12f, 0.12f, 0.98f);
+
+            Text label = CreateText(rt, "Label", "", fontSize, TextAnchor.MiddleLeft, MainWhite,
+                Vector2.zero, Vector2.one, new Vector2(10f, 2f), new Vector2(-26f, -2f), bodyFont, FontStyle.Normal);
+            label.raycastTarget = false;
+
+            Text arrow = CreateText(rt, "Arrow", "▾", fontSize, TextAnchor.MiddleCenter, GoldAccent,
+                new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-24f, 0f), new Vector2(-4f, 0f), bodyFont, FontStyle.Bold);
+            arrow.raycastTarget = false;
+
+            // Template
+            GameObject templateGo = new GameObject("Template");
+            templateGo.transform.SetParent(rt, false);
+            RectTransform tmplRt = templateGo.AddComponent<RectTransform>();
+            tmplRt.anchorMin = new Vector2(0f, 0f);
+            tmplRt.anchorMax = new Vector2(1f, 0f);
+            tmplRt.pivot = new Vector2(0.5f, 1f);
+            tmplRt.anchoredPosition = new Vector2(0f, -2f);
+            tmplRt.sizeDelta = new Vector2(0f, 210f);
+
+            Image tmplBg = templateGo.AddComponent<Image>();
+            tmplBg.sprite = white;
+            tmplBg.color = new Color(0.09f, 0.08f, 0.08f, 0.98f);
+
+            ScrollRect sr = templateGo.AddComponent<ScrollRect>();
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 32f;
+
+            // Viewport
+            GameObject vpGo = new GameObject("Viewport");
+            vpGo.transform.SetParent(tmplRt, false);
+            RectTransform vpRt = vpGo.AddComponent<RectTransform>();
+            vpRt.anchorMin = Vector2.zero;
+            vpRt.anchorMax = Vector2.one;
+            vpRt.offsetMin = new Vector2(2f, 2f);
+            vpRt.offsetMax = new Vector2(-2f, -2f);
+            vpGo.AddComponent<RectMask2D>();
+            Image vpImg = vpGo.AddComponent<Image>();
+            vpImg.sprite = white;
+            vpImg.color = new Color(0f, 0f, 0f, 0.01f);
+
+            // Content
+            GameObject contentGo = new GameObject("Content");
+            contentGo.transform.SetParent(vpRt, false);
+            RectTransform cRt = contentGo.AddComponent<RectTransform>();
+            cRt.anchorMin = new Vector2(0f, 1f);
+            cRt.anchorMax = new Vector2(1f, 1f);
+            cRt.pivot = new Vector2(0.5f, 1f);
+            cRt.anchoredPosition = Vector2.zero;
+            cRt.sizeDelta = new Vector2(0f, 30f);
+
+            // Item
+            GameObject itemGo = new GameObject("Item");
+            itemGo.transform.SetParent(cRt, false);
+            RectTransform itemRt = itemGo.AddComponent<RectTransform>();
+            itemRt.anchorMin = new Vector2(0f, 0.5f);
+            itemRt.anchorMax = new Vector2(1f, 0.5f);
+            itemRt.sizeDelta = new Vector2(0f, 28f);
+
+            Toggle toggle = itemGo.AddComponent<Toggle>();
+            GameObject itemBgGo = new GameObject("Item Background");
+            itemBgGo.transform.SetParent(itemRt, false);
+            RectTransform ibRt = itemBgGo.AddComponent<RectTransform>();
+            ibRt.anchorMin = Vector2.zero;
+            ibRt.anchorMax = Vector2.one;
+            ibRt.offsetMin = Vector2.zero;
+            ibRt.offsetMax = Vector2.zero;
+            Image itemBg = itemBgGo.AddComponent<Image>();
+            itemBg.sprite = white;
+            itemBg.color = new Color(0.18f, 0.14f, 0.14f, 1f);
+
+            GameObject checkGo = new GameObject("Item Checkmark");
+            checkGo.transform.SetParent(itemRt, false);
+            RectTransform ckRt = checkGo.AddComponent<RectTransform>();
+            ckRt.anchorMin = new Vector2(0f, 0.5f);
+            ckRt.anchorMax = new Vector2(0f, 0.5f);
+            ckRt.sizeDelta = new Vector2(6f, 22f);
+            ckRt.anchoredPosition = new Vector2(5f, 0f);
+            Image ckImg = checkGo.AddComponent<Image>();
+            ckImg.sprite = white;
+            ckImg.color = GoldAccent;
+
+            Text itemLbl = CreateText(itemRt, "Item Label", "", fontSize, TextAnchor.MiddleLeft, MainWhite,
+                Vector2.zero, Vector2.one, new Vector2(14f, 1f), new Vector2(-8f, -1f), bodyFont, FontStyle.Normal);
+
+            toggle.targetGraphic = itemBg;
+            toggle.graphic = ckImg;
+            toggle.colors = new ColorBlock
+            {
+                normalColor = new Color(0.14f, 0.12f, 0.12f, 1f),
+                highlightedColor = new Color(0.45f, 0.10f, 0.08f, 1f),
+                pressedColor = MainRed,
+                selectedColor = new Color(0.32f, 0.10f, 0.08f, 1f),
+                disabledColor = new Color(0.10f, 0.10f, 0.10f, 0.5f),
+                colorMultiplier = 1f,
+                fadeDuration = 0.06f
+            };
+
+            sr.viewport = vpRt;
+            sr.content = cRt;
+            templateGo.SetActive(false);
+
+            Dropdown dd = go.AddComponent<Dropdown>();
+            dd.targetGraphic = bg;
+            dd.template = tmplRt;
+            dd.captionText = label;
+            dd.itemText = itemLbl;
+            if (options != null && options.Count > 0)
+            {
+                dd.AddOptions(options);
+                dd.value = 0;
+            }
+            dd.RefreshShownValue();
+            if (onValueChanged != null) dd.onValueChanged.AddListener(onValueChanged);
+            return dd;
+        }
+
         public static ScrollRect CreateScrollView(Transform parent, string name, float spacing,
             Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax,
             out RectTransform contentRt)

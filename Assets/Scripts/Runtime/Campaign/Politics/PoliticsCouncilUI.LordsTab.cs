@@ -59,16 +59,23 @@ namespace WarGame.Campaign
                     $"<color=#C0C0C0>Fiefs: {fiefs}  |  Power: {power}  |  {peer.personality}  |  Faction: {facName}</color>" +
                     (peer.isPlayer ? "" : $"  |  Rel: <color={relHex}>{rel:+0;-0;0}</color>");
 
-                float rightAnchor = peer.isPlayer ? 0.98f : 0.72f;
+                float rightAnchor = peer.isPlayer ? 0.84f : 0.62f;
                 BloodlinesUIHelper.CreateText(row, "Info", info, 13, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
                     new Vector2(0f, 0f), new Vector2(rightAnchor, 1f), new Vector2(30f, 4f), new Vector2(-6f, -4f),
                     _bodyFont, FontStyle.Normal);
+
+                int profileLordId = peer.id;
+                float profMin = peer.isPlayer ? 0.85f : 0.63f;
+                float profMax = peer.isPlayer ? 0.985f : 0.755f;
+                BloodlinesUIHelper.CreateButton(row, $"Profile_{profileLordId}", "Profile", 12, _bodyFont, b1, _white, false,
+                    new Vector2(profMin, 0.16f), new Vector2(profMax, 0.84f), Vector2.zero, Vector2.zero,
+                    () => _manager?.OpenCharacterSheet(profileLordId));
 
                 if (!peer.isPlayer)
                 {
                     int targetId = peer.id;
                     StyledButton lobbyBtn = BloodlinesUIHelper.CreateButton(row, $"Lobby_{targetId}", "Lobby\n<size=11>(150u + 10 Inf)</size>", 12, _bodyFont, b1, _white, false,
-                        new Vector2(0.73f, 0.12f), new Vector2(0.985f, 0.88f), Vector2.zero, Vector2.zero,
+                        new Vector2(0.765f, 0.12f), new Vector2(0.985f, 0.88f), Vector2.zero, Vector2.zero,
                         () =>
                         {
                             if (PoliticsSystem.LobbyLord(state, player.id, targetId, 150f, 10f, out string reason))

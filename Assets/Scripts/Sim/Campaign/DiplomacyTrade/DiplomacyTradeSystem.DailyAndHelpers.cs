@@ -582,6 +582,9 @@ namespace WarGame.Campaign
 
                     double chance = (ka.politicalSystem == PoliticalSystemType.MerchantRepublic ||
                                      kb.politicalSystem == PoliticalSystemType.MerchantRepublic) ? 0.35 : 0.16;
+                    chance += CharacterSystem.GetDiplomacyDealChanceBonus(ra) * 0.5 +
+                              CharacterSystem.GetDiplomacyDealChanceBonus(rb) * 0.5;
+                    chance = Math.Max(0.05, Math.Min(0.85, chance));
 
                     if (rng.NextDouble() < chance)
                     {

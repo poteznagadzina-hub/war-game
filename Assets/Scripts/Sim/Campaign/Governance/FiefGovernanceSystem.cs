@@ -159,7 +159,8 @@ namespace WarGame.Campaign
             float loyaltyEff = 0.55f + 0.45f * Clamp01(fief.loyalty / 100f);
             float siegePenalty = isBesieged ? 0.45f : 1.0f;
 
-            econ.taxIncome = (baseEconomic + b.taxBonusFlat) * (1f + b.taxBonusPct) * taxRateMult * loyaltyEff * siegePenalty;
+            float stewardTaxMult = CharacterSystem.GetStewardshipTaxMultiplier(owner);
+            econ.taxIncome = (baseEconomic + b.taxBonusFlat) * (1f + b.taxBonusPct) * taxRateMult * loyaltyEff * siegePenalty * stewardTaxMult;
 
             // 2. Trade Income (scales with local goods, roads, water access, MarketHall/HarborWharf, and realm trade openness)
             int localGoodsCount = (fDef != null && fDef.localGoodIds != null) ? fDef.localGoodIds.Length : 0;
@@ -338,7 +339,10 @@ namespace WarGame.Campaign
                     }
 
                     if (lord.army.morale < 100)
-                        lord.army.morale = Math.Min(100, lord.army.morale + 2);
+                    {
+                        int moraleGain = Math.Max(1, (int)Math.Round(2f * CharacterSystem.GetMartialMoraleMultiplier(lord)));
+                        lord.army.morale = Math.Min(100, lord.army.morale + moraleGain);
+                    }
 
                     // AI warhost reform & accelerated mustering so defeated AI returns with a real army
                     if (!lord.isPlayer && lord.army.rebuildDaysRemaining <= 0f)
@@ -499,7 +503,7 @@ namespace WarGame.Campaign
 
                     // Influence, Renown & Imperial Merit
                     lord.influence += 1.5f + fiefCount * 0.75f + (int)lord.rank * 0.6f + courthouseLevels * 0.8f + luxuryInf;
-                    lord.renown += 0.5f + fiefCount * 0.25f + (lord.isRuler ? 1.0f : 0f);
+                    lord.renown += (0.5f + fiefCount * 0.25f + (lord.isRuler ? 1.0f : 0f)) * CharacterSystem.GetValorRenownMultiplier(lord);
 
                     KingdomState kingdom = state.GetKingdom(lord.kingdomId);
                     if (kingdom != null && kingdom.politicalSystem == PoliticalSystemType.ImperialBureaucracy)

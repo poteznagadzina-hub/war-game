@@ -59,6 +59,7 @@ namespace WarGame.Campaign
             float rawGain = (goldGift / 25f) + (influenceSpent * 1.2f);
             if (target.personality == LordPersonality.Mercantile && goldGift > 0f) rawGain *= 1.25f;
             if (target.personality == LordPersonality.Honorable && influenceSpent > 0f) rawGain *= 1.20f;
+            rawGain += CharacterSystem.GetDiplomacyOpinionBonus(actor) * 0.5f;
 
             int delta = Math.Max(2, Math.Min(35, (int)Math.Round(rawGain)));
             target.AdjustRelation(actor.id, delta);

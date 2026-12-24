@@ -25,6 +25,8 @@ namespace WarGame.Campaign
         public event Action OnArmiesMoved;
         public event Action<PendingEncounter> OnEncounterTriggered;
         public event Action<string, int> OnUrgentNotification;
+        public event Action<LordState, LordState> OnLordDiedNatural;
+        public event Action<LordState> OnPlayerDiedNatural;
 
         private int _lastNonZeroSpeed = 1;
         private float _dayAccumulator;
@@ -48,7 +50,8 @@ namespace WarGame.Campaign
             string lordName,
             string houseName,
             string bannerHex,
-            int seed)
+            int seed,
+            CharacterCreationRequest playerCharacter = null)
         {
             State = CampaignWorldInitializer.CreateNewCampaign(
                 World,
@@ -57,7 +60,8 @@ namespace WarGame.Campaign
                 lordName,
                 houseName,
                 bannerHex,
-                seed);
+                seed,
+                playerCharacter);
             Rng = new Random(seed ^ 0x5A3C91);
             _dayAccumulator = 0f;
             SpeedLevel = 0;
@@ -73,6 +77,7 @@ namespace WarGame.Campaign
             State = loadedState;
             State.RebuildLookupCaches();
             Rng = new Random(State.seed + State.totalDays * 37 + 17);
+            CharacterSystem.EnsureAllLordsHaveProfiles(State, Rng);
             _dayAccumulator = 0f;
             SpeedLevel = 0;
             _lastNonZeroSpeed = 1;
@@ -184,6 +189,19 @@ namespace WarGame.Campaign
 
             // 4b. Dynasty: Aging, births, betrothals, succession, secret discovery & plots
             DynastySystem.DailyTick(State, World, Rng);
+
+            // 4c. Character birthday aging, life stage logs & natural death
+            CharacterSystem.DailyTick(
+                State,
+                World,
+                Rng,
+                (dead, succ) => OnLordDiedNatural?.Invoke(dead, succ),
+                deadPlayer =>
+                {
+                    SpeedLevel = 0;
+                    _dayAccumulator = 0f;
+                    OnPlayerDiedNatural?.Invoke(deadPlayer);
+                });
 
             // 5. Armies, Path Movement (when stepping by day), Clashes, Sieges & Strategic AI
             CampaignArmySystem.DailyTick(

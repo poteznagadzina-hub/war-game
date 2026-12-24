@@ -72,6 +72,13 @@ namespace WarGame.Campaign
 
         // Tracks how many squads in enemyPreset belong to a stationed defender lord (before appended garrison squads)
         public int enemyDefenderLordSquadCount;
+
+        // Character attribute multipliers (default 1f for legacy/neutral callers)
+        public float playerMartialPowerMult = 1f;
+        public float enemyMartialPowerMult = 1f;
+        public float playerValorRenownMult = 1f;
+        public float playerValorCommanderBonusPct;
+        public float enemyValorCommanderBonusPct;
     }
 
     /// <summary>

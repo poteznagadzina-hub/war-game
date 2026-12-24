@@ -38,6 +38,9 @@ namespace WarGame.Campaign
         public EconomyLedgerUI EconomyUI { get; private set; }
         public TreasuryFiscalUI TreasuryUI { get; private set; }
         public DynastyCourtUI DynastyUI { get; private set; }
+        public CharacterCreationUI CharacterCreation { get; private set; }
+        public CharacterSheetUI CharacterSheet { get; private set; }
+        public LegacySummaryUI LegacySummary { get; private set; }
 
         private BattleHUD _battleHud;
         private CampaignBattleContext _activeTacticalBattleCtx;
@@ -77,6 +80,7 @@ namespace WarGame.Campaign
                 Sim.OnArmiesMoved -= HandleArmiesMoved;
                 Sim.OnEncounterTriggered -= HandleEncounterTriggered;
                 Sim.OnUrgentNotification -= HandleUrgentNotification;
+                Sim.OnPlayerDiedNatural -= HandlePlayerDiedNatural;
             }
 
             if (MapCamera != null)
@@ -131,6 +135,7 @@ namespace WarGame.Campaign
             Sim.OnArmiesMoved += HandleArmiesMoved;
             Sim.OnEncounterTriggered += HandleEncounterTriggered;
             Sim.OnUrgentNotification += HandleUrgentNotification;
+            Sim.OnPlayerDiedNatural += HandlePlayerDiedNatural;
 
             // 3. Initialize GPU WorldMapRenderer & WorldMapCameraController
             MapRenderer = gameObject.AddComponent<WorldMapRenderer>();
@@ -149,7 +154,7 @@ namespace WarGame.Campaign
             MapCamera.OnMapModeRequested += SetMapMode;
             MapCamera.OnFocusPlayerArmyRequested += FocusOnPlayerArmy;
 
-            // 4. Build all 7 Bloodlines Campaign UI screens on the shared BattleCanvas (layered back-to-front)
+            // 4. Build all Bloodlines Campaign UI screens on the shared BattleCanvas (layered back-to-front)
             HudUI = gameObject.AddComponent<CampaignHUD>();
             HudUI.Initialize(canvasRoot, theme, this);
 
@@ -158,6 +163,9 @@ namespace WarGame.Campaign
 
             SetupUI = gameObject.AddComponent<CampaignSetupUI>();
             SetupUI.Initialize(canvasRoot, theme, this);
+
+            CharacterCreation = gameObject.AddComponent<CharacterCreationUI>();
+            CharacterCreation.Initialize(canvasRoot, theme, this);
 
             PoliticsUI = gameObject.AddComponent<PoliticsCouncilUI>();
             PoliticsUI.Initialize(canvasRoot, theme, this);
@@ -179,6 +187,12 @@ namespace WarGame.Campaign
 
             DynastyUI = gameObject.AddComponent<DynastyCourtUI>();
             DynastyUI.Initialize(canvasRoot, theme, this);
+
+            CharacterSheet = gameObject.AddComponent<CharacterSheetUI>();
+            CharacterSheet.Initialize(canvasRoot, theme, this);
+
+            LegacySummary = gameObject.AddComponent<LegacySummaryUI>();
+            LegacySummary.Initialize(canvasRoot, theme, this);
 
             _isInitialized = true;
         }
@@ -230,6 +244,7 @@ namespace WarGame.Campaign
                         (EconomyUI != null && EconomyUI.IsOpen) ||
                         (TreasuryUI != null && TreasuryUI.IsOpen) ||
                         (DynastyUI != null && DynastyUI.IsOpen) ||
+                        (CharacterSheet != null && CharacterSheet.IsOpen) ||
                         (FiefPanel != null && FiefPanel.IsOpen))
                     {
                         CloseAllModals();
@@ -287,6 +302,8 @@ namespace WarGame.Campaign
                 MapRenderer?.SetVisible(false);
                 MapRenderer?.ClearHoveredPathPreview();
                 if (SetupUI != null && SetupUI.IsOpen) SetupUI.Close();
+                if (CharacterCreation != null && CharacterCreation.IsOpen) CharacterCreation.Close();
+                if (LegacySummary != null && LegacySummary.IsOpen) LegacySummary.Close();
                 if (to != BattlePhase.SkillTree)
                 {
                     CloseAllModals();
@@ -350,14 +367,17 @@ namespace WarGame.Campaign
             int startingFiefId,
             string lordName,
             string houseName,
-            string bannerHex)
+            string bannerHex,
+            CharacterCreationRequest playerCharacter = null)
         {
             if (Sim == null) return;
 
             int seed = (Guid.NewGuid().GetHashCode() & 0x7FFFFFFF) % 8999999 + 100000;
-            Sim.StartNewCampaign(kingdomId, startingFiefId, lordName, houseName, bannerHex, seed);
+            Sim.StartNewCampaign(kingdomId, startingFiefId, lordName, houseName, bannerHex, seed, playerCharacter);
 
             SetupUI?.Close();
+            CharacterCreation?.Close();
+            LegacySummary?.Close();
             CloseAllModals();
             if (EncounterModal != null && EncounterModal.IsOpen) EncounterModal.Hide();
 
@@ -390,6 +410,8 @@ namespace WarGame.Campaign
                 return false;
 
             SetupUI?.Close();
+            CharacterCreation?.Close();
+            LegacySummary?.Close();
             CloseAllModals();
             if (EncounterModal != null && EncounterModal.IsOpen) EncounterModal.Hide();
 
@@ -440,6 +462,8 @@ namespace WarGame.Campaign
 
             Sim?.SetPaused(true);
             SetupUI?.Close();
+            CharacterCreation?.Close();
+            LegacySummary?.Close();
             CloseAllModals();
             if (EncounterModal != null && EncounterModal.IsOpen) EncounterModal.Hide();
 

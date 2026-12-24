@@ -254,9 +254,28 @@ namespace WarGame.Campaign
                 _bodyFont, FontStyle.Bold);
             _kingdomHeaderText.raycastTarget = false;
 
-            _lordTitleText = BloodlinesUIHelper.CreateText(rbRt, "LordTitle", "Baron Aldric", 13,
+            GameObject titleBtnGo = new GameObject("LordTitleProfileBtn");
+            titleBtnGo.transform.SetParent(rbRt, false);
+            RectTransform tbRt = titleBtnGo.AddComponent<RectTransform>();
+            tbRt.anchorMin = new Vector2(0f, 0f);
+            tbRt.anchorMax = new Vector2(1f, 0.52f);
+            tbRt.offsetMin = new Vector2(24f, 1f);
+            tbRt.offsetMax = new Vector2(-4f, 0f);
+            Image tbImg = titleBtnGo.AddComponent<Image>();
+            tbImg.sprite = _white;
+            tbImg.color = new Color(0f, 0f, 0f, 0.01f);
+            Button titleBtn = titleBtnGo.AddComponent<Button>();
+            titleBtn.targetGraphic = tbImg;
+            titleBtn.onClick.AddListener(() =>
+            {
+                LordState p = _manager?.State?.GetPlayerLord();
+                if (p != null) _manager.OpenCharacterSheet(p.id);
+            });
+            titleBtnGo.AddComponent<UIButtonSound>();
+
+            _lordTitleText = BloodlinesUIHelper.CreateText(tbRt, "LordTitle", "Baron Aldric", 13,
                 TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
-                new Vector2(0f, 0f), new Vector2(1f, 0.52f), new Vector2(26f, 2f), new Vector2(-6f, 0f),
+                Vector2.zero, Vector2.one, new Vector2(2f, 0f), new Vector2(-2f, 0f),
                 _bodyFont, FontStyle.Normal);
             _lordTitleText.raycastTarget = false;
 

@@ -25,8 +25,10 @@ namespace WarGame.Campaign
             float skillBonusPct = ComputeSkillPowerBonusPct(skills);
             float fortBonus = Clamp(ctx.defenderFortificationBonus, 0f, MaxFortificationBonus);
 
-            float playerEffPower = playerRawPower * (1f + skillBonusPct);
-            float enemyEffPower = enemyRawPower;
+            float pMartial = ctx.playerMartialPowerMult > 0.1f ? ctx.playerMartialPowerMult : 1f;
+            float eMartial = ctx.enemyMartialPowerMult > 0.1f ? ctx.enemyMartialPowerMult : 1f;
+            float playerEffPower = playerRawPower * (1f + skillBonusPct + ctx.playerValorCommanderBonusPct) * pMartial;
+            float enemyEffPower = enemyRawPower * (1f + ctx.enemyValorCommanderBonusPct) * eMartial;
 
             if (ctx.playerIsAttacker)
                 enemyEffPower *= (1f + fortBonus);

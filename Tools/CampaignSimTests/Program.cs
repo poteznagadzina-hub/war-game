@@ -97,6 +97,9 @@ namespace CampaignSimTests
                 // Nation Troop Specialties & Recruitment Deals
                 NationSpecialtyTests.Register(Run, () => _world);
 
+                // In-Depth Character Creation, Birthday Aging, Life Stages & Natural Death
+                CharacterCreationTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

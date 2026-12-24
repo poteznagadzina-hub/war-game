@@ -208,10 +208,22 @@ namespace WarGame.Campaign
             // Relation to proposer & shared faction
             if (motion.proposerLordId > 0)
             {
-                score += lord.GetRelation(motion.proposerLordId) * 0.45f;
                 LordState proposer = state.GetLord(motion.proposerLordId);
+                int diploBonus = CharacterSystem.GetDiplomacyOpinionBonus(proposer);
+                score += (lord.GetRelation(motion.proposerLordId) + diploBonus) * 0.45f;
                 if (proposer != null && lord.factionId > 0 && lord.factionId == proposer.factionId)
                     score += 35f;
+            }
+
+            // Ruler's Intrigue resists hostile law reforms and faction pressure motions
+            if (motion.motionType == MotionType.PoliticalLawReform || motion.motionType == MotionType.TaxLawChange)
+            {
+                LordState ruler = state.GetLord(kingdom.rulerLordId);
+                if (ruler != null && motion.proposerLordId != ruler.id)
+                {
+                    float resist = CharacterSystem.GetIntrigueResistanceMultiplier(ruler);
+                    if (score > 0f) score *= resist;
+                }
             }
 
             PoliticalFaction myFaction = FindFaction(kingdom, lord.factionId);

@@ -182,9 +182,38 @@ namespace WarGame.Campaign
             if (EconomyUI != null && EconomyUI.IsOpen) EconomyUI.Close();
             if (TreasuryUI != null && TreasuryUI.IsOpen) TreasuryUI.Close();
             if (DynastyUI != null && DynastyUI.IsOpen) DynastyUI.Close();
+            if (CharacterSheet != null && CharacterSheet.IsOpen) CharacterSheet.Close();
             if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.Hide();
             SelectedFiefId = -1;
             _mapRefreshNeeded = true;
+        }
+
+        public void OpenCharacterCreation(
+            int kingdomId,
+            int startingFiefId,
+            string lordName,
+            string houseName,
+            string bannerHex)
+        {
+            CharacterCreation?.Open(kingdomId, startingFiefId, lordName, houseName, bannerHex);
+        }
+
+        public void OpenCharacterSheet(int lordId)
+        {
+            if (State == null || lordId <= 0) return;
+            CharacterSheet?.OpenForLord(lordId);
+        }
+
+        public void ContinueAsSuccessorNoble()
+        {
+            if (State == null || Sim == null) return;
+            LordState successor = CharacterSystem.ReplaceDeadPlayerWithSuccessor(State, World, Sim.Rng);
+            if (successor != null)
+            {
+                Sim.SetPaused(true);
+                NotifyStateChanged($"{successor.name} of {successor.houseName} takes up the banner!");
+                SaveAutosave();
+            }
         }
 
         public void NotifyStateChanged(string toastMsg = null)
@@ -205,6 +234,7 @@ namespace WarGame.Campaign
             if (EconomyUI != null && EconomyUI.IsOpen) EconomyUI.RefreshNow();
             if (TreasuryUI != null && TreasuryUI.IsOpen) TreasuryUI.RefreshNow();
             if (DynastyUI != null && DynastyUI.IsOpen) DynastyUI.RefreshNow();
+            if (CharacterSheet != null && CharacterSheet.IsOpen) CharacterSheet.RefreshNow();
 
             if (!string.IsNullOrEmpty(toastMsg))
                 HudUI?.ShowToast(toastMsg, ToastGold);
@@ -225,6 +255,14 @@ namespace WarGame.Campaign
             if (TreasuryUI != null && TreasuryUI.IsOpen) TreasuryUI.RefreshNow();
             if (WarhostUI != null && WarhostUI.IsOpen) WarhostUI.RefreshNow();
             if (DynastyUI != null && DynastyUI.IsOpen) DynastyUI.RefreshNow();
+            if (CharacterSheet != null && CharacterSheet.IsOpen) CharacterSheet.RefreshNow();
+        }
+
+        private void HandlePlayerDiedNatural(LordState deadPlayer)
+        {
+            CloseAllModals();
+            if (EncounterModal != null && EncounterModal.IsOpen) EncounterModal.Hide();
+            LegacySummary?.OpenForDeadPlayer(deadPlayer);
         }
 
         private void HandleArmiesMoved()

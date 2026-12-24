@@ -192,7 +192,8 @@ namespace WarGame.Campaign
             string lordName,
             string houseName,
             string bannerHex,
-            int seed = 1337)
+            int seed = 1337,
+            CharacterCreationRequest playerCharacter = null)
         {
             if (world == null)
                 throw new ArgumentNullException(nameof(world));
@@ -322,6 +323,14 @@ namespace WarGame.Campaign
                 chosenKingdomId,
                 chosenKingdom,
                 chosenFiefDef);
+            if (playerCharacter != null)
+            {
+                CharacterSystem.ApplyCreationRequest(player, playerCharacter, state.GetCalendar(), out _, state: null, applyResourceBonuses: true);
+            }
+            else
+            {
+                player.profile = CharacterSystem.CreateRandomProfile(state.GetCalendar(), rng, false, 22, 34);
+            }
             state.playerLordId = player.id;
             state.lords.Add(player);
 
@@ -359,6 +368,23 @@ namespace WarGame.Campaign
 
             // 5. Initialize intra-kingdom lord relations and starting political factions
             SeedLordRelationsAndFactions(state, rng);
+
+            if (playerCharacter != null)
+            {
+                LifepathBonus lp = CharacterCatalog.GetTotalLifepathBonus(
+                    playerCharacter.socialOrigin, playerCharacter.upbringing,
+                    playerCharacter.definingMoment, playerCharacter.ambition);
+                if (lp.opinionDelta != 0)
+                {
+                    for (int i = 0; i < state.lords.Count; i++)
+                    {
+                        LordState other = state.lords[i];
+                        if (other == null || other.id == player.id || other.kingdomId != player.kingdomId) continue;
+                        other.AdjustRelation(player.id, lp.opinionDelta);
+                        player.AdjustRelation(other.id, lp.opinionDelta);
+                    }
+                }
+            }
 
             // 6. Activate Congia's Day-1 active wars (e.g. Hazelshore-Ippolitanian War) with embargoes
             ActivateInitialWars(world, state);

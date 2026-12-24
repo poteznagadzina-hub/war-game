@@ -131,15 +131,19 @@ namespace WarGame.Campaign
             float targetExhaustion = targetKingdom != null ? ClampFloat(targetKingdom.warExhaustion, 0f, 100f) : 0f;
             float proposerExhaustion = proposerKingdom != null ? ClampFloat(proposerKingdom.warExhaustion, 0f, 100f) : 0f;
 
+            LordState proposerRuler = proposerKingdom != null ? state.GetLord(proposerKingdom.rulerLordId) : null;
+            float diploDealBonus = (CharacterSystem.GetDiplomacyDealChanceBonus(proposerRuler) * 100f) +
+                                   (CharacterSystem.GetDiplomacyOpinionBonus(proposerRuler) * 0.5f);
+
             if (treatyCost <= 0.01f)
             {
                 // White peace: readily accepted when both realms are exhausted or warscore is near even
-                float whitePeaceScore = proposerWarscore + targetExhaustion * 0.5f + proposerExhaustion * 0.15f + 12f;
+                float whitePeaceScore = proposerWarscore + targetExhaustion * 0.5f + proposerExhaustion * 0.15f + 12f + diploDealBonus;
                 acceptanceScore = (float)Math.Round(whitePeaceScore, 1);
                 return acceptanceScore >= 0f;
             }
 
-            float leverage = proposerWarscore + targetExhaustion * 0.5f;
+            float leverage = proposerWarscore + targetExhaustion * 0.5f + diploDealBonus;
             acceptanceScore = (float)Math.Round(leverage - treatyCost, 1);
             return acceptanceScore >= 0f;
         }

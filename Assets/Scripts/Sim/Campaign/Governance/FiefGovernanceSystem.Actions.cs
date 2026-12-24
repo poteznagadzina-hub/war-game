@@ -122,8 +122,9 @@ namespace WarGame.Campaign
             float discountMult = cats.Contains(StrategicGoodCategory.Construction) ? 0.80f : 1.0f;
 
             float marketMatMult = EconomySystem.ApplyConstructionMarketCostAndDrain(state, world, fiefId, type, false);
+            float stewardSpeedMult = CharacterSystem.GetStewardshipBuildSpeedMultiplier(lord);
             int finalCost = Math.Max(10, (int)Math.Round(stats.cost * discountMult * marketMatMult));
-            int finalDays = Math.Max(1, (int)Math.Round(stats.buildDays * discountMult));
+            int finalDays = Math.Max(1, (int)Math.Round((stats.buildDays * discountMult) / stewardSpeedMult));
 
             if (lord.gold < finalCost)
             {

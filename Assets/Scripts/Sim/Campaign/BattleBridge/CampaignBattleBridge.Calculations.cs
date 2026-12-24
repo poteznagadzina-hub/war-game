@@ -482,6 +482,9 @@ namespace WarGame.Campaign
                     ? 0f
                     : -(float)Math.Round(Clamp(4f + playerCount * 0.85f, 4f, 12f), 1);
             }
+
+            float valorMult = ctx.playerValorRenownMult > 0.1f ? ctx.playerValorRenownMult : 1f;
+            renown = (float)Math.Round(renown * valorMult, 1);
         }
 
     }

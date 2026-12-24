@@ -475,8 +475,14 @@ namespace WarGame.Campaign
         public float renown;
         public float imperialMerit;
         public int factionId = -1;
+        public CharacterProfile profile;
         public CampaignArmyState army = new CampaignArmyState();
         public List<LordRelationEntry> relations = new List<LordRelationEntry>();
+
+        public int GetAge(Calendar cal)
+        {
+            return profile != null ? profile.GetAge(cal) : 28;
+        }
 
         public string FullTitle(PoliticalSystemType system = PoliticalSystemType.FeudalMonarchy)
         {

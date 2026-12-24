@@ -452,6 +452,14 @@ namespace WarGame.Campaign
                 }
             }
 
+            LordState pLord = playerIsAttacker ? attacker : defender;
+            LordState eLord = playerIsAttacker ? defender : attacker;
+            ctx.playerMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(pLord);
+            ctx.enemyMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(eLord);
+            ctx.playerValorRenownMult = CharacterSystem.GetValorRenownMultiplier(pLord);
+            ctx.playerValorCommanderBonusPct = CharacterSystem.GetValorCommanderBonusPct(pLord);
+            ctx.enemyValorCommanderBonusPct = CharacterSystem.GetValorCommanderBonusPct(eLord);
+
             return ctx;
         }
 

@@ -30,7 +30,8 @@ namespace WarGame.Campaign
             {
                 PoliticalSystemType pol = kingdom != null ? kingdom.politicalSystem : PoliticalSystemType.FeudalMonarchy;
                 int fiefCount = state.GetFiefsOwnedByLord(player.id).Count;
-                _lordTitleText.text = $"{player.FullTitle(pol)}  <color=#9E9E9E>({fiefCount} Fief{(fiefCount == 1 ? "" : "s")})</color>";
+                int age = player.GetAge(state.GetCalendar());
+                _lordTitleText.text = $"{player.FullTitle(pol)}  <color=#E8C257>[Age {age}]</color>  <color=#9E9E9E>({fiefCount} Fief{(fiefCount == 1 ? "" : "s")})</color>";
 
                 float monthlyNet = ComputePlayerMonthlyNet(state, world, player);
                 string netColor = monthlyNet >= 0f ? "#78D872" : "#E85C4E";

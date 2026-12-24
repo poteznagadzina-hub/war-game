@@ -311,7 +311,8 @@ namespace WarGame.Campaign
             if (string.IsNullOrEmpty(lordName)) lordName = "Aldric";
             if (string.IsNullOrEmpty(houseName)) houseName = "House Vance";
 
-            _manager.LaunchNewCampaign(PreviewKingdomId, SelectedStartingFiefId, lordName, houseName, _selectedBannerHex);
+            Close();
+            _manager.OpenCharacterCreation(PreviewKingdomId, SelectedStartingFiefId, lordName, houseName, _selectedBannerHex);
         }
 
         private void SyncMapPreview(bool focusCamera)

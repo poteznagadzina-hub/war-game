@@ -328,7 +328,8 @@ namespace WarGame.Campaign
                     influence = isRuler ? (65f + rng.Next(0, 25)) : (18f + ownedIds.Count * 5f + rng.Next(0, 12)),
                     renown = isRuler ? (55f + rng.Next(0, 25)) : (12f + ownedIds.Count * 4f + rng.Next(0, 14)),
                     imperialMerit = isRuler ? 60f : (8f + ownedIds.Count * 3f + rng.Next(0, 10)),
-                    factionId = -1
+                    factionId = -1,
+                    profile = CharacterSystem.CreateRandomProfile(state.GetCalendar(), rng, isRuler)
                 };
 
                 int squadCount = isRuler

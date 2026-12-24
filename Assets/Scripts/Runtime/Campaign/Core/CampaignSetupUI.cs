@@ -355,8 +355,8 @@ namespace WarGame.Campaign
                 new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(16f, 82f), new Vector2(-16f, 126f),
                 OnSuggestStarterClicked);
 
-            // Begin Campaign Primary Crimson Button
-            _beginCampaignBtn = BloodlinesUIHelper.CreateButton(rightPanel, "BeginCampaignBtn", "Begin Campaign", 26,
+            // Step 1 -> Step 2 Character Creation Crimson Button
+            _beginCampaignBtn = BloodlinesUIHelper.CreateButton(rightPanel, "BeginCampaignBtn", "Next: Create Character →", 20,
                 _displayFont, b3, _white, true,
                 new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(16f, 14f), new Vector2(-16f, 72f),
                 OnBeginCampaignClicked);
