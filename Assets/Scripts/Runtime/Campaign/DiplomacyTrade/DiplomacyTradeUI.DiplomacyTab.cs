@@ -162,9 +162,11 @@ namespace WarGame.Campaign
             string vassalStr = vassals.Count > 0 ? string.Join(", ", vassals) : "None";
 
             string relDetail;
+            string recruitLine;
             if (selfSelected)
             {
                 relDetail = "This is your own realm.";
+                recruitLine = "<b>Troop Recruitment:</b> <color=#66DD77>Open (Own Realm, 0% royalty)</color>";
             }
             else
             {
@@ -180,6 +182,18 @@ namespace WarGame.Campaign
                 relDetail = $"<b>Relation with {myKingdom.name}:</b> {ColorStance(stance)} (Opinion {op:+0;-0;0})" +
                             (truce ? " — <color=#E8C257>ACTIVE TRUCE</color>" : "") +
                             $"\n<b>Trade Status:</b> {tradeLine}";
+
+                bool canRec = DiplomacyTradeSystem.CanRecruitAtForeignKingdom(state, myKingdom.id, sel.id, out float royRate, out string recBlock);
+                bool hasDeal = DiplomacyTradeSystem.HasActiveRecruitmentDeal(state, myKingdom.id, sel.id);
+                if (canRec)
+                {
+                    string dealTag = hasDeal ? " — Recruitment Deal Active" : string.Empty;
+                    recruitLine = $"<b>Troop Recruitment:</b> <color=#66DD77>Open ({Math.Round(royRate * 100f)}% royalty{dealTag})</color>";
+                }
+                else
+                {
+                    recruitLine = $"<b>Troop Recruitment:</b> <color=#EE5555>Blocked</color> ({recBlock})";
+                }
             }
 
             List<WarState> selWars = DiplomacyTradeSystem.GetActiveWarsForKingdom(state, sel.id);
@@ -187,7 +201,13 @@ namespace WarGame.Campaign
                 ? string.Join(", ", selWars.ConvertAll(w => w.name))
                 : "At Peace";
 
+            NationSpecialtyDef selSpec = NationSpecialtyDatabase.GetSpecialty(sel.id);
+            string specBanner = selSpec != null
+                ? $"<color=#8CD97A><b>Troop Specialty — {selSpec.title}</b></color>\n<size=12>{NationSpecialtyDatabase.FormatSpecialtySummary(sel.id)}</size>\n"
+                : string.Empty;
+
             _dossierBodyText.text =
+                specBanner +
                 $"<b>Government:</b> {CampaignEnumHelpers.GetPoliticalSystemLabel(sel.politicalSystem)}\n" +
                 $"<b>Ruler:</b> {rulerName}\n" +
                 $"<b>Capital:</b> {capName}   |   <b>Fiefs:</b> {selFiefs}   |   <b>Treasury:</b> {sel.treasury:0}u\n" +
@@ -195,7 +215,7 @@ namespace WarGame.Campaign
                 $"<b>Suzerain:</b> {suzStr}\n" +
                 $"<b>Vassals:</b> {vassalStr}\n" +
                 $"<b>Current Wars:</b> {warLine}\n\n" +
-                relDetail;
+                relDetail + "\n" + recruitLine;
 
             _dossierAuthorityNote.text = player.isRuler
                 ? "Authority: Sovereign — Diplomatic edicts execute immediately."
@@ -212,6 +232,8 @@ namespace WarGame.Campaign
                 _tariffCycleBtn.button.interactable = false;
                 _embargoToggleBtn.label.text = "Toggle Embargo";
                 _embargoToggleBtn.button.interactable = false;
+                _recruitDealBtn.label.text = "Own Troops (0%)";
+                _recruitDealBtn.button.interactable = false;
             }
             else
             {
@@ -220,6 +242,7 @@ namespace WarGame.Campaign
                 KingdomTradeDeal deal = state.GetTradeDeal(myKingdom.id, sel.id);
                 KingdomTariffEntry myTar = myKingdom.GetTariff(sel.id);
                 bool myEmbargo = myTar != null && myTar.embargo;
+                bool anyEmbargo = DiplomacyTradeSystem.HasActiveEmbargo(state, myKingdom.id, sel.id);
                 float curTariff = myTar != null ? myTar.rate : DiplomacyTradeSystem.GetEffectiveTariff(state, myKingdom.id, sel.id, out _);
                 float nextTariff = GetNextTariffStep(curTariff);
 
@@ -253,6 +276,36 @@ namespace WarGame.Campaign
                     ? (myEmbargo ? "Lift Embargo" : "Impose Embargo")
                     : (myEmbargo ? "Propose Lift Embargo" : $"Propose Embargo ({PoliticsSystem.GetMotionProposalCost(MotionType.Embargo):0} Inf)");
                 _embargoToggleBtn.button.interactable = !atWar;
+
+                DiplomaticStance recStance = DiplomacyTradeSystem.GetRelation(state, myKingdom.id, sel.id);
+                bool hostile = atWar || anyEmbargo || recStance == DiplomaticStance.Rival || recStance == DiplomaticStance.Suspicion;
+                bool hasRecDeal = DiplomacyTradeSystem.HasActiveRecruitmentDeal(state, myKingdom.id, sel.id);
+                if (hasRecDeal)
+                {
+                    _recruitDealBtn.label.text = player.isRuler
+                        ? "Cancel Recruitment Deal"
+                        : "Recruitment Deal Active";
+                    _recruitDealBtn.button.interactable = player.isRuler;
+                }
+                else if (recStance == DiplomaticStance.Suzerain || recStance == DiplomaticStance.Vassal)
+                {
+                    _recruitDealBtn.label.text = "Access via Suzerainty (0%)";
+                    _recruitDealBtn.button.interactable = false;
+                }
+                else if (recStance == DiplomaticStance.Ally && !hostile)
+                {
+                    _recruitDealBtn.label.text = "Allied Access (5% roy.)";
+                    _recruitDealBtn.button.interactable = false;
+                }
+                else
+                {
+                    _recruitDealBtn.label.text = hostile
+                        ? "Recruitment Blocked"
+                        : (player.isRuler
+                            ? "Sign Recruitment Deal (15%)"
+                            : $"Propose Recruit Deal ({PoliticsSystem.GetMotionProposalCost(MotionType.RecruitmentPact):0} Inf)");
+                    _recruitDealBtn.button.interactable = !hostile;
+                }
             }
         }
 
@@ -314,6 +367,37 @@ namespace WarGame.Campaign
                     kingdomId = myK.id,
                     proposerLordId = player.id,
                     motionType = MotionType.TradePact,
+                    targetKingdomId = targetK.id
+                };
+                if (PoliticsSystem.ProposeMotion(state, _manager.World, motion, out string reason))
+                    _manager.NotifyStateChanged(reason);
+                SetStatus(reason);
+                RefreshNow();
+            }
+        }
+
+        private void OnRecruitmentDealClicked()
+        {
+            if (!TryGetDiplomacyPair(out CampaignState state, out LordState player, out KingdomState myK, out KingdomState targetK))
+                return;
+
+            bool hasRecDeal = DiplomacyTradeSystem.HasActiveRecruitmentDeal(state, myK.id, targetK.id);
+            if (player.isRuler)
+            {
+                bool ok = hasRecDeal
+                    ? DiplomacyTradeSystem.CancelRecruitmentDeal(state, myK.id, targetK.id, out string reason)
+                    : DiplomacyTradeSystem.SignRecruitmentDeal(state, myK.id, targetK.id, out reason);
+                if (ok) _manager.NotifyStateChanged(reason);
+                SetStatus(reason);
+                RefreshNow();
+            }
+            else if (!hasRecDeal)
+            {
+                var motion = new PoliticalMotion
+                {
+                    kingdomId = myK.id,
+                    proposerLordId = player.id,
+                    motionType = MotionType.RecruitmentPact,
                     targetKingdomId = targetK.id
                 };
                 if (PoliticsSystem.ProposeMotion(state, _manager.World, motion, out string reason))

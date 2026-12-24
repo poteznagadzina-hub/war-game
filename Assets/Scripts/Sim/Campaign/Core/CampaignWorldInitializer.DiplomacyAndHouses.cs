@@ -336,6 +336,7 @@ namespace WarGame.Campaign
                     : Math.Min(BuildingDatabase.GetRankSquadCap(rank), Math.Max(6, Math.Min(9, 5 + ownedIds.Count / 4)));
 
                 lord.army = BuildCultureWarhost(
+                    kingdom.id,
                     kingdom.politicalSystem,
                     culture,
                     seatDef,

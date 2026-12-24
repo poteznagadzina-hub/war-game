@@ -83,6 +83,7 @@ namespace WarGame.Campaign
         DeclareWar,
         ProposePeace,
         TradePact,
+        RecruitmentPact,
         TariffChange,
         Embargo,
         PoliticalLawReform,

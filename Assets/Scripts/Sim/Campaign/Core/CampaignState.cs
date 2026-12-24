@@ -297,14 +297,19 @@ namespace WarGame.Campaign
         public SquadLoadout loadout;
         public float hpRatio = 1f;
 
-        // Origin-town recruitment bonuses (flat JsonUtility-compatible; default 0 for legacy saves)
+        // Origin-town & nation recruitment bonuses (flat JsonUtility-compatible; default 0/-1 for legacy saves)
         public int originFiefId = -1;
+        public int originKingdomId = -1;
         public float weaponDamageBonusPct;
         public float armorBonusPct;
         public float rangedDamageBonusPct;
         public float rangedRangeBonusPct;
         public float cavalrySpeedBonusPct;
         public float courierSpeedBonusPct;
+        public float maxHpBonusPct;
+        public float orgBonusPct;
+        public float chargeBonusPct;
+        public float fireRateBonusPct;
     }
 
     [Serializable]
@@ -610,6 +615,8 @@ namespace WarGame.Campaign
         public int kingdomB;
         public bool isTradePact;
         public bool isEmbargo;
+        public bool isRecruitmentPact;
+        public float recruitmentRoyaltyRate;
         public float tariffRate;
         public int expiresOnDay = -1; // -1 indefinite
 

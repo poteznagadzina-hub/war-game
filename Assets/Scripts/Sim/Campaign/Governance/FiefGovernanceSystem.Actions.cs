@@ -323,6 +323,47 @@ namespace WarGame.Campaign
         // Recruitment, Warhost Reinforcement & Garrison Transfer
         // ----------------------------------------------------------------
 
+        public static bool CanRecruitOrReinforceAtFief(
+            CampaignState state,
+            int lordId,
+            int fiefId,
+            out float royaltyRate,
+            out string blockReason)
+        {
+            royaltyRate = 0f;
+            blockReason = null;
+
+            if (state == null)
+            {
+                blockReason = "Invalid campaign state.";
+                return false;
+            }
+
+            LordState lord = state.GetLord(lordId);
+            FiefState fief = state.GetFief(fiefId);
+            if (lord == null || fief == null)
+            {
+                blockReason = "Invalid lord or fief.";
+                return false;
+            }
+
+            if (fief.IsOccupied || (fief.siege != null && fief.siege.active))
+            {
+                blockReason = "Cannot recruit or reinforce in an occupied or besieged fief.";
+                return false;
+            }
+
+            int hostKingdomId = fief.EffectiveControllerKingdomId;
+            if (fief.ownerLordId == lordId || hostKingdomId == lord.kingdomId)
+            {
+                royaltyRate = 0f;
+                return true;
+            }
+
+            return DiplomacyTradeSystem.CanRecruitAtForeignKingdom(
+                state, lord.kingdomId, hostKingdomId, out royaltyRate, out blockReason);
+        }
+
         public static int GetRecruitmentCost(
             CampaignState state,
             CongiaWorldBlueprint world,
@@ -332,6 +373,20 @@ namespace WarGame.Campaign
             out bool unlocked,
             out string lockReason)
         {
+            return GetRecruitmentCost(state, world, lordId, fiefId, loadout, out _, out unlocked, out lockReason);
+        }
+
+        public static int GetRecruitmentCost(
+            CampaignState state,
+            CongiaWorldBlueprint world,
+            int lordId,
+            int fiefId,
+            SquadLoadout loadout,
+            out int royaltyFee,
+            out bool unlocked,
+            out string lockReason)
+        {
+            royaltyFee = 0;
             unlocked = false;
             lockReason = null;
 
@@ -394,7 +449,48 @@ namespace WarGame.Campaign
                 cost *= 0.80f;
 
             float marketGearMult = EconomySystem.ApplyRecruitmentMarketCostAndDrain(state, world, fiefId, clean.unitType, false);
-            return Math.Max(40, (int)Math.Round(cost * marketGearMult));
+            int baseCost = Math.Max(40, (int)Math.Round(cost * marketGearMult));
+
+            if (CanRecruitOrReinforceAtFief(state, lordId, fiefId, out float royaltyRate, out _))
+            {
+                royaltyFee = royaltyRate > 0f ? (int)Math.Round(baseCost * royaltyRate) : 0;
+            }
+            return baseCost + royaltyFee;
+        }
+
+        public static int GetReinforcementCost(
+            CampaignState state,
+            int lordId,
+            int fiefId,
+            out int royaltyFee,
+            out float missingRatio)
+        {
+            royaltyFee = 0;
+            missingRatio = 0f;
+            if (state == null) return 0;
+
+            LordState lord = state.GetLord(lordId);
+            if (lord == null || lord.army == null) return 0;
+
+            missingRatio = Math.Max(0f, 1f - lord.army.commanderHpRatio);
+            if (lord.army.squads != null)
+            {
+                for (int i = 0; i < lord.army.squads.Count; i++)
+                {
+                    CampaignSquadEntry sq = lord.army.squads[i];
+                    if (sq != null && sq.hpRatio > 0.01f && sq.hpRatio < 1f)
+                        missingRatio += (1f - sq.hpRatio);
+                }
+            }
+
+            if (missingRatio <= 0.005f) return 0;
+
+            int baseCost = Math.Max(15, (int)Math.Ceiling(missingRatio * 55f));
+            if (CanRecruitOrReinforceAtFief(state, lordId, fiefId, out float royaltyRate, out _))
+            {
+                royaltyFee = royaltyRate > 0f ? (int)Math.Round(baseCost * royaltyRate) : 0;
+            }
+            return baseCost + royaltyFee;
         }
 
         public static bool RecruitSquad(
@@ -419,14 +515,9 @@ namespace WarGame.Campaign
                 reason = "Invalid lord or fief.";
                 return false;
             }
-            if (fief.IsOccupied || (fief.siege != null && fief.siege.active))
+            if (!CanRecruitOrReinforceAtFief(state, lordId, fiefId, out _, out string accessReason))
             {
-                reason = "Cannot recruit from an occupied or besieged fief.";
-                return false;
-            }
-            if (fief.ownerLordId != lordId && fief.ownerKingdomId != lord.kingdomId)
-            {
-                reason = "You can only recruit in your own or allied kingdom fiefs.";
+                reason = accessReason;
                 return false;
             }
 
@@ -443,7 +534,7 @@ namespace WarGame.Campaign
                 }
             }
 
-            int cost = GetRecruitmentCost(state, world, lordId, fiefId, loadout, out bool unlocked, out string lockReason);
+            int cost = GetRecruitmentCost(state, world, lordId, fiefId, loadout, out int royaltyFee, out bool unlocked, out string lockReason);
             if (!unlocked)
             {
                 reason = lockReason;
@@ -463,12 +554,14 @@ namespace WarGame.Campaign
             if (string.IsNullOrWhiteSpace(clean.squadName))
                 clean.squadName = EquipmentDatabase.GetUnitClassLabel(clean.unitType);
 
+            int hostKingdomId = fief.EffectiveControllerKingdomId;
             FiefBuildingBonuses townBonuses = BuildingDatabase.ComputeFiefBuildingBonuses(fief);
             var entry = new CampaignSquadEntry
             {
                 loadout = clean,
                 hpRatio = 1f,
-                originFiefId = fiefId
+                originFiefId = fiefId,
+                originKingdomId = hostKingdomId
             };
             if (clean.unitType == UnitType.Infantry)
             {
@@ -486,18 +579,28 @@ namespace WarGame.Campaign
                 entry.courierSpeedBonusPct = townBonuses.courierSpeedBonusPct;
             }
 
+            // Additively stack host kingdom's pure-positive troop specialty
+            NationSpecialtyDatabase.ApplySpecialtyToSquadEntry(entry, hostKingdomId);
+
             lord.gold -= cost;
+            if (royaltyFee > 0)
+            {
+                KingdomState hostKingdom = state.GetKingdom(hostKingdomId);
+                if (hostKingdom != null)
+                    hostKingdom.treasury += royaltyFee;
+            }
             lord.army.squads.Add(entry);
             LogisticsSystem.EnsureInitialized(lord.army);
 
+            string royaltyNote = royaltyFee > 0 ? $" (incl. {royaltyFee}u royalty)" : string.Empty;
             if (lord.isPlayer)
             {
                 CongiaFiefDef fDef = world.GetFief(fiefId);
                 string fname = fDef != null ? fDef.DisplayName : $"Fief #{fiefId}";
-                state.AddLog("Military", $"Recruited {clean.squadName} in {fname} for {cost} uncia.", fiefId);
+                state.AddLog("Military", $"Recruited {clean.squadName} in {fname} for {cost} uncia{royaltyNote}.", fiefId);
             }
 
-            reason = $"Recruited {clean.squadName} for {cost} uncia.";
+            reason = $"Recruited {clean.squadName} for {cost} uncia{royaltyNote}.";
             return true;
         }
 
@@ -517,14 +620,9 @@ namespace WarGame.Campaign
                 reason = "Invalid lord or fief.";
                 return false;
             }
-            if (fief.IsOccupied || (fief.siege != null && fief.siege.active))
+            if (!CanRecruitOrReinforceAtFief(state, lordId, fiefId, out _, out string accessReason))
             {
-                reason = "Cannot reinforce in an occupied or besieged fief.";
-                return false;
-            }
-            if (fief.ownerLordId != lordId && fief.ownerKingdomId != lord.kingdomId)
-            {
-                reason = "Must reinforce at a friendly fief.";
+                reason = accessReason;
                 return false;
             }
             if (lord.army == null)
@@ -533,24 +631,13 @@ namespace WarGame.Campaign
                 return false;
             }
 
-            float missingRatio = Math.Max(0f, 1f - lord.army.commanderHpRatio);
-            if (lord.army.squads != null)
-            {
-                for (int i = 0; i < lord.army.squads.Count; i++)
-                {
-                    CampaignSquadEntry sq = lord.army.squads[i];
-                    if (sq != null && sq.hpRatio > 0.01f && sq.hpRatio < 1f)
-                        missingRatio += (1f - sq.hpRatio);
-                }
-            }
-
+            int cost = GetReinforcementCost(state, lordId, fiefId, out int royaltyFee, out float missingRatio);
             if (missingRatio <= 0.005f)
             {
                 reason = "Warhost is already at full strength.";
                 return false;
             }
 
-            int cost = Math.Max(15, (int)Math.Ceiling(missingRatio * 55f));
             if (lord.gold < cost)
             {
                 reason = $"Requires {cost} uncia to reinforce wounded squads (have {(int)lord.gold}).";
@@ -558,6 +645,13 @@ namespace WarGame.Campaign
             }
 
             lord.gold -= cost;
+            if (royaltyFee > 0)
+            {
+                KingdomState hostKingdom = state.GetKingdom(fief.EffectiveControllerKingdomId);
+                if (hostKingdom != null)
+                    hostKingdom.treasury += royaltyFee;
+            }
+
             lord.army.commanderHpRatio = 1f;
             if (lord.army.squads != null)
             {
@@ -569,7 +663,8 @@ namespace WarGame.Campaign
             }
             lord.army.morale = Math.Min(100, lord.army.morale + 10);
 
-            reason = $"Warhost reinforced to full strength for {cost} uncia.";
+            string royaltyNote = royaltyFee > 0 ? $" (incl. {royaltyFee}u royalty)" : string.Empty;
+            reason = $"Warhost reinforced to full strength for {cost} uncia{royaltyNote}.";
             return true;
         }
 

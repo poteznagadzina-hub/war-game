@@ -221,7 +221,14 @@ namespace WarGame.Campaign
                             : $"{stance}, Tariff {Math.Round(tariff * 100f)}%"));
 
                         bool selected = _composeTargetKingdomId == kid;
-                        string lbl = $"<b>{k.name}</b> ({kFiefs} fiefs) — {statusTag}";
+                        string specHint = string.Empty;
+                        if (_composeType == MotionType.RecruitmentPact)
+                        {
+                            NationSpecialtyDef sDef = NationSpecialtyDatabase.GetSpecialty(kid);
+                            if (sDef != null)
+                                specHint = $" — <color=#8CD97A>{sDef.title}</color>";
+                        }
+                        string lbl = $"<b>{k.name}</b> ({kFiefs} fiefs) — {statusTag}{specHint}";
                         StyledButton btn = BloodlinesUIHelper.CreateButton(_composeTargetContent, $"KTarget_{kid}", lbl, 14, _bodyFont, b2, _white, selected,
                             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                             () =>
@@ -247,7 +254,8 @@ namespace WarGame.Campaign
             bool targetValid = true;
             if (_composeType == MotionType.PoliticalLawReform && _composeSystem == kingdom.politicalSystem)
                 targetValid = false;
-            else if ((_composeType == MotionType.DeclareWar || _composeType == MotionType.TradePact || _composeType == MotionType.Embargo) &&
+            else if ((_composeType == MotionType.DeclareWar || _composeType == MotionType.TradePact ||
+                      _composeType == MotionType.RecruitmentPact || _composeType == MotionType.Embargo) &&
                      (_composeTargetKingdomId <= 0 || state.GetKingdom(_composeTargetKingdomId) == null))
                 targetValid = false;
 
@@ -269,6 +277,8 @@ namespace WarGame.Campaign
                     return $"Declare War on {tkName}";
                 case MotionType.TradePact:
                     return $"Sign 0% Tariff Trade Pact with {tkName}";
+                case MotionType.RecruitmentPact:
+                    return $"Sign Recruitment Deal with {tkName} (15% royalty per recruit)";
                 case MotionType.Embargo:
                     return $"Impose Trade Embargo on {tkName}";
                 default:

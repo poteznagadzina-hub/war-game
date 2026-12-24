@@ -10,12 +10,17 @@ namespace WarGame.Campaign
     [Serializable]
     public struct SquadOriginBonuses
     {
+        public int originKingdomId;
         public float weaponDamageBonusPct;
         public float armorBonusPct;
         public float rangedDamageBonusPct;
         public float rangedRangeBonusPct;
         public float cavalrySpeedBonusPct;
         public float courierSpeedBonusPct;
+        public float maxHpBonusPct;
+        public float orgBonusPct;
+        public float chargeBonusPct;
+        public float fireRateBonusPct;
 
         public bool HasAny =>
             weaponDamageBonusPct > 0.0001f ||
@@ -23,7 +28,11 @@ namespace WarGame.Campaign
             rangedDamageBonusPct > 0.0001f ||
             rangedRangeBonusPct > 0.0001f ||
             cavalrySpeedBonusPct > 0.0001f ||
-            courierSpeedBonusPct > 0.0001f;
+            courierSpeedBonusPct > 0.0001f ||
+            maxHpBonusPct > 0.0001f ||
+            orgBonusPct > 0.0001f ||
+            chargeBonusPct > 0.0001f ||
+            fireRateBonusPct > 0.0001f;
     }
 
     /// <summary>

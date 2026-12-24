@@ -237,6 +237,9 @@ namespace WarGame.Campaign
                     if (lord.personality == LordPersonality.Mercantile) score += 30f;
                     if (myFaction != null && myFaction.factionType == FactionType.MerchantGuild) score += 35f;
                     break;
+                case MotionType.RecruitmentPact:
+                    score += 16f + (lord.personality == LordPersonality.Warlike || lord.personality == LordPersonality.Ambitious ? 26f : 0f) + (myFaction != null && myFaction.factionType == FactionType.WarParty ? 28f : 0f);
+                    break;
 
                 case MotionType.Embargo:
                     if (lord.personality == LordPersonality.Mercantile) score -= 28f;
@@ -884,6 +887,7 @@ namespace WarGame.Campaign
                 case MotionType.DeclareWar: return $"Declare War on {tkName}";
                 case MotionType.ProposePeace: return $"Propose Peace with {tkName}";
                 case MotionType.TradePact: return $"Sign Trade Pact with {tkName}";
+                case MotionType.RecruitmentPact: return $"Sign Recruitment Deal with {tkName}";
                 case MotionType.TariffChange: return $"Adjust Tariff on {tkName} to {Math.Round(draft.newTaxRate * 100f)}%";
                 case MotionType.Embargo: return $"Impose Trade Embargo on {tkName}";
                 case MotionType.PoliticalLawReform: return $"Reform Government to {CampaignEnumHelpers.GetPoliticalSystemLabel(draft.targetSystem)}";
