@@ -216,7 +216,15 @@ namespace WarGame.Campaign
                 }
 
                 EquipmentDatabase.SanitizeLoadout(sq);
-                lord.army.squads.Add(new CampaignSquadEntry { loadout = sq, hpRatio = 1f });
+                var newEntry = new CampaignSquadEntry
+                {
+                    loadout = sq,
+                    hpRatio = 1f,
+                    originFiefId = homeFief != null ? homeFief.fiefId : -1,
+                    originKingdomId = lord.kingdomId
+                };
+                lord.army.squads.Add(newEntry);
+                RegimentEngine.AssignNewRegiment(state, world, lord, newEntry, newEntry.originFiefId, lord.kingdomId);
 
                 // Spend a modest levy contribution if affordable (never blocks reforming a defeated house)
                 if (lord.gold > 250f)

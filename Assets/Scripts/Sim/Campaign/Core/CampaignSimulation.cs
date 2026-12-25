@@ -242,6 +242,17 @@ namespace WarGame.Campaign
                 }
             }
 
+            if (State.dynasty?.pendingUniversityToasts != null && State.dynasty.pendingUniversityToasts.Count > 0)
+            {
+                for (int t = 0; t < State.dynasty.pendingUniversityToasts.Count; t++)
+                {
+                    UniversityToastEntry toast = State.dynasty.pendingUniversityToasts[t];
+                    if (toast != null && !string.IsNullOrEmpty(toast.message))
+                        OnUrgentNotification?.Invoke(toast.message, toast.fiefId);
+                }
+                State.dynasty.pendingUniversityToasts.Clear();
+            }
+
             // 7. Periodic Autosave every 30 days
             if (SaveStore != null && State.totalDays > 0 && State.totalDays % 30 == 0)
             {

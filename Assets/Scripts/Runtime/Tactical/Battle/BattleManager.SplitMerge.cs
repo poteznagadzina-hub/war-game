@@ -142,6 +142,7 @@ namespace WarGame
 
             Squad childA = new Squad(_nextSquadId++, nameA, parent, dStats, posA, parent.HeadingDeg, newGen, linA, newScale);
             Squad childB = new Squad(_nextSquadId++, nameB, parent, dStats, posB, parent.HeadingDeg, newGen, linB, newScale);
+            childA.TransferSplitCombatStats(parent.BattleKills, parent.BattleDamageDealt);
 
             UnregisterSquadAndViews(parent);
             RegisterSquadAndViews(childA);

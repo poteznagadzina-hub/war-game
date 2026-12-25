@@ -134,7 +134,10 @@ namespace WarGame.Campaign
 
             if (Input.GetKeyDown(KeyCode.Escape) && !IsTypingInInputField())
             {
-                Close();
+                if (_memorialOverlay != null && _memorialOverlay.activeSelf)
+                    CloseMemorialModal();
+                else
+                    Close();
             }
         }
 
@@ -163,6 +166,7 @@ namespace WarGame.Campaign
             BuildTopBar(card);
             BuildLeftColumn(card);
             BuildRightColumn(card);
+            BuildMemorialOverlay(card);
 
             // Footer Status Bar
             RectTransform footer = BloodlinesUIHelper.CreatePanel(card, "FooterStrip", _theme, _white,
@@ -214,15 +218,16 @@ namespace WarGame.Campaign
             BloodlinesUIHelper.CreateNoticeHeader(col, "RosterHdr", "Current Warhost Roster", _theme, _white, _displayFont,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, -44f), new Vector2(-10f, -8f), 21);
 
+            BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
+            BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
+            BuildRegimentActionStrip(col, b1, b3);
+
             BloodlinesUIHelper.CreateScrollView(col, "RosterScroll", 7f,
-                Vector2.zero, Vector2.one, new Vector2(10f, 134f), new Vector2(-10f, -50f), out _rosterContent);
+                Vector2.zero, Vector2.one, new Vector2(10f, 134f), new Vector2(-10f, -78f), out _rosterContent);
 
             // Bottom Logistics Panel (Reinforce + Garrison Transfer)
             RectTransform logBox = BloodlinesUIHelper.CreatePanel(col, "LogisticsBox", _theme, _white,
                 new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 10f), new Vector2(-10f, 126f), false);
-
-            BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
 
             _reinforceBtn = BloodlinesUIHelper.CreateButton(logBox, "ReinforceBtn", "Reinforce All Wounded", 15, _bodyFont, b3, _white, true,
                 new Vector2(0.025f, 1f), new Vector2(0.975f, 1f), new Vector2(0f, -46f), new Vector2(0f, -8f),
@@ -447,39 +452,14 @@ namespace WarGame.Campaign
 
             BuildHpBar(cmdRow, cmdHp, 8f, 24f);
 
-            // 2. Combat Squad Cards
+            // 2. Combat Squad Cards (Veteran Regiments)
+            RefreshRegimentActionStrip(state, player);
             bool canDismiss = player.army.squads.Count > 1;
             for (int i = 0; i < player.army.squads.Count; i++)
             {
-                int sqIdx = i;
                 CampaignSquadEntry entry = player.army.squads[i];
                 if (entry == null || entry.loadout == null) continue;
-
-                ComputedSquadStats st = EquipmentDatabase.ComputeStats(entry.loadout);
-                string cls = EquipmentDatabase.GetUnitClassLabel(entry.loadout.unitType);
-                float sqUpkeep = Mathf.Max(8f, st.goldCost * 0.08f);
-                float hp = Mathf.Clamp01(entry.hpRatio);
-
-                string originTag = FormatOriginBonusTag(entry);
-                string infoLine = string.IsNullOrEmpty(originTag)
-                    ? $"<b>{entry.loadout.squadName}</b> <color=#B0B0B0>({cls}, ~{sqUpkeep:0}u/mo)</color>\n" +
-                      $"<size=11><color=#C0C0C0>{st.gearSummary}</color></size>"
-                    : $"<b>{entry.loadout.squadName}</b> <color=#B0B0B0>({cls}, ~{sqUpkeep:0}u/mo)</color> <size=10><color=#8CD97A>{originTag}</color></size>\n" +
-                      $"<size=11><color=#C0C0C0>{st.gearSummary}</color></size>";
-
-                RectTransform row = CreateCardRow(_rosterContent, $"Squad_{i}", 66f, redOutline: false);
-                BloodlinesUIHelper.CreateText(row, "Info",
-                    infoLine,
-                    13, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
-                    new Vector2(0f, 0.36f), new Vector2(0.77f, 1f), new Vector2(10f, 0f), new Vector2(-4f, -4f),
-                    _bodyFont, FontStyle.Normal);
-
-                BuildHpBar(row, hp, 8f, 24f, rightAnchor: 0.76f);
-
-                StyledButton disBtn = BloodlinesUIHelper.CreateButton(row, $"Dismiss_{i}", "Dismiss", 12, _bodyFont, b1, _white, false,
-                    new Vector2(0.78f, 0.16f), new Vector2(0.98f, 0.84f), Vector2.zero, Vector2.zero,
-                    () => OnDismissSquadClicked(sqIdx));
-                disBtn.button.interactable = canDismiss;
+                BuildRegimentRosterCard(state, world, player, i, entry, canDismiss, b1);
             }
 
             RefreshWarCompanionRows(state, player, b1);

@@ -63,6 +63,9 @@ namespace WarGame.Campaign
             state.dynasty.enrollments.Clear();
             state.dynasty.publishedWorks.Clear();
             state.dynasty.manors.Clear();
+            if (state.dynasty.universities != null) state.dynasty.universities.Clear();
+            if (state.dynasty.houseResearchUnlocks != null) state.dynasty.houseResearchUnlocks.Clear();
+            if (state.dynasty.pendingUniversityToasts != null) state.dynasty.pendingUniversityToasts.Clear();
             state.dynasty.lastSpendTimeDay = -999;
             state.dynasty.hasActiveBall = false;
             state.dynasty.lastAgedYear = state.year;
