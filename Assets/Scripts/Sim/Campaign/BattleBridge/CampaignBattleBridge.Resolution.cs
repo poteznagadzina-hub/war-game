@@ -221,6 +221,12 @@ namespace WarGame.Campaign
         {
             if (state == null || ctx == null || result == null) return;
 
+            if (TryGetActiveRogueEncounter(state, ctx.encounterId, out RogueWorldState rogues, out RoguePendingEncounter rEnc))
+            {
+                ApplyRogueBattleOutcome(state, world, ctx, result, rogues, rEnc);
+                return;
+            }
+
             LordState attacker = state.GetLord(ctx.attackerLordId);
             LordState defender = ctx.defenderLordId >= 0 ? state.GetLord(ctx.defenderLordId) : null;
             LordState playerLord = state.GetPlayerLord();
@@ -501,6 +507,14 @@ namespace WarGame.Campaign
             {
                 extraLog += $" Captured: {string.Join(", ", battleCaps.ConvertAll(c => c.name))}.";
             }
+
+            // 5b. Recruited deserters gain discipline XP & heavy battle losses can spawn new War Deserters
+            if (result.playerWon)
+                RogueBandEngine.AwardCombatXpToDeserters(state, 60f);
+            int pLostSq = Math.Max(0, (result.survivingPlayerSquadHpRatios?.Count ?? 0) - CountSurviving(result.survivingPlayerSquadHpRatios));
+            int eLostSq = Math.Max(0, (result.survivingEnemySquadHpRatios?.Count ?? 0) - CountSurviving(result.survivingEnemySquadHpRatios));
+            if (pLostSq + eLostSq >= 2)
+                RogueBandEngine.TrySpawnPostBattleDeserters(state, world, ctx.fiefId, activeWar, pLostSq + eLostSq, null);
 
             // 6. Clear active encounter and record chronicle entry
             state.hasActiveEncounter = false;

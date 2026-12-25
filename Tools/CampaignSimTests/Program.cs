@@ -110,6 +110,9 @@ namespace CampaignSimTests
                 // Battlefield Capture, Ransoms & Hostages
                 CaptivityTests.Register(Run, () => _world);
 
+                // Frontier Bandits, Deserters, Smugglers & Hideouts
+                RogueBandTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

@@ -11,7 +11,7 @@ namespace WarGame.Campaign
     /// Shows Congia terrain preview, side-by-side force breakdown with HP % bars, estimated odds,
     /// Fight Tactical Battle / Auto-Resolve / Withdraw controls, and a Post-Auto-Resolve Summary view.
     /// </summary>
-    public class BattleEncounterModal : MonoBehaviour
+    public partial class BattleEncounterModal : MonoBehaviour
     {
         private BloodlinesUITheme _theme;
         private CampaignManager _manager;
@@ -250,24 +250,34 @@ namespace WarGame.Campaign
                 new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(10f, 10f), new Vector2(-10f, -48f),
                 out _enemyListContent);
 
-            // Footer Action Buttons (3 clear buttons)
+            // Footer Action Buttons (3 clear buttons, swapped out for Smuggler 3-way Parley)
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
 
-            _fightLiveBtn = BloodlinesUIHelper.CreateButton(card, "FightTacticalBtn", "Fight Tactical Battle", 24,
+            _standardFooterObj = new GameObject("StandardBattleFooter");
+            _standardFooterObj.transform.SetParent(card, false);
+            RectTransform sfRt = _standardFooterObj.AddComponent<RectTransform>();
+            sfRt.anchorMin = Vector2.zero;
+            sfRt.anchorMax = Vector2.one;
+            sfRt.offsetMin = Vector2.zero;
+            sfRt.offsetMax = Vector2.zero;
+
+            _fightLiveBtn = BloodlinesUIHelper.CreateButton(sfRt, "FightTacticalBtn", "Fight Tactical Battle", 24,
                 _displayFont, b3, _white, true,
                 new Vector2(0.025f, 0f), new Vector2(0.455f, 0f), new Vector2(0f, 22f), new Vector2(0f, 78f),
                 () => _manager?.LaunchTacticalBattleForActiveEncounter());
 
-            BloodlinesUIHelper.CreateButton(card, "AutoResolveBtn", "Auto-Resolve", 18,
+            BloodlinesUIHelper.CreateButton(sfRt, "AutoResolveBtn", "Auto-Resolve", 18,
                 _bodyFont, b1, _white, false,
                 new Vector2(0.475f, 0f), new Vector2(0.735f, 0f), new Vector2(0f, 22f), new Vector2(0f, 78f),
                 () => _manager?.AutoResolveActiveEncounter());
 
-            _withdrawBtn = BloodlinesUIHelper.CreateButton(card, "WithdrawBtn", "Withdraw", 17,
+            _withdrawBtn = BloodlinesUIHelper.CreateButton(sfRt, "WithdrawBtn", "Withdraw", 17,
                 _bodyFont, b1, _white, false,
                 new Vector2(0.755f, 0f), new Vector2(0.975f, 0f), new Vector2(0f, 22f), new Vector2(0f, 78f),
                 () => _manager?.WithdrawActiveEncounter());
+
+            BuildRogueBriefingExtras(card);
         }
 
         private void BuildResultCard(Transform parent)
@@ -323,10 +333,11 @@ namespace WarGame.Campaign
                 _bodyFont, FontStyle.Normal);
 
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
-            BloodlinesUIHelper.CreateButton(card, "ContinueBtn", "Continue", 24, _displayFont, b3, _white, true,
+            _resultContinueBtn = BloodlinesUIHelper.CreateButton(card, "ContinueBtn", "Continue", 24, _displayFont, b3, _white, true,
                 new Vector2(0.28f, 0f), new Vector2(0.72f, 0f), new Vector2(0f, 22f), new Vector2(0f, 74f),
                 Hide);
 
+            BuildRogueResultExtras(card);
             _resultCardObj.SetActive(false);
         }
 
@@ -426,6 +437,8 @@ namespace WarGame.Campaign
             {
                 _withdrawBtn.label.text = ctx.kind == EncounterKind.ClanDuel ? "Withdraw (Yield)" : "Withdraw";
             }
+
+            PopulateRogueBriefingExtras(ctx);
         }
 
         private void PopulateForceColumn(
@@ -590,6 +603,7 @@ namespace WarGame.Campaign
             }
 
             _resultCasualtiesText.text = csb.ToString();
+            PopulateRogueResultExtras(ctx, result);
         }
 
         // =========================================================================

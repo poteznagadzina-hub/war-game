@@ -63,6 +63,7 @@ namespace WarGame.Campaign
                 seed,
                 playerCharacter);
             Rng = new Random(seed ^ 0x5A3C91);
+            RogueBandEngine.EnsureInitialized(State, World, Rng);
             _dayAccumulator = 0f;
             SpeedLevel = 0;
             _lastNonZeroSpeed = 1;
@@ -135,6 +136,14 @@ namespace WarGame.Campaign
                 Rng,
                 HandleEncounterTriggered,
                 HandleFiefOccupied);
+            RogueBandEngine.TickContinuous(
+                State,
+                World,
+                deltaDays,
+                Rng,
+                1.0f,
+                (msg, fid) => OnUrgentNotification?.Invoke(msg, fid),
+                HandleEncounterTriggered);
             OnArmiesMoved?.Invoke();
 
             if (State.hasActiveEncounter && AutoPauseOnEncounter)
@@ -215,6 +224,15 @@ namespace WarGame.Campaign
 
             // 5b. Logistics: daily supply consumption & zero-supply attrition/morale penalties
             LogisticsSystem.DailyTick(State, World);
+
+            // 5c. Frontier Bandits, War Deserters, Smugglers & Hideouts (caps, despawn, discovery, prosperity drain)
+            RogueBandEngine.DailyTick(
+                State,
+                World,
+                TerrainGrid,
+                Rng,
+                (msg, fid) => OnUrgentNotification?.Invoke(msg, fid),
+                HandleEncounterTriggered);
 
             // 6. Emit urgent notifications when new player-facing motions or challenges spawn
             int curOpenMotions = CountActivePlayerMotions(playerKingdomId);
@@ -438,6 +456,18 @@ namespace WarGame.Campaign
 
             CampaignBattleBridge.ApplyBattleOutcome(State, World, ctx, result);
 
+            if (RogueStateRegistry.TryGet(State, out RogueWorldState rogues) &&
+                rogues.lastSummary != null &&
+                rogues.lastSummary.encounterId == ctx.encounterId &&
+                rogues.lastSummary.territoryRewardUncia > 0)
+            {
+                RoguePostBattleSummary rs = rogues.lastSummary;
+                string who = !string.IsNullOrEmpty(rs.territoryLordName) ? rs.territoryLordName : "local authorities";
+                OnUrgentNotification?.Invoke(
+                    $"Reward from {who}: +{rs.territoryRewardUncia} u, +{rs.territoryRelationGain} rel, +{rs.territoryRenownGain:0.#} Renown",
+                    ctx.fiefId);
+            }
+
             // Refresh warscores across active wars after combat/occupation updates
             if (State.wars != null)
             {
@@ -503,6 +533,21 @@ namespace WarGame.Campaign
                 CampaignArmySystem.RetreatArmyToNearestFriendlyFief(State, World, player);
             }
 
+            if (RogueStateRegistry.TryGet(State, out RogueWorldState wRogues) &&
+                wRogues.activeEncounter != null &&
+                wRogues.activeEncounter.encounterId == enc.encounterId)
+            {
+                RogueBandState rb = wRogues.GetBand(wRogues.activeEncounter.bandId);
+                if (rb != null)
+                {
+                    rb.status = RogueBandStatus.Active;
+                    rb.disengageImmunityDays = 4.0f;
+                }
+                RogueHideoutState rh = wRogues.GetHideout(wRogues.activeEncounter.hideoutId);
+                if (rh != null) rh.disengageImmunityDays = 4.0f;
+                wRogues.activeEncounter = null;
+            }
+
             enc.resolved = true;
             State.hasActiveEncounter = false;
 
@@ -510,6 +555,69 @@ namespace WarGame.Campaign
             string fName = fDef != null ? fDef.DisplayName : $"Fief #{enc.fiefId}";
             State.AddLog("Military", $"{player?.name ?? "Your warhost"} withdrew from engagement at {fName}.", enc.fiefId);
             OnStateChanged?.Invoke();
+        }
+
+        public bool ResolveSmugglerChoice(SmugglerChoice choice, out RoguePostBattleSummary summary, out string message)
+        {
+            summary = null;
+            message = null;
+            if (State == null) { message = "No active campaign."; return false; }
+
+            bool ok = CampaignBattleBridge.ResolveSmugglerEncounterChoice(State, World, choice, Rng, out summary, out message);
+            if (!ok) return false;
+
+            if (summary != null && summary.smugglerScandalTriggered)
+            {
+                int fiefId = State.activeEncounter != null ? State.activeEncounter.fiefId : -1;
+                OnUrgentNotification?.Invoke(message, fiefId);
+            }
+            else if (summary != null && summary.smugglerArrested && summary.territoryRewardUncia > 0)
+            {
+                int fiefId = State.activeEncounter != null ? State.activeEncounter.fiefId : -1;
+                OnUrgentNotification?.Invoke(message, fiefId);
+            }
+
+            OnStateChanged?.Invoke();
+            return true;
+        }
+
+        public bool HireDefeatedDeserters(out string reason)
+        {
+            reason = null;
+            if (State == null) { reason = "No active campaign."; return false; }
+            bool ok = RogueBandEngine.TryHireDefeatedDeserters(State, out reason);
+            if (ok) OnStateChanged?.Invoke();
+            return ok;
+        }
+
+        public bool OrderPlayerInterceptRogue(int bandId, int hideoutId, out string reason)
+        {
+            reason = null;
+            if (State == null || !RogueStateRegistry.TryGet(State, out RogueWorldState rogues))
+            {
+                reason = "No active frontier threat.";
+                return false;
+            }
+
+            float tx, ty;
+            int fiefId;
+            string label;
+            if (bandId > 0)
+            {
+                RogueBandState b = rogues.GetBand(bandId);
+                if (b == null || b.status != RogueBandStatus.Active) { reason = "Band is no longer active."; return false; }
+                tx = b.worldX; ty = b.worldY; fiefId = b.currentFiefId; label = b.name;
+            }
+            else
+            {
+                RogueHideoutState h = rogues.GetHideout(hideoutId);
+                if (h == null || h.isCleared || !h.isDiscovered) { reason = "Hideout not available."; return false; }
+                tx = h.worldX; ty = h.worldY; fiefId = h.fiefId; label = h.name;
+            }
+
+            bool ok = OrderPlayerArmyToWorldPos(tx, ty, fiefId, -1, out reason);
+            if (ok) reason = $"Intercepting {label}.";
+            return ok;
         }
 
         public bool ResolveClanChallenge(int challengeId, int choice, out string reason)

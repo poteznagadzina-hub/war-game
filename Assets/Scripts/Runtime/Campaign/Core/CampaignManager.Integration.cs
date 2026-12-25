@@ -102,6 +102,56 @@ namespace WarGame.Campaign
             NotifyStateChanged("Warhost withdrew to friendly territory.");
         }
 
+        public void ChooseSmugglerOption(SmugglerChoice choice)
+        {
+            if (Sim == null) return;
+            if (!Sim.ResolveSmugglerChoice(choice, out RoguePostBattleSummary summary, out string msg))
+                return;
+
+            if (choice == SmugglerChoice.AttackAndLoot)
+            {
+                CampaignBattleContext ctx = Sim.BuildActiveEncounterContext();
+                if (ctx != null) EncounterModal?.ShowEncounter(ctx);
+                HudUI?.ShowToast(msg, ToastRed);
+            }
+            else
+            {
+                EncounterModal?.ShowAutoResolveResult(null, new CampaignBattleResult
+                {
+                    encounterId = summary != null ? summary.encounterId : -1,
+                    playerWon = !(summary != null && summary.smugglerScandalTriggered),
+                    lootGold = summary != null ? summary.territoryRewardUncia : 0,
+                    renownGained = summary != null ? summary.territoryRenownGain : 0f,
+                    summaryText = msg
+                });
+                SaveAutosave();
+                Color toastCol = (summary != null && summary.smugglerScandalTriggered) ? ToastRed : ToastGreen;
+                HudUI?.ShowToast(msg, toastCol);
+            }
+
+            RefreshCampaignMapVisuals();
+            HudUI?.RefreshNow();
+        }
+
+        public bool HireDefeatedDeserters(out string reason)
+        {
+            reason = null;
+            if (Sim == null) { reason = "Simulation unavailable."; return false; }
+            bool ok = Sim.HireDefeatedDeserters(out reason);
+            if (ok)
+            {
+                SaveAutosave();
+                HudUI?.ShowToast(reason, ToastGreen);
+                RefreshCampaignMapVisuals();
+                HudUI?.RefreshNow();
+            }
+            else if (!string.IsNullOrEmpty(reason))
+            {
+                HudUI?.ShowToast(reason, ToastRed);
+            }
+            return ok;
+        }
+
         // ----------------------------------------------------------------
         // Modals, Skill Tree & UI Sync
         // ----------------------------------------------------------------
@@ -289,8 +339,11 @@ namespace WarGame.Campaign
 
         private void HandleUrgentNotification(string message, int focusFiefId)
         {
-            if (!string.IsNullOrEmpty(message))
-                HudUI?.ShowToast(message, ToastGold);
+            if (string.IsNullOrEmpty(message)) return;
+            Color tint = message.Contains("EXPOSED") || message.Contains("Scandal")
+                ? ToastRed
+                : (message.Contains("Reward from") ? ToastGreen : ToastGold);
+            HudUI?.ShowToast(message, tint);
         }
 
         private void HandleFiefHovered(int fiefId)
@@ -336,6 +389,17 @@ namespace WarGame.Campaign
             BattleManager bm = BattleManager.Instance;
             if (bm == null || bm.Phase != BattlePhase.CampaignMap) return;
             if (State == null) return;
+
+            if (clickedArmyLordId <= 0 && MapRenderer != null &&
+                MapRenderer.TryPickRogueAtWorldPos(State, worldPos, out int bandId, out int hideoutId, out _))
+            {
+                if (Sim != null && Sim.OrderPlayerInterceptRogue(bandId, hideoutId, out string msg))
+                {
+                    HudUI?.ShowToast(msg, ToastGold);
+                    RefreshCampaignMapVisuals();
+                }
+                return;
+            }
 
             OrderPlayerArmyToWorldPos(worldPos, fiefId, clickedArmyLordId);
         }
