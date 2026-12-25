@@ -70,14 +70,35 @@ namespace WarGame
                 }
             }
 
+            if (OptionsMenuUI.IsOpen || Campaign.CampaignInputGuard.IsTypingInInputField())
+            {
+                _isDraggingPan = false;
+                return;
+            }
+
+            GameSettingsData settings = GameSettingsStore.Current;
             float dt = Time.unscaledDeltaTime;
-            float panSpeed = _cam.orthographicSize * 1.15f;
+            float panSpeed = _cam.orthographicSize * 1.15f * settings.cameraPanSpeed;
 
             Vector2 move = Vector2.zero;
             if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) move.y += 1f;
             if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) move.y -= 1f;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) move.x -= 1f;
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) move.x += 1f;
+
+            if (settings.edgeScrolling && Application.isFocused && !_isDraggingPan &&
+                (UnityEngine.EventSystems.EventSystem.current == null || !UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()))
+            {
+                const float margin = 16f;
+                Vector3 mp = Input.mousePosition;
+                if (mp.x >= 0f && mp.x <= Screen.width && mp.y >= 0f && mp.y <= Screen.height)
+                {
+                    if (mp.x <= margin) move.x -= 1f;
+                    else if (mp.x >= Screen.width - margin) move.x += 1f;
+                    if (mp.y <= margin) move.y -= 1f;
+                    else if (mp.y >= Screen.height - margin) move.y += 1f;
+                }
+            }
 
             if (move.sqrMagnitude > 0.01f)
             {
@@ -108,7 +129,9 @@ namespace WarGame
             float scroll = Input.mouseScrollDelta.y;
             if (Mathf.Abs(scroll) > 0.01f)
             {
-                _cam.orthographicSize = Mathf.Clamp(_cam.orthographicSize - scroll * 2.5f, MinZoom, MaxZoom);
+                float dir = settings.invertZoom ? -1f : 1f;
+                float step = scroll * dir * 2.5f * settings.cameraZoomSensitivity;
+                _cam.orthographicSize = Mathf.Clamp(_cam.orthographicSize - step, MinZoom, MaxZoom);
             }
 
             if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.Tab))

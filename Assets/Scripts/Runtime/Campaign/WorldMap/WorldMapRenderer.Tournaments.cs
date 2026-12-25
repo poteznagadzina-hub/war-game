@@ -69,7 +69,11 @@ namespace WarGame.Campaign
             // Public Tournament announcements (criers) are intentionally exempt from Hard Shroud
             // and remain drawn above HardShroudOverlay (sortingOrder 22/23, TournamentMarkerZ = -0.32f).
             float fade = ComputeSmoothFadeIn(zoom, LodFarMinZoom, 28f);
-            bool show = state?.dynasty?.tournaments != null && _world != null && fade > 0.02f;
+            bool show = state != null &&
+                        CampaignFeatureFlagsRegistry.Get(state).enableTournaments &&
+                        state.dynasty?.tournaments != null &&
+                        _world != null &&
+                        fade > 0.02f;
             if (show)
             {
                 float scale = ComputeZoomCurve(zoom, 0.58f, 1.44f);

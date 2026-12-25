@@ -418,7 +418,9 @@ namespace WarGame.Campaign
                 LordState lord = state.lords[i];
                 if (lord == null || lord.isPlayer || lord.army == null) continue;
                 if (lord.army.GetActiveSquadCount() <= 0 && lord.army.commanderHpRatio <= 0.01f) continue;
-                if (playerKingdomId > 0 && !CampaignIntelEngine.IsEnemyArmyVisible(state, playerKingdomId, lord.id)) continue;
+                if (playerKingdomId > 0 &&
+                    CampaignFeatureFlagsRegistry.Get(state).enableFogOfWar &&
+                    !CampaignIntelEngine.IsEnemyArmyVisible(state, playerKingdomId, lord.id)) continue;
 
                 float dx = lord.army.worldX - worldPos.x;
                 float dy = lord.army.worldY - worldPos.y;
@@ -607,12 +609,17 @@ namespace WarGame.Campaign
                     CampaignIntelState intel = CampaignIntelEngine.GetIntelState(state);
                     h = h * 31 + (intel != null ? intel.revision : 0);
                     h = h * 31 + (state.kingdoms != null ? state.kingdoms.Count : 0);
+                    bool fogEnabled = CampaignFeatureFlagsRegistry.Get(state).enableFogOfWar;
                     for (int i = 0; i < state.fiefs.Count; i++)
                     {
                         FiefState f = state.fiefs[i];
                         if (f == null) continue;
-                        PerceivedFiefIntel pf = playerKId > 0 ? CampaignIntelEngine.GetPerceivedFief(state, playerKId, f.fiefId) : null;
-                        int pOwner = pf != null ? pf.perceivedOwnerKingdomId : f.ownerKingdomId;
+                        int pOwner = f.ownerKingdomId;
+                        if (fogEnabled && playerKId > 0)
+                        {
+                            PerceivedFiefIntel pf = CampaignIntelEngine.GetPerceivedFief(state, playerKId, f.fiefId);
+                            if (pf != null) pOwner = pf.perceivedOwnerKingdomId;
+                        }
                         h = h * 31 + (f.fiefId * 13 + pOwner);
                     }
                 }

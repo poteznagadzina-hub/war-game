@@ -66,11 +66,19 @@ namespace WarGame.Campaign
         public static void DailyTick(CampaignState state, CongiaWorldBlueprint world, Random rng)
         {
             if (state == null || world == null) return;
+            CampaignFeatureFlags flags = CampaignFeatureFlagsRegistry.Get(state);
+            if (!flags.enableFogOfWar && !flags.enableSpyNetworks)
+                return;
+
             EnsureInitialized(state, world);
             CampaignIntelState intel = GetIntelState(state);
 
             // 1. Spy networks growth, tier reports, and counter-intel discovery rolls
-            SpyNetworkEngine.DailyTick(state, world, rng);
+            if (flags.enableSpyNetworks)
+                SpyNetworkEngine.DailyTick(state, world, rng);
+
+            if (!flags.enableFogOfWar)
+                return;
 
             // 2. Deliver due courier reports (1-5 day distance-delayed queue)
             DeliverDueReports(state, intel);
@@ -102,6 +110,7 @@ namespace WarGame.Campaign
         public static IntelVisibility GetFiefVisibility(CampaignState state, int viewerKingdomId, int fiefId)
         {
             if (state == null || viewerKingdomId <= 0 || fiefId <= 0) return IntelVisibility.Live;
+            if (!CampaignFeatureFlagsRegistry.Get(state).enableFogOfWar) return IntelVisibility.Live;
             CampaignIntelState intel = GetIntelState(state);
             if (intel == null || !intel.initialized) return IntelVisibility.Live;
 
@@ -120,6 +129,7 @@ namespace WarGame.Campaign
         public static bool IsEnemyArmyVisible(CampaignState state, int viewerKingdomId, int enemyLordId)
         {
             if (state == null || viewerKingdomId <= 0 || enemyLordId <= 0) return true;
+            if (!CampaignFeatureFlagsRegistry.Get(state).enableFogOfWar) return true;
             LordState enemy = state.GetLord(enemyLordId);
             if (enemy == null) return false;
             if (enemy.kingdomId == viewerKingdomId) return true;

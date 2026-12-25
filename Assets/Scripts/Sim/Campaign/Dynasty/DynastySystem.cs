@@ -29,16 +29,19 @@ namespace WarGame.Campaign
         {
             if (state == null) return;
             EnsureInitialized(state, rng);
+            CampaignFeatureFlags flags = CampaignFeatureFlagsRegistry.Get(state);
             PregnancyEngine.DailyTick(state, world, rng);
             UniversityAndTrainingEngine.DailyTick(state, rng);
             CareerAndWorksEngine.DailyTick(state, rng);
             HouseCouncilAndManorEngine.DailyTick(state, rng);
-            UniversityPatronageEngine.DailyTick(state, world, rng);
+            if (flags.enableUniversities)
+                UniversityPatronageEngine.DailyTick(state, world, rng);
             LifecycleAndSuccessionEngine.DailyTick(state, world, rng);
             IntrigueAndSecretsEngine.DailyTick(state, world, rng);
             CaptivitySystem.DailyTick(state, world, rng);
             CourtshipEngine.DailyTick(state, world, rng);
-            TournamentEngine.DailyTick(state, world, rng);
+            if (flags.enableTournaments)
+                TournamentEngine.DailyTick(state, world, rng);
         }
 
         public static int GetSpouseLordId(CampaignState state, int lordId)

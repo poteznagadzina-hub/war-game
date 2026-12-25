@@ -134,6 +134,9 @@ namespace CampaignSimTests
                 // Contextual Mechanics Quest System
                 QuestSystemTests.Register(Run, () => _world);
 
+                // Campaign Feature Flags & Autosave Intervals
+                FeatureFlagsTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

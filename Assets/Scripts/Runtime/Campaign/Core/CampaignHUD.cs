@@ -91,6 +91,7 @@ namespace WarGame.Campaign
 
             BuildHUD(canvasRoot);
             BuildQuickSaveModal(canvasRoot);
+            BuildCampaignPauseMenu(canvasRoot);
 
             _hudRoot.SetActive(false);
             _saveModalRoot.SetActive(false);
@@ -140,6 +141,8 @@ namespace WarGame.Campaign
             {
                 if (_saveModalRoot != null && _saveModalRoot.activeSelf)
                     _saveModalRoot.SetActive(false);
+                if (_pauseMenuRoot != null && _pauseMenuRoot.activeSelf)
+                    _pauseMenuRoot.SetActive(false);
                 _wasCampaignMap = false;
                 return;
             }
@@ -150,11 +153,7 @@ namespace WarGame.Campaign
                 RefreshNow();
             }
 
-            // Close Save Modal on Escape (unless typing in a text field)
-            if (_saveModalRoot != null && _saveModalRoot.activeSelf && !CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
-            {
-                _saveModalRoot.SetActive(false);
-            }
+            // Escape precedence is handled centrally in CampaignManager.Update() to avoid double-triggers.
 
             // Keep speed button highlights synced even if hotkeys toggled pause/speed without advancing a day
             if (_manager.Sim != null && _manager.Sim.SpeedLevel != _lastSeenSpeedLevel)
@@ -362,7 +361,7 @@ namespace WarGame.Campaign
 
             BloodlinesUIHelper.CreateButton(bar, "MenuBtn", "Menu", 15, _bodyFont, b3, _white, false,
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-94f, -21f), new Vector2(-10f, 21f),
-                () => _manager?.ReturnToMainMenu());
+                TogglePauseMenu);
         }
 
         private void BuildTopCenterBanners(Transform parent)

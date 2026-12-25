@@ -38,7 +38,11 @@ namespace WarGame.Campaign
                 _rogueContainer = CreateChildContainer("FrontierRogues");
 
             float zoomFade = ComputeSmoothFadeIn(zoom, LodCloseMaxZoom, 11f);
-            if (state == null || !RogueStateRegistry.TryGet(state, out RogueWorldState rogues) || !rogues.initialized || zoomFade <= 0.02f)
+            if (state == null ||
+                !CampaignFeatureFlagsRegistry.Get(state).enableFrontierRogues ||
+                !RogueStateRegistry.TryGet(state, out RogueWorldState rogues) ||
+                !rogues.initialized ||
+                zoomFade <= 0.02f)
             {
                 HideAllRogueSlots(0);
                 return;
@@ -103,11 +107,12 @@ namespace WarGame.Campaign
             if (rogues.bands != null)
             {
                 int playerKId = GetPlayerKingdomId(state);
+                bool fogEnabled = CampaignFeatureFlagsRegistry.Get(state).enableFogOfWar;
                 for (int i = 0; i < rogues.bands.Count; i++)
                 {
                     RogueBandState b = rogues.bands[i];
                     if (b == null || b.status != RogueBandStatus.Active) continue;
-                    if (playerKId > 0 && b.currentFiefId > 0 &&
+                    if (fogEnabled && playerKId > 0 && b.currentFiefId > 0 &&
                         CampaignIntelEngine.GetFiefVisibility(state, playerKId, b.currentFiefId) == IntelVisibility.HardShroud)
                         continue;
                     if (!RogueBandEngine.IsBandVisibleToPlayer(state, _world, b, visionMult)) continue;
@@ -205,7 +210,9 @@ namespace WarGame.Campaign
             hideoutId = -1;
             kind = RogueBandKind.RoadBandits;
 
-            if (!_isInitialized || state == null || !RogueStateRegistry.TryGet(state, out RogueWorldState rogues))
+            if (!_isInitialized || state == null ||
+                !CampaignFeatureFlagsRegistry.Get(state).enableFrontierRogues ||
+                !RogueStateRegistry.TryGet(state, out RogueWorldState rogues))
                 return false;
 
             float zoom = _lastLodZoom > 0f ? _lastLodZoom : (Camera.main != null ? Camera.main.orthographicSize : 28f);

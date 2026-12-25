@@ -9,7 +9,7 @@ namespace WarGame
     /// Bottom Squad & Gear Inspector, Terrain/Dispatch Right Panel, Audio Settings Modal,
     /// and Victory/Defeat Outcome Modal).
     /// </summary>
-    public class BattleHUD : MonoBehaviour
+    public partial class BattleHUD : MonoBehaviour
     {
         private BattleInputController _input;
         private CameraController2D _camCtrl;
@@ -126,8 +126,9 @@ namespace WarGame
             BuildBottomBar(_battleHudRoot.transform);
             BuildOutcomeModal(_battleHudRoot.transform);
 
-            // Audio modal lives directly on Canvas so Main Menu can open it too
+            // Audio modal & tactical pause menu live directly on Canvas so they layer cleanly
             BuildAudioSettingsModal(CanvasTransform);
+            BuildTacticalPauseMenu(CanvasTransform);
         }
 
         public void ToggleAudioSettings()
@@ -159,6 +160,9 @@ namespace WarGame
             _lastPhase = mgr.Phase;
 
             _battleHudRoot.SetActive(showBattleHud);
+            if (!showBattleHud && _pauseMenuRoot != null && _pauseMenuRoot.activeSelf)
+                _pauseMenuRoot.SetActive(false);
+
             RefreshAudioSettingsModal(mgr);
 
             if (!showBattleHud) return;
@@ -215,9 +219,15 @@ namespace WarGame
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-636f, -20f), new Vector2(-516f, 20f),
                 () => _camCtrl?.FocusOnCommander());
 
-            BloodlinesUIHelper.CreateButton(bar, "AudioBtn", "Audio", 15, _bodyFont, b1, _white, false,
+            BloodlinesUIHelper.CreateButton(bar, "AudioBtn", "Options", 15, _bodyFont, b1, _white, false,
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-508f, -20f), new Vector2(-422f, 20f),
-                ToggleAudioSettings);
+                () =>
+                {
+                    if (OptionsMenuUI.Instance != null)
+                        OptionsMenuUI.Instance.Open();
+                    else
+                        ToggleAudioSettings();
+                });
 
             // Quick mute icon button
             GameObject muteGo = new GameObject("MuteIconBtn");
@@ -430,65 +440,6 @@ namespace WarGame
                 new Vector2(0.75f, 0.14f), new Vector2(0.985f, 0.86f), Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.StartBattle());
             _startBattleBtnObj = startBtn.button.gameObject;
-        }
-
-        private void BuildAudioSettingsModal(Transform root)
-        {
-            RectTransform modal = BloodlinesUIHelper.CreatePanel(root, "AudioSettingsModal", _theme, _white,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-280f, -210f), new Vector2(280f, 210f), useMainMenuFrame: true, redOutline: true);
-            _settingsModalRoot = modal.gameObject;
-
-            BloodlinesUIHelper.CreateText(modal, "SettingsTitle", "Audio Settings", 34, TextAnchor.MiddleCenter, BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 0.78f), new Vector2(1f, 0.96f), Vector2.zero, Vector2.zero,
-                _displayFont, FontStyle.Normal);
-
-            BloodlinesUIHelper.CreateCloseButton(modal, _theme, _white, () => _settingsModalRoot.SetActive(false));
-
-            BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
-
-            _trackNameText = BloodlinesUIHelper.CreateText(modal, "TrackLabel", "Track: Silverbrook", 16, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
-                new Vector2(0.08f, 0.65f), new Vector2(0.66f, 0.76f), Vector2.zero, Vector2.zero,
-                _bodyFont, FontStyle.Bold);
-
-            BloodlinesUIHelper.CreateButton(modal, "NextTrackBtn", "Next Track", 14, _bodyFont, b1, _white, false,
-                new Vector2(0.68f, 0.65f), new Vector2(0.92f, 0.76f), Vector2.zero, Vector2.zero,
-                () => BattleManager.Instance?.Audio?.NextMusicTrack());
-
-            _musicPctText = BloodlinesUIHelper.CreateText(modal, "MusicLbl", "Music Volume: 45%", 16, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
-                new Vector2(0.08f, 0.52f), new Vector2(0.78f, 0.61f), Vector2.zero, Vector2.zero,
-                _bodyFont, FontStyle.Normal);
-            _musicSlider = BloodlinesUIHelper.CreateSlider(modal, "MusicSlider", _theme, _white,
-                new Vector2(0.08f, 0.42f), new Vector2(0.78f, 0.51f),
-                val => { if (BattleManager.Instance?.Audio != null) BattleManager.Instance.Audio.MusicVolume = val; });
-            _musicMuteIcon = CreateSmallIconToggle(modal, "MusicMuteBtn",
-                new Vector2(0.82f, 0.41f), new Vector2(0.92f, 0.53f),
-                () => { if (BattleManager.Instance?.Audio != null) BattleManager.Instance.Audio.IsMusicMuted = !BattleManager.Instance.Audio.IsMusicMuted; });
-
-            _sfxPctText = BloodlinesUIHelper.CreateText(modal, "SfxLbl", "SFX Volume: 80%", 16, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
-                new Vector2(0.08f, 0.30f), new Vector2(0.78f, 0.39f), Vector2.zero, Vector2.zero,
-                _bodyFont, FontStyle.Normal);
-            _sfxSlider = BloodlinesUIHelper.CreateSlider(modal, "SfxSlider", _theme, _white,
-                new Vector2(0.08f, 0.20f), new Vector2(0.78f, 0.29f),
-                val => { if (BattleManager.Instance?.Audio != null) BattleManager.Instance.Audio.SfxVolume = val; });
-            _sfxMuteIcon = CreateSmallIconToggle(modal, "SfxMuteBtn",
-                new Vector2(0.82f, 0.19f), new Vector2(0.92f, 0.31f),
-                () => { if (BattleManager.Instance?.Audio != null) BattleManager.Instance.Audio.IsSfxMuted = !BattleManager.Instance.Audio.IsSfxMuted; });
-
-            BloodlinesUIHelper.CreateButton(modal, "ResetAudioBtn", "Reset", 16, _bodyFont, b1, _white, false,
-                new Vector2(0.08f, 0.05f), new Vector2(0.47f, 0.15f), Vector2.zero, Vector2.zero,
-                () =>
-                {
-                    ProceduralAudio a = BattleManager.Instance?.Audio;
-                    if (a != null) { a.MusicVolume = 0.45f; a.SfxVolume = 0.80f; a.IsMuted = false; }
-                });
-
-            BloodlinesUIHelper.CreateButton(modal, "CloseAudioBtn", "Apply", 20, _displayFont, b3, _white, true,
-                new Vector2(0.53f, 0.05f), new Vector2(0.92f, 0.15f), Vector2.zero, Vector2.zero,
-                () => _settingsModalRoot.SetActive(false));
-
-            _settingsModalRoot.SetActive(false);
         }
 
         private void BuildOutcomeModal(Transform root)
@@ -837,29 +788,6 @@ namespace WarGame
                 sb.AppendLine($"<color=#{hex}>[{m:00}:{s:00}] {msg.text}</color>");
             }
             _dispatchText.text = sb.ToString();
-        }
-
-        private void RefreshAudioSettingsModal(BattleManager mgr)
-        {
-            if (_settingsModalRoot == null || !_settingsModalRoot.activeSelf || mgr.Audio == null) return;
-
-            ProceduralAudio audio = mgr.Audio;
-            _trackNameText.text = $"Track: {audio.CurrentTrackName}";
-            _musicSlider.SetValueWithoutNotify(audio.MusicVolume);
-            _sfxSlider.SetValueWithoutNotify(audio.SfxVolume);
-
-            _musicPctText.text = audio.IsMusicMuted
-                ? "Music volume: muted"
-                : $"Music volume: {Mathf.RoundToInt(audio.MusicVolume * 100f)}%";
-            _sfxPctText.text = audio.IsSfxMuted
-                ? "SFX volume: muted"
-                : $"SFX volume: {Mathf.RoundToInt(audio.SfxVolume * 100f)}%";
-
-            if (_theme != null)
-            {
-                _musicMuteIcon.sprite = audio.IsMusicMuted ? _theme.soundOffGrey : _theme.soundOnRed;
-                _sfxMuteIcon.sprite = audio.IsSfxMuted ? _theme.soundOffGrey : _theme.soundOnRed;
-            }
         }
 
         private void RefreshOutcomeModal(BattleManager mgr)
