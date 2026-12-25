@@ -240,6 +240,24 @@ namespace WarGame.Campaign
             BattleManager.Instance?.OpenSkillTree(BattlePhase.CampaignMap);
         }
 
+        public void OpenTournamentMiniGame(int tournamentId)
+        {
+            if (State == null) return;
+            TournamentMiniGame?.OpenForTournament(tournamentId);
+        }
+
+        public void ChallengeRivalSuitor(int courtshipId, int rivalCharId)
+        {
+            if (Sim == null) return;
+            if (!Sim.InitiateRivalSuitorDuel(courtshipId, rivalCharId, out string msg))
+            {
+                NotifyStateChanged(msg);
+                return;
+            }
+            DynastyUI?.Close();
+            NotifyStateChanged(msg);
+        }
+
         public void CloseAllModals()
         {
             if (PoliticsUI != null && PoliticsUI.IsOpen) PoliticsUI.Close();
@@ -248,6 +266,7 @@ namespace WarGame.Campaign
             if (EconomyUI != null && EconomyUI.IsOpen) EconomyUI.Close();
             if (TreasuryUI != null && TreasuryUI.IsOpen) TreasuryUI.Close();
             if (DynastyUI != null && DynastyUI.IsOpen) DynastyUI.Close();
+            if (TournamentMiniGame != null && TournamentMiniGame.IsOpen) TournamentMiniGame.Close();
             if (CharacterSheet != null && CharacterSheet.IsOpen) CharacterSheet.Close();
             if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.Hide();
             SelectedFiefId = -1;

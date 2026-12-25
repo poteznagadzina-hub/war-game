@@ -47,6 +47,7 @@ namespace WarGame.Campaign
         public EconomyLedgerUI EconomyUI { get; private set; }
         public TreasuryFiscalUI TreasuryUI { get; private set; }
         public DynastyCourtUI DynastyUI { get; private set; }
+        public TournamentMiniGameUI TournamentMiniGame { get; private set; }
         public CharacterCreationUI CharacterCreation { get; private set; }
         public CharacterSheetUI CharacterSheet { get; private set; }
         public LegacySummaryUI LegacySummary { get; private set; }
@@ -199,6 +200,9 @@ namespace WarGame.Campaign
             DynastyUI = gameObject.AddComponent<DynastyCourtUI>();
             DynastyUI.Initialize(canvasRoot, theme, this);
 
+            TournamentMiniGame = gameObject.AddComponent<TournamentMiniGameUI>();
+            TournamentMiniGame.Initialize(canvasRoot, theme, this);
+
             CharacterSheet = gameObject.AddComponent<CharacterSheetUI>();
             CharacterSheet.Initialize(canvasRoot, theme, this);
 
@@ -255,6 +259,7 @@ namespace WarGame.Campaign
                         (EconomyUI != null && EconomyUI.IsOpen) ||
                         (TreasuryUI != null && TreasuryUI.IsOpen) ||
                         (DynastyUI != null && DynastyUI.IsOpen) ||
+                        (TournamentMiniGame != null && TournamentMiniGame.IsOpen) ||
                         (CharacterSheet != null && CharacterSheet.IsOpen) ||
                         (FiefPanel != null && FiefPanel.IsOpen))
                     {

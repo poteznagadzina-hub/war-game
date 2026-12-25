@@ -119,6 +119,17 @@ namespace WarGame.Campaign
                 notes.Add($"Bond {FormatSigned(bondMod)}");
             }
 
+            ActiveCourtshipRecord courtRec = CourtshipEngine.FindActiveCourtship(state, charAId, charBId);
+            if (courtRec != null)
+            {
+                float cMod = courtRec.personalAffection * 0.20f + courtRec.houseApproval * 0.30f;
+                if (cMod > 0.5f)
+                {
+                    score += cMod;
+                    notes.Add($"Courtship {FormatSigned(cMod)}");
+                }
+            }
+
             // House heads relation if cross-house
             int houseA = a.originHouseLordId > 0 ? a.originHouseLordId : a.lordId;
             int houseB = b.originHouseLordId > 0 ? b.originHouseLordId : b.lordId;
@@ -237,6 +248,11 @@ namespace WarGame.Campaign
 
             CharacterBond bond = state.dynasty?.FindBond(candidate.charId, target.charId);
             float courtshipOffset = bond != null ? Math.Max(0f, bond.affection * 0.25f) : 0f;
+            ActiveCourtshipRecord activeCourt = CourtshipEngine.FindActiveCourtship(state, candidate.charId, target.charId);
+            if (activeCourt != null)
+            {
+                courtshipOffset += activeCourt.personalAffection * 0.22f + activeCourt.houseApproval * 0.28f;
+            }
             float dowryOffset = Math.Min(28f, Math.Max(0f, dowry) / 30f);
             float totalOffset = courtshipOffset + dowryOffset;
 

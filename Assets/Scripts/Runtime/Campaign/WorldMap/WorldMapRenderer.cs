@@ -305,6 +305,7 @@ namespace WarGame.Campaign
             BuildSettlementMarkers();
             BuildLabelPools();
             BuildSiegePool();
+            BuildTournamentPool();
             BuildTradeArcPool();
             BuildMarchPathRenderers();
             BuildTrailParticlePool();
@@ -568,6 +569,7 @@ namespace WarGame.Campaign
             float zoom = _lastLodZoom > 0f ? _lastLodZoom : (Camera.main != null ? Camera.main.orthographicSize : 28f);
             UpdateSettlementTints(state, mode);
             UpdateSiegeBadges(state);
+            UpdateTournamentMarkers(state, zoom);
             UpdateArmyBannersInternal(state, mode, zoom, emitTrails: false);
             UpdateIntelFogOverlays(state, zoom);
             UpdatePlayerMarchPath(state, zoom);

@@ -24,7 +24,7 @@ namespace WarGame.Campaign
         private RectTransform _inspectorBody;
         private Text _headerSubText;
         private Text _statusBannerText;
-        private readonly StyledButton[] _tabButtons = new StyledButton[9];
+        private readonly StyledButton[] _tabButtons = new StyledButton[10];
 
         private DynastyTab _activeTab = DynastyTab.FamilyTree;
         private int _selectedCharId = -1;
@@ -54,7 +54,8 @@ namespace WarGame.Campaign
             "Education",
             "Careers",
             "Manor & Council",
-            "Prisoners & Hostages"
+            "Prisoners & Hostages",
+            "Courtship & Jousts"
         };
 
         private static readonly Color ColGreen = new Color(0.42f, 0.84f, 0.48f, 1f);
@@ -150,6 +151,7 @@ namespace WarGame.Campaign
                 case DynastyTab.Careers: BuildCareersTab(state, _contentArea); break;
                 case DynastyTab.ManorAndCouncil: BuildManorAndCouncilTab(state, _contentArea); break;
                 case DynastyTab.PrisonersAndHostages: BuildPrisonersTab(state, _contentArea); break;
+                case DynastyTab.CourtshipAndTournaments: BuildCourtshipAndTournamentsTab(state, _contentArea); break;
             }
 
             RebuildInspectorDrawer(state);
@@ -185,9 +187,9 @@ namespace WarGame.Campaign
 
             BloodlinesUIHelper.CreateCloseButton(card, _theme, _white, Close);
 
-            // 9 Tab Buttons
+            // 10 Tab Buttons
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            float tabW = 122f;
+            float tabW = 111f;
             float startX = 22f;
             for (int i = 0; i < TabTitles.Length; i++)
             {

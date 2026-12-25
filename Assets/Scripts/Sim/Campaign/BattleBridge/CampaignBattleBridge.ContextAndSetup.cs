@@ -500,6 +500,20 @@ namespace WarGame.Campaign
                 ? (state.dynasty.GetHouseHead(eLord.id)?.charId ?? -1)
                 : -1;
 
+            PendingRivalDuelRecord rivalDuel = CourtshipEngine.FindPendingRivalDuel(state, encounter.encounterId);
+            if (rivalDuel != null)
+            {
+                DynastyCharacter rChar = state.dynasty?.GetCharacter(rivalDuel.rivalCharId);
+                ctx.isNonLethalFirstBloodDuel = true;
+                ctx.rivalCourtshipId = rivalDuel.courtshipId;
+                ctx.rivalSuitorCharId = rivalDuel.rivalCharId;
+                ctx.rivalSuitorHouseLordId = rivalDuel.rivalHouseLordId;
+                ctx.playerCommanderCharId = rivalDuel.challengerCharId;
+                ctx.enemyCommanderCharId = rivalDuel.rivalCharId;
+                ctx.battleTitle = $"First-Blood Duel vs {rChar?.FullName ?? "Rival Suitor"}";
+                ctx.playerCompanions.Clear();
+            }
+
             return ctx;
         }
 
