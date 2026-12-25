@@ -26,13 +26,15 @@ namespace WarGame.Campaign
                 12, TextAnchor.UpperLeft, BloodlinesUIHelper.MainWhite,
                 new Vector2(0f, 0.50f), new Vector2(1f, 1f), new Vector2(10f, 0f), new Vector2(-10f, -6f), _bodyFont, FontStyle.Normal);
 
-            PlotKind[] kinds = { PlotKind.Blackmail, PlotKind.Slander, PlotKind.Assassination, PlotKind.Defection, PlotKind.Sabotage, PlotKind.BreakAlliance };
+            PlotKind[] kinds = { PlotKind.Blackmail, PlotKind.Slander, PlotKind.Assassination, PlotKind.Defection, PlotKind.Sabotage, PlotKind.BreakAlliance, PlotKind.RescuePrisoner };
+            float btnW = 0.75f / kinds.Length;
             for (int i = 0; i < kinds.Length; i++)
             {
                 PlotKind pk = kinds[i];
-                float x0 = i * 0.125f;
-                BloodlinesUIHelper.CreateButton(comp, $"PK_{pk}", pk.ToString(), 9, _bodyFont, b1, _white, _composePlotKind == pk,
-                    new Vector2(x0, 0.08f), new Vector2(x0 + 0.122f, 0.46f), new Vector2(4f, 0f), new Vector2(-2f, 0f),
+                float x0 = i * btnW;
+                string shortLbl = pk == PlotKind.RescuePrisoner ? "Rescue" : pk.ToString();
+                BloodlinesUIHelper.CreateButton(comp, $"PK_{pk}", shortLbl, 9, _bodyFont, b1, _white, _composePlotKind == pk,
+                    new Vector2(x0, 0.08f), new Vector2(x0 + btnW - 0.004f, 0.46f), new Vector2(4f, 0f), new Vector2(-2f, 0f),
                     () => { _composePlotKind = pk; RefreshNow(); });
             }
 

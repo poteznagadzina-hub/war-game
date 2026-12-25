@@ -459,13 +459,19 @@ namespace WarGame.Campaign
         public List<UniversityEnrollment> enrollments = new List<UniversityEnrollment>();
         public List<PublishedWorkRecord> publishedWorks = new List<PublishedWorkRecord>();
         public List<HouseManorState> manors = new List<HouseManorState>();
+        public List<CaptivityRecord> captives = new List<CaptivityRecord>();
+        public List<CaptivityDebtIou> captivityDebtIous = new List<CaptivityDebtIou>();
+        public List<BloodFeudRecord> bloodFeuds = new List<BloodFeudRecord>();
+        public List<PeaceTreatyCaptivityClause> pendingPeaceClauses = new List<PeaceTreatyCaptivityClause>();
         public int lastSpendTimeDay = -999;
 
         [NonSerialized] private Dictionary<int, DynastyCharacter> _charById;
         [NonSerialized] private Dictionary<int, DynastyCharacter> _headByLordId;
         [NonSerialized] private Dictionary<int, HouseManorState> _manorByLordId;
+        [NonSerialized] private Dictionary<int, CaptivityRecord> _activeCaptiveByCharId;
         [NonSerialized] private int _cachedCharCount = -1;
         [NonSerialized] private int _cachedManorCount = -1;
+        [NonSerialized] private int _cachedCaptiveCount = -1;
 
         public void RebuildCaches()
         {
@@ -480,10 +486,15 @@ namespace WarGame.Campaign
             if (enrollments == null) enrollments = new List<UniversityEnrollment>();
             if (publishedWorks == null) publishedWorks = new List<PublishedWorkRecord>();
             if (manors == null) manors = new List<HouseManorState>();
+            if (captives == null) captives = new List<CaptivityRecord>();
+            if (captivityDebtIous == null) captivityDebtIous = new List<CaptivityDebtIou>();
+            if (bloodFeuds == null) bloodFeuds = new List<BloodFeudRecord>();
+            if (pendingPeaceClauses == null) pendingPeaceClauses = new List<PeaceTreatyCaptivityClause>();
 
             _charById = new Dictionary<int, DynastyCharacter>(characters.Count + 8);
             _headByLordId = new Dictionary<int, DynastyCharacter>(64);
             _manorByLordId = new Dictionary<int, HouseManorState>(manors.Count + 8);
+            _activeCaptiveByCharId = new Dictionary<int, CaptivityRecord>(captives.Count + 8);
 
             for (int i = 0; i < characters.Count; i++)
             {
@@ -505,8 +516,16 @@ namespace WarGame.Campaign
                 if (m.houseLordId > 0) _manorByLordId[m.houseLordId] = m;
             }
 
+            for (int i = 0; i < captives.Count; i++)
+            {
+                CaptivityRecord cap = captives[i];
+                if (cap != null && cap.isActive && cap.captiveCharId > 0)
+                    _activeCaptiveByCharId[cap.captiveCharId] = cap;
+            }
+
             _cachedCharCount = characters.Count;
             _cachedManorCount = manors.Count;
+            _cachedCaptiveCount = captives.Count;
         }
 
         public void InvalidateCaches()
@@ -514,8 +533,20 @@ namespace WarGame.Campaign
             _charById = null;
             _headByLordId = null;
             _manorByLordId = null;
+            _activeCaptiveByCharId = null;
             _cachedCharCount = -1;
             _cachedManorCount = -1;
+            _cachedCaptiveCount = -1;
+        }
+
+        public CaptivityRecord GetActiveCaptive(int charId)
+        {
+            if (charId <= 0 || captives == null) return null;
+            if (_activeCaptiveByCharId == null || _cachedCaptiveCount != captives.Count)
+                RebuildCaches();
+            if (_activeCaptiveByCharId.TryGetValue(charId, out CaptivityRecord cap) && cap != null && cap.isActive && cap.captiveCharId == charId)
+                return cap;
+            return null;
         }
 
         public HouseManorState GetManor(int houseLordId)

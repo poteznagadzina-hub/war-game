@@ -358,6 +358,49 @@ namespace WarGame
                 }
             }
 
+            var playerHostiles = new List<Vector2>();
+            var enemyHostiles = new List<Vector2>();
+            for (int i = 0; i < Squads.Count; i++)
+            {
+                Squad s = Squads[i];
+                if (s == null || !s.IsAlive || s.HasEscapedBorder) continue;
+                if (s.Faction == Faction.Player) enemyHostiles.Add(s.Position);
+                else playerHostiles.Add(s.Position);
+            }
+
+            var nobleTelemetry = new List<Campaign.TacticalNobleCaptureTelemetry>();
+            var capturedCompanionIds = new HashSet<int>();
+            for (int i = 0; i < Squads.Count; i++)
+            {
+                Squad s = Squads[i];
+                if (s == null || s.NobleCharId <= 0) continue;
+                bool isPlayerSide = s.Faction == Faction.Player;
+                float hpRatio = s.IsAlive ? Mathf.Clamp01(s.CurrentHP / Mathf.Max(1f, s.Archetype.maxHP)) : 0f;
+                float orgRatio = s.IsAlive ? Mathf.Clamp01(s.CurrentOrg / Mathf.Max(1f, s.Archetype.maxOrg)) : 0f;
+                int sides = Campaign.CampaignBattleBridge.CountEncircledSides(
+                    s.Position.x, s.Position.y, isPlayerSide ? playerHostiles : enemyHostiles);
+
+                var tel = new Campaign.TacticalNobleCaptureTelemetry
+                {
+                    charId = s.NobleCharId,
+                    isPlayerSide = isPlayerSide,
+                    isCommander = s.Archetype.unitType == UnitType.Commander,
+                    hpRatio = hpRatio,
+                    orgRatio = orgRatio,
+                    shatteredOrRouting = !s.IsAlive || s.State == SquadState.Routing || orgRatio <= 0.01f,
+                    escapedMapBorder = s.HasEscapedBorder,
+                    posX = s.Position.x,
+                    posY = s.Position.y,
+                    encircledSides = sides
+                };
+                nobleTelemetry.Add(tel);
+                bool onLosingSide = playerWon ? !isPlayerSide : isPlayerSide;
+                if (onLosingSide && s.CompanionChildCharId > 0 && Campaign.CampaignBattleBridge.EvaluateLiveNobleCaptured(tel, out _))
+                {
+                    capturedCompanionIds.Add(s.CompanionChildCharId);
+                }
+            }
+
             var companionOutcomes = new List<Campaign.CampaignCompanionOutcome>();
             if (ctx.playerCompanions != null)
             {
@@ -366,11 +409,13 @@ namespace WarGame
                     Campaign.CampaignCompanionUnit cu = ctx.playerCompanions[i];
                     if (cu == null || cu.charId <= 0) continue;
                     bool alive = companionHpByChar.TryGetValue(cu.charId, out float chp) && chp > 0.001f;
+                    bool cap = capturedCompanionIds.Contains(cu.charId);
                     companionOutcomes.Add(new Campaign.CampaignCompanionOutcome
                     {
                         charId = cu.charId,
                         survivingHpRatio = alive ? chp : 0f,
-                        diedInBattle = !alive
+                        diedInBattle = !alive && !cap,
+                        captured = cap
                     });
                 }
             }
@@ -385,7 +430,8 @@ namespace WarGame
                 survivingPlayerCmd,
                 survivingEnemy,
                 survivingEnemyCmd,
-                companionOutcomes);
+                companionOutcomes,
+                nobleTelemetry);
 
             ActiveCampaignBattle = null;
             _onCampaignBattleFinished = null;

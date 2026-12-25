@@ -44,6 +44,11 @@ namespace WarGame.Campaign
                 Sim.ApplyLiveBattleResult(ctx, result);
                 SaveAutosave();
 
+                if (result.capturedNobles != null && result.capturedNobles.Count > 0)
+                {
+                    EncounterModal?.ShowAutoResolveResult(ctx, result);
+                }
+
                 Color color = result.playerWon ? ToastGreen : ToastRed;
                 string summary = !string.IsNullOrEmpty(result.summaryText)
                     ? result.summaryText
@@ -348,7 +353,8 @@ namespace WarGame.Campaign
                 (DiplomacyUI != null && DiplomacyUI.IsOpen) ||
                 (WarhostUI != null && WarhostUI.IsOpen) ||
                 (DynastyUI != null && DynastyUI.IsOpen) ||
-                (EncounterModal != null && EncounterModal.IsOpen))
+                (EncounterModal != null && EncounterModal.IsOpen) ||
+                CaptivitySystem.IsPlayerImprisoned(State))
             {
                 MapRenderer.ClearHoveredPathPreview();
                 return;

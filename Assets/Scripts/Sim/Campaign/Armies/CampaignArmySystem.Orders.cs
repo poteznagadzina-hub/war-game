@@ -46,6 +46,11 @@ namespace WarGame.Campaign
                 reason = "Army has no able forces to march.";
                 return false;
             }
+            if (lordId == state.playerLordId && CaptivitySystem.IsLordImprisoned(state, lordId))
+            {
+                reason = CaptivitySystem.GetImprisonmentBlockReason(state);
+                return false;
+            }
             if (lordId == state.playerLordId && PregnancyEngine.IsFemalePlayerLateTrimester(state))
             {
                 reason = PregnancyEngine.GetFemalePlayerRestrictionReason(state);

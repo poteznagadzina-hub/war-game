@@ -462,8 +462,14 @@ namespace WarGame.Campaign
             ctx.playerValorCommanderBonusPct = CharacterSystem.GetValorCommanderBonusPct(pLord) + pCouncil.commanderCombatBonus;
             ctx.enemyValorCommanderBonusPct = CharacterSystem.GetValorCommanderBonusPct(eLord) + eCouncil.commanderCombatBonus;
 
-            // Populate up to 3 living War Companion children (age 14+)
+            // Populate up to 3 living War Companion children (age 14+) and commander noble IDs
             ctx.playerCompanions = CollectPlayerCompanions(state, pLord);
+            ctx.playerCommanderCharId = (state?.dynasty != null && pLord != null)
+                ? (state.dynasty.GetHouseHead(pLord.id)?.charId ?? -1)
+                : -1;
+            ctx.enemyCommanderCharId = (state?.dynasty != null && eLord != null)
+                ? (state.dynasty.GetHouseHead(eLord.id)?.charId ?? -1)
+                : -1;
 
             return ctx;
         }

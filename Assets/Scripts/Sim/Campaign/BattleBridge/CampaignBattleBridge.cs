@@ -82,6 +82,8 @@ namespace WarGame.Campaign
 
         // War-companion children brought to battle (age 14+, max 3)
         public List<CampaignCompanionUnit> playerCompanions = new List<CampaignCompanionUnit>();
+        public int playerCommanderCharId = -1;
+        public int enemyCommanderCharId = -1;
     }
 
     [Serializable]
@@ -100,6 +102,32 @@ namespace WarGame.Campaign
         public int charId = -1;
         public float survivingHpRatio = 1f;
         public bool diedInBattle;
+        public bool captured;
+    }
+
+    [Serializable]
+    public class TacticalNobleCaptureTelemetry
+    {
+        public int charId = -1;
+        public bool isPlayerSide;
+        public bool isCommander;
+        public float hpRatio = 1f;
+        public float orgRatio = 1f;
+        public bool shatteredOrRouting;
+        public bool escapedMapBorder;
+        public float posX;
+        public float posY;
+        public int encircledSides;
+    }
+
+    [Serializable]
+    public class CapturedNobleOutcome
+    {
+        public int charId = -1;
+        public string name = string.Empty;
+        public bool isPlayerSide;
+        public int captorHouseLordId = -1;
+        public string reason = string.Empty;
     }
 
     /// <summary>
@@ -120,6 +148,8 @@ namespace WarGame.Campaign
         public List<float> survivingEnemySquadHpRatios = new List<float>();
         public float survivingEnemyCommanderHpRatio;
         public List<CampaignCompanionOutcome> companionOutcomes = new List<CampaignCompanionOutcome>();
+        public List<TacticalNobleCaptureTelemetry> nobleTelemetry = new List<TacticalNobleCaptureTelemetry>();
+        public List<CapturedNobleOutcome> capturedNobles = new List<CapturedNobleOutcome>();
         public int lootGold;
         public float renownGained;
         public float influenceGained;

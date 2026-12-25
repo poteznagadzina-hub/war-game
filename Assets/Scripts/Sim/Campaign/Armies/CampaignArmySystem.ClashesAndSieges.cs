@@ -194,7 +194,8 @@ namespace WarGame.Campaign
                 DiplomacyTradeSystem.RecalculateWarscore(state, world, war);
             }
 
-            if (loser.army.GetActiveSquadCount() <= 0)
+            bool loserShattered = loser.army.GetActiveSquadCount() <= 0;
+            if (loserShattered)
             {
                 // Shattered AI warhost: relocate safely >= 12u away to home/capital to rebuild
                 RetreatArmyToNearestFriendlyFief(state, world, loser, winner.army.worldX, winner.army.worldY, MinShatteredRelocateDistance);
@@ -205,6 +206,21 @@ namespace WarGame.Campaign
             {
                 loser.army.battleImmunityDays = Math.Max(loser.army.battleImmunityDays, 5.0f);
                 RetreatAiArmySmoothly(state, world, terrain, loser, winner.army.worldX, winner.army.worldY);
+            }
+
+            if (state.dynasty != null && !CaptivitySystem.IsLordImprisoned(state, loser.id))
+            {
+                float cavRatio = GetArmyCavalryRatio(winner.army);
+                float defeatMargin = ClampFloat(1f - ratio, 0f, 1f);
+                float capChance = CampaignBattleBridge.ComputeAutoResolveCaptureChance(defeatMargin, cavRatio, loserShattered);
+                DynastyCharacter loserHead = state.dynasty.GetHouseHead(loser.id);
+                if (loserHead != null && rng.NextDouble() <= capChance)
+                {
+                    CongiaFiefDef cDef = world.GetFief(battleFiefId);
+                    CaptivitySystem.CaptureNoble(state, loserHead.charId, winner.id,
+                        cDef != null ? cDef.DisplayName : "the frontier",
+                        PrisonerCustodyMode.Dungeon, isHostageWard: false, -1, -1, out _, out _);
+                }
             }
 
             if (winner.isRuler || loser.isRuler || (atkPower + defPower) >= 3200f)
@@ -483,6 +499,8 @@ namespace WarGame.Campaign
                 "War",
                 $"{fiefName} has fallen to {besieger.name} of {besieger.houseName} ({kLabel}) after siege!",
                 fief.fiefId);
+
+            CampaignBattleBridge.RollSiegeFallCaptures(state, fief, besieger, fiefName, null);
 
             onFiefOccupied?.Invoke(fief.fiefId, besieger.kingdomId, besieger.id);
         }
