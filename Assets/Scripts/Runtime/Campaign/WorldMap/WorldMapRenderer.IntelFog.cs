@@ -188,11 +188,11 @@ namespace WarGame.Campaign
         {
             int used = 0;
             int playerKId = GetPlayerKingdomId(state);
-            if (state != null && playerKId > 0 && _ghostContainer != null)
+            float ghostZoomFade = ComputeSmoothFadeIn(zoom, LodFarMinZoom, 28f);
+            if (state != null && playerKId > 0 && _ghostContainer != null && ghostZoomFade > 0.02f)
             {
                 List<ArmyGhostMarker> ghosts = CampaignIntelEngine.GetGhostMarkers(state, playerKId);
-                float zNorm = Mathf.InverseLerp(6f, 56f, zoom);
-                float scale = Mathf.Lerp(0.88f, 2.25f, zNorm);
+                float scale = ComputeZoomCurve(zoom, 0.60f, 1.56f);
                 float viewMult = _lastActiveView == CampaignMapView.Campaign ? 1f : (_lastActiveView == CampaignMapView.Politics ? 0.50f : 0.30f);
 
                 for (int i = 0; i < ghosts.Count; i++)
@@ -204,7 +204,7 @@ namespace WarGame.Campaign
 
                     GhostMarkerSlot slot = EnsureGhostSlot(used++);
                     slot.boundLordId = gm.lordId;
-                    float fade = Mathf.Lerp(0.76f, 0.28f, Mathf.Clamp01(age / (float)CampaignIntelEngine.GhostMarkerMaxAgeDays)) * viewMult;
+                    float fade = Mathf.Lerp(0.76f, 0.28f, Mathf.Clamp01(age / (float)CampaignIntelEngine.GhostMarkerMaxAgeDays)) * viewMult * ghostZoomFade;
                     Color kCol = GetCachedKingdomColor(gm.kingdomId);
                     kCol = Color.Lerp(kCol, new Color(0.55f, 0.52f, 0.48f, 1f), 0.42f);
                     kCol.a = fade;
@@ -217,9 +217,9 @@ namespace WarGame.Campaign
                         slot.ageText.text = $"{age}d ago";
                     }
                     slot.ageText.color = new Color(0.95f, 0.88f, 0.70f, Mathf.Clamp01(fade + 0.14f));
-                    slot.ageRenderer.enabled = zoom <= 42f && _lastActiveView == CampaignMapView.Campaign;
+                    slot.ageRenderer.enabled = zoom <= LodCloseMaxZoom && _lastActiveView == CampaignMapView.Campaign;
 
-                    slot.tr.position = new Vector3(gm.worldX, gm.worldY + 0.48f, GhostArmyZ);
+                    slot.tr.position = new Vector3(gm.worldX, gm.worldY + 0.34f, GhostArmyZ);
                     slot.tr.localScale = new Vector3(scale, scale, 1f);
                     if (!slot.root.activeSelf) slot.root.SetActive(true);
                 }
@@ -288,7 +288,7 @@ namespace WarGame.Campaign
             FactionIntelSnapshot sn = (state != null && playerKId > 0) ? CampaignIntelEngine.GetIntelState(state)?.GetSnapshot(playerKId) : null;
             if (sn?.revealedOrders != null && _revealedOrderLines.Count > 0)
             {
-                float width = Mathf.Lerp(0.16f, 0.42f, Mathf.InverseLerp(6f, 56f, zoom));
+                float width = ComputeZoomCurve(zoom, 0.11f, 0.30f, 0.78f);
                 for (int i = 0; i < sn.revealedOrders.Count && used < _revealedOrderLines.Count; i++)
                 {
                     ArmyOrderReveal ord = sn.revealedOrders[i];

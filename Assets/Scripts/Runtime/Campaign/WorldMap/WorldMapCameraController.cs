@@ -17,11 +17,11 @@ namespace WarGame.Campaign
         private const float CameraZ = -20f;
         private const float DragThresholdPixels = 8f;
         private const float ClickMaxDragPixels = 12f;
-        private const float SmoothDampRate = 14f;
+        private const float SmoothDampRate = 13f;
         private const float MouseWorldMoveEmitThreshold = 0.35f;
         private static readonly Color OceanFrameColor = new Color(0.10f, 0.14f, 0.18f, 1f);
 
-        public float MinZoom = 6f;
+        public float MinZoom = 3.2f;
         public float MaxZoom = 58f;
         public float PanSpeedFactor = 1.35f;
 
@@ -318,7 +318,7 @@ namespace WarGame.Campaign
 
             float aspect = _cam.aspect;
             float oldZoom = _targetZoom;
-            float newZoom = Mathf.Clamp(oldZoom * Mathf.Pow(0.86f, scroll), MinZoom, MaxZoom);
+            float newZoom = Mathf.Clamp(oldZoom * Mathf.Pow(0.84f, scroll), MinZoom, MaxZoom);
             if (Mathf.Abs(newZoom - oldZoom) < 0.0001f) return;
 
             // Anchor the world position directly beneath the cursor across the zoom step
@@ -430,7 +430,7 @@ namespace WarGame.Campaign
             Vector2 pos;
             if (_renderer != null && _renderer.TryGetFiefWorldPos(fiefId, out pos))
             {
-                float nextZoom = zoom.HasValue ? zoom.Value : Mathf.Min(_targetZoom, 22f);
+                float nextZoom = zoom.HasValue ? zoom.Value : Mathf.Min(_targetZoom, 14f);
                 FocusOnWorldPos(pos, nextZoom);
                 return;
             }
@@ -440,7 +440,7 @@ namespace WarGame.Campaign
                 CongiaFiefDef def = _world.GetFief(fiefId);
                 if (def != null)
                 {
-                    float nextZoom = zoom.HasValue ? zoom.Value : Mathf.Min(_targetZoom, 22f);
+                    float nextZoom = zoom.HasValue ? zoom.Value : Mathf.Min(_targetZoom, 14f);
                     FocusOnWorldPos(new Vector2(def.worldX, def.worldY), nextZoom);
                 }
             }

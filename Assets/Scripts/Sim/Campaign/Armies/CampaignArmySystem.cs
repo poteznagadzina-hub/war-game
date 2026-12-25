@@ -11,9 +11,9 @@ namespace WarGame.Campaign
     /// </summary>
     public static partial class CampaignArmySystem
     {
-        public const float BaseDailySpeedWorldUnits = 0.30f;
-        public const float MinDailySpeedWorldUnits = 0.10f;
-        public const float MaxDailySpeedWorldUnits = 1.50f;
+        public const float BaseDailySpeedWorldUnits = 0.18f;
+        public const float MinDailySpeedWorldUnits = 0.06f;
+        public const float MaxDailySpeedWorldUnits = 0.90f;
         public const float EncounterDistanceThreshold = 2.0f;
         public const float HostileSettlementSnapRadius = 3.0f;
         public const float SiegeInitiationRadius = 2.0f;
@@ -30,8 +30,17 @@ namespace WarGame.Campaign
         public const float RoadCostMultiplier = 0.65f;
         public const float LandCostMultiplier = 1.00f;
         public const float SeaCostMultiplier = 1.25f;
-        public const float PavedRoadsCostMultiplier = 0.85f;
+        public const float PavedRoadsCostMultiplier = 0.80f;
         public const int AiStrategicBrainIntervalDays = 3;
+
+        // Terrain friction speed multipliers (applied in ComputeLiveTileSpeed; inverse used in GetBiomeMovementCost)
+        public const float TerrainRoadPlainsSpeedMult = 1.00f;
+        public const float TerrainForestHillsSpeedMult = 0.70f;
+        public const float TerrainMarshRiverSpeedMult = 0.55f;
+        public const float TerrainMountainSnowSpeedMult = 0.45f;
+        public const float TerrainDesertSpeedMult = 0.75f;
+        public const float HillElevationThreshold = 40f;
+        public const float MountainElevationThreshold = 62f;
 
         private const float RadToDeg = (float)(180.0 / Math.PI);
         private const float WalkPhaseScale = 2.8f;
@@ -120,28 +129,82 @@ namespace WarGame.Campaign
             if (!string.IsNullOrEmpty(biomeName))
             {
                 string lower = biomeName.ToLowerInvariant();
-                if (lower.Contains("glacier")) cost = 1.48f;
-                else if (lower.Contains("tundra")) cost = 1.32f;
-                else if (lower.Contains("wetland") || lower.Contains("marsh") || lower.Contains("swamp")) cost = 1.30f;
-                else if (lower.Contains("desert")) cost = 1.25f;
-                else if (lower.Contains("rainforest")) cost = 1.22f;
-                else if (lower.Contains("taiga")) cost = 1.18f;
-                else if (lower.Contains("forest")) cost = 1.12f;
+                if (lower.Contains("glacier") || lower.Contains("tundra")) cost = 1.0f / TerrainMountainSnowSpeedMult; // ~2.22x cost -> 0.45x speed
+                else if (lower.Contains("wetland") || lower.Contains("marsh") || lower.Contains("swamp")) cost = 1.0f / TerrainMarshRiverSpeedMult; // ~1.82x cost -> 0.55x speed
+                else if (lower.Contains("desert")) cost = 1.0f / TerrainDesertSpeedMult; // ~1.33x cost -> 0.75x speed
+                else if (lower.Contains("rainforest") || lower.Contains("taiga") || lower.Contains("forest")) cost = 1.0f / TerrainForestHillsSpeedMult; // ~1.43x cost -> 0.70x speed
                 else cost = 1.00f; // Grassland, Savanna, Shrubland
             }
 
-            if (avgElevation > 50f)
+            if (avgElevation >= MountainElevationThreshold)
             {
-                cost += ClampFloat((avgElevation - 50f) / 100f, 0f, 0.45f) * 0.30f;
+                cost = Math.Max(cost, 1.0f / TerrainMountainSnowSpeedMult);
+            }
+            else if (avgElevation >= HillElevationThreshold)
+            {
+                cost = Math.Max(cost, 1.0f / TerrainForestHillsSpeedMult);
             }
 
             return cost;
         }
 
         /// <summary>
+        /// Evaluates live land terrain friction multiplier directly from a TerrainTileSample and campaign season:
+        /// Roads 1.20x (bridge rivers and bypass off-road friction; PavedRoads adds /0.80x), Plains 1.00x baseline,
+        /// Forests/Hills 0.70x, Marshes/Unbridged Rivers 0.55x, Mountains/Glacier/Tundra/Winter Snow 0.45x.
+        /// </summary>
+        public static float ComputeTerrainSpeedMultiplier(CampaignState state, TerrainTileSample sample, bool hasPavedRoads)
+        {
+            if (!sample.isValid || !sample.isLand)
+                return TerrainRoadPlainsSpeedMult;
+
+            if (sample.isRoad)
+            {
+                float roadMult = TerrainRoadPlainsSpeedMult * 1.20f;
+                if (hasPavedRoads)
+                    roadMult /= PavedRoadsCostMultiplier;
+                return roadMult;
+            }
+
+            float mult = TerrainRoadPlainsSpeedMult;
+            bool isWinter = false;
+            if (state != null)
+            {
+                Season season = (state.economy != null && state.economy.initialized)
+                    ? state.economy.currentSeason
+                    : EconomyEnumHelpers.GetSeasonForMonth(state.month);
+                isWinter = season == Season.Winter;
+            }
+
+            if (sample.elevation >= MountainElevationThreshold ||
+                sample.biomeId == 10 || sample.biomeId == 11 ||
+                isWinter)
+            {
+                mult = Math.Min(mult, TerrainMountainSnowSpeedMult);
+            }
+            else if (sample.biomeId == 12 || sample.isRiver)
+            {
+                mult = Math.Min(mult, TerrainMarshRiverSpeedMult);
+            }
+            else if (sample.isForest ||
+                     sample.biomeId == 6 || sample.biomeId == 7 || sample.biomeId == 8 || sample.biomeId == 9 ||
+                     sample.elevation >= HillElevationThreshold)
+            {
+                mult = Math.Min(mult, TerrainForestHillsSpeedMult);
+            }
+            else if (sample.biomeId == 1 || sample.biomeId == 2)
+            {
+                mult = Math.Min(mult, TerrainDesertSpeedMult);
+            }
+
+            return mult;
+        }
+
+        /// <summary>
         /// Computes continuous live travel speed (world units / day) at the army's exact world position,
-        /// scaling by cavalry ratio (up to +35% on land), tile terrain speed multiplier from CongiaTerrainGrid,
-        /// PavedRoads/Mounts on land, and HarborWharf (+15%) / Naval (+20%) on sea.
+        /// scaling by cavalry ratio (up to +35% on land), terrain friction multiplier (road/plains 1.0x,
+        /// forest/hills 0.70x, marsh/river 0.55x, mountain/winter 0.45x), PavedRoads/Mounts on land,
+        /// and HarborWharf (+15%) / Naval (+20%) on sea.
         /// </summary>
         public static float ComputeLiveTileSpeed(
             CampaignState state,
@@ -211,7 +274,8 @@ namespace WarGame.Campaign
             {
                 if (terrain != null)
                 {
-                    speed *= terrain.GetLiveSpeedMultiplierAt(worldX, worldY, hasPavedRoads);
+                    TerrainTileSample sample = terrain.SampleAtWorldPos(worldX, worldY);
+                    speed *= ComputeTerrainSpeedMultiplier(state, sample, hasPavedRoads);
                 }
                 else
                 {

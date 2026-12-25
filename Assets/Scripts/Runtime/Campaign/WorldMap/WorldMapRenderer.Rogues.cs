@@ -37,7 +37,8 @@ namespace WarGame.Campaign
             if (_rogueContainer == null)
                 _rogueContainer = CreateChildContainer("FrontierRogues");
 
-            if (state == null || !RogueStateRegistry.TryGet(state, out RogueWorldState rogues) || !rogues.initialized)
+            float zoomFade = ComputeSmoothFadeIn(zoom, LodCloseMaxZoom, 11f);
+            if (state == null || !RogueStateRegistry.TryGet(state, out RogueWorldState rogues) || !rogues.initialized || zoomFade <= 0.02f)
             {
                 HideAllRogueSlots(0);
                 return;
@@ -46,9 +47,8 @@ namespace WarGame.Campaign
             EnsureRogueSprites();
 
             float visionMult = GetPlayerVisionMultiplier();
-            float zNorm = Mathf.InverseLerp(6f, 56f, zoom);
-            float baseScale = Mathf.Lerp(0.85f, 2.25f, zNorm);
-            bool showCounts = zoom <= 28f && _lastActiveView == CampaignMapView.Campaign;
+            float baseScale = ComputeZoomCurve(zoom, 0.58f, 1.56f);
+            bool showCounts = zoom <= LodCloseMaxZoom && _lastActiveView == CampaignMapView.Campaign;
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3.8f);
 
             int used = 0;
@@ -66,8 +66,8 @@ namespace WarGame.Campaign
                     slot.boundHideoutId = h.hideoutId;
                     slot.kind = RogueBandKind.RoadBandits;
 
-                    float alpha = _lastActiveView == CampaignMapView.Campaign ? 1.0f
-                        : (_lastActiveView == CampaignMapView.Economy ? 0.50f : 0.42f);
+                    float alpha = (_lastActiveView == CampaignMapView.Campaign ? 1.0f
+                        : (_lastActiveView == CampaignMapView.Economy ? 0.50f : 0.42f)) * zoomFade;
                     float viewScale = _lastActiveView == CampaignMapView.Politics ? 0.80f : 1.0f;
 
                     slot.tr.position = new Vector3(h.worldX, h.worldY, HideoutZ);
@@ -125,7 +125,7 @@ namespace WarGame.Campaign
 
                     if (b.kind == RogueBandKind.Smugglers)
                     {
-                        alpha = _lastActiveView == CampaignMapView.Politics ? 0.45f : 1.0f;
+                        alpha = (_lastActiveView == CampaignMapView.Politics ? 0.45f : 1.0f) * zoomFade;
                         viewScale = _lastActiveView == CampaignMapView.Economy ? 1.18f : (_lastActiveView == CampaignMapView.Politics ? 0.82f : 1.0f);
                         highlightRing = _lastActiveView == CampaignMapView.Economy;
                         iconColor = new Color(0.24f, 0.82f, 0.72f, alpha);
@@ -133,8 +133,8 @@ namespace WarGame.Campaign
                     }
                     else if (b.kind == RogueBandKind.WarDeserters)
                     {
-                        alpha = _lastActiveView == CampaignMapView.Campaign ? 1.0f
-                            : (_lastActiveView == CampaignMapView.Politics ? 0.45f : 0.30f);
+                        alpha = (_lastActiveView == CampaignMapView.Campaign ? 1.0f
+                            : (_lastActiveView == CampaignMapView.Politics ? 0.45f : 0.30f)) * zoomFade;
                         viewScale = (_lastActiveView == CampaignMapView.Politics ? 0.80f : 1.0f) * (b.tierLevel >= 2 ? 1.24f : (b.tierLevel == 1 ? 1.08f : 0.96f));
                         highlightRing = b.tierLevel >= 2 && _lastActiveView == CampaignMapView.Campaign;
                         iconColor = b.tierLevel >= 2
@@ -145,8 +145,8 @@ namespace WarGame.Campaign
                     else
                     {
                         // Road Bandits
-                        alpha = _lastActiveView == CampaignMapView.Campaign ? 1.0f
-                            : (_lastActiveView == CampaignMapView.Economy ? 0.50f : 0.45f);
+                        alpha = (_lastActiveView == CampaignMapView.Campaign ? 1.0f
+                            : (_lastActiveView == CampaignMapView.Economy ? 0.50f : 0.45f)) * zoomFade;
                         viewScale = _lastActiveView == CampaignMapView.Politics ? 0.82f : 0.95f;
                         iconColor = new Color(0.76f, 0.18f, 0.18f, alpha);
                         ringColor = new Color(0.88f, 0.22f, 0.18f, alpha * 0.50f);
@@ -171,7 +171,7 @@ namespace WarGame.Campaign
                     }
                     slot.ring.sortingOrder = 16;
 
-                    slot.countRenderer.enabled = showCounts || (b.kind == RogueBandKind.Smugglers && _lastActiveView == CampaignMapView.Economy && zoom <= 28f);
+                    slot.countRenderer.enabled = showCounts || (b.kind == RogueBandKind.Smugglers && _lastActiveView == CampaignMapView.Economy && zoom <= LodCloseMaxZoom);
                     if (slot.countRenderer.enabled)
                     {
                         int sqCount = b.GetActiveSquadCount();
@@ -209,8 +209,8 @@ namespace WarGame.Campaign
                 return false;
 
             float zoom = _lastLodZoom > 0f ? _lastLodZoom : (Camera.main != null ? Camera.main.orthographicSize : 28f);
-            float zoomScale = Mathf.Lerp(0.75f, 1.70f, Mathf.InverseLerp(6f, 56f, zoom));
-            float effR = Mathf.Max(0.85f, maxRadius * zoomScale);
+            float zoomScale = ComputeZoomCurve(zoom, 0.56f, 1.32f);
+            float effR = Mathf.Max(0.75f, maxRadius * zoomScale);
             float bestDistSq = effR * effR;
             float visionMult = GetPlayerVisionMultiplier();
 

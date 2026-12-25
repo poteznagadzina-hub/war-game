@@ -19,7 +19,7 @@ namespace WarGame.Campaign
         private const int LutWidth = 512;
         private const int LutHeight = 3;
         private const int MaxKingdomLabelSlots = 16;
-        private const int DynamicSettlementLabelPoolSize = 32;
+        private const int DynamicSettlementLabelPoolSize = 48;
         private const int SiegeBadgePoolSize = 24;
         private const int TradeArcPoolSize = 24;
         private const int TradeArcSegments = 12;
@@ -401,8 +401,8 @@ namespace WarGame.Campaign
 
             Camera cam = Camera.main;
             float zoom = cam != null ? cam.orthographicSize : (_lastLodZoom > 0f ? _lastLodZoom : 28f);
-            float zoomScale = Mathf.Lerp(0.72f, 1.75f, Mathf.InverseLerp(6f, 56f, zoom));
-            float effRadius = Mathf.Max(0.8f, maxRadius * zoomScale);
+            float zoomScale = ComputeZoomCurve(zoom, 0.56f, 1.32f);
+            float effRadius = Mathf.Max(0.75f, maxRadius * zoomScale);
             float effRadiusSq = effRadius * effRadius;
 
             LordState player = state.GetPlayerLord();
@@ -637,8 +637,8 @@ namespace WarGame.Campaign
             Camera cam = Camera.main;
             if (cam == null) return;
 
-            float zoom = Mathf.Max(4f, cam.orthographicSize);
-            float zoomNorm = Mathf.InverseLerp(6f, 56f, zoom);
+            float zoom = Mathf.Max(MinLodZoom, cam.orthographicSize);
+            float zoomNorm = Mathf.InverseLerp(MinLodZoom, MaxLodZoom, zoom);
 
             // Push live camera zoom norm into CongiaWorldMap.shader for CK3/Imperator zoom-adaptive borders
             if (_mapMaterial != null)

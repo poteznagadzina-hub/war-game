@@ -17,10 +17,10 @@ namespace WarGame.Campaign
         public const int MaxTotalActiveRogueBands = 16;
         public const int MaxActiveHideouts = 6;
 
-        public const int BanditDespawnDays = 75;
-        public const int DeserterDespawnDays = 60;
-        public const int SmugglerDespawnDays = 45;
-        public const int HideoutDespawnDays = 120;
+        public const int BanditDespawnDays = 125;
+        public const int DeserterDespawnDays = 100;
+        public const int SmugglerDespawnDays = 75;
+        public const int HideoutDespawnDays = 200;
 
         public const float BaseBandSightRadius = 16.0f;
         public const float OwnedFiefSightRadius = 12.0f;
@@ -206,7 +206,7 @@ namespace WarGame.Campaign
                 homeWorldX = sx,
                 homeWorldY = sy,
                 currentFiefId = fiefId,
-                speedPerDay = 0.20f,
+                speedPerDay = 0.12f,
                 sourceHideoutId = sourceHideoutId,
                 squadCount = squadCount,
                 tierLevel = squadCount >= 4 ? 1 : 0,
@@ -268,7 +268,7 @@ namespace WarGame.Campaign
                 homeWorldX = sx,
                 homeWorldY = sy,
                 currentFiefId = fd.id,
-                speedPerDay = tier >= 2 ? 0.24f : 0.21f,
+                speedPerDay = tier >= 2 ? 0.14f : 0.13f,
                 sourceWarId = war != null ? war.warId : -1,
                 sourceKingdomId = srcKingdom,
                 squadCount = squadCount,
@@ -330,7 +330,7 @@ namespace WarGame.Campaign
                 homeWorldX = sx,
                 homeWorldY = sy,
                 currentFiefId = zone.fiefId,
-                speedPerDay = 0.23f,
+                speedPerDay = 0.14f,
                 sourceKingdomId = zone.kingdomAId,
                 squadCount = squadCount,
                 tierLevel = zone.isEmbargoed ? 1 : 0,

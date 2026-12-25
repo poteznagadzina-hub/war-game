@@ -11,7 +11,7 @@ namespace WarGame.Campaign
     public static class TournamentEngine
     {
         public const int MinCompetitorAge = 14;
-        public const int TournamentOpenDays = 28;
+        public const int TournamentOpenDays = 48;
         public const int BracketSize = 8;
 
         public static TournamentFlavor GetFlavorForPoliticalSystem(PoliticalSystemType sys)
@@ -126,7 +126,7 @@ namespace WarGame.Campaign
                     if (player != null && (ks.id == player.kingdomId || flavorsSpawned.Count <= 2))
                     {
                         CourtshipEngine.QueueCourtToast(state,
-                            $"Regional Tournament: {created.title} opens at {created.hostCityName} ({created.entryFeeGold:0}u entry, {created.prizePoolGold:0}u prize)!",
+                            $"Regional Tournament: {created.title} opens at {created.hostCityName} ({created.entryFeeGold:0}u entry, {created.prizePoolGold:0}u prize, {TournamentOpenDays}d open)!",
                             created.hostFiefId);
                     }
                 }

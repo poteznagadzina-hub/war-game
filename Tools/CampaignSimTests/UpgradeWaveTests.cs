@@ -275,7 +275,7 @@ namespace CampaignSimTests
 
             PendingEncounter triggered = null;
             var rng = new Random(707);
-            for (int step = 0; step < 300 && triggered == null; step++)
+            for (int step = 0; step < 600 && triggered == null; step++)
             {
                 CampaignArmySystem.TickContinuousMovement(state, world, grid, 0.1f, rng, enc => triggered = enc, null);
             }
@@ -593,7 +593,7 @@ namespace CampaignSimTests
         private static void TestGrandSlowSpeed(CongiaWorldBlueprint world)
         {
             var grid = EnsureGrid();
-            TestAssert.Approx(0.30f, CampaignArmySystem.BaseDailySpeedWorldUnits, 0.001f, "BaseDailySpeedWorldUnits == 0.30f");
+            TestAssert.Approx(0.18f, CampaignArmySystem.BaseDailySpeedWorldUnits, 0.001f, "BaseDailySpeedWorldUnits == 0.18f");
             var sim = new CampaignSimulation(world, null, grid);
             TestAssert.Approx(1.0f, sim.DaysPerSecondAt1x, 0.001f, "DaysPerSecondAt1x == 1.0f");
 
