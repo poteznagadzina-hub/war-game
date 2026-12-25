@@ -39,8 +39,13 @@ namespace WarGame.Campaign
                 else if (c.age >= 65) deathChance = 0.06;
                 else if (c.age >= 58) deathChance = 0.02;
 
-                if (deathChance > 0.0 && rng.NextDouble() < deathChance)
-                    toDie.Add(c);
+                if (deathChance > 0.0)
+                {
+                    int hlId = c.originHouseLordId > 0 ? c.originHouseLordId : c.lordId;
+                    deathChance *= UniversityPatronageEngine.GetHouseBonuses(state, hlId).elderMortalityMult;
+                    if (rng.NextDouble() < deathChance)
+                        toDie.Add(c);
+                }
             }
 
             // 2. Auto-marry active betrothals once both reach age 18
@@ -276,6 +281,7 @@ namespace WarGame.Campaign
             {
                 HouseCouncilAndManorEngine.DismissCouncilMember(state, victim.councilHouseLordId, victim.charId);
             }
+            UniversityPatronageEngine.RemoveCharacterFromAllFaculty(state, victim.charId);
 
             state.dynasty.AddDrama(state, "Succession", inheritedLordId > 0 ? 3 : 1,
                 $"Death of {victim.FullName} (age {victim.age})",

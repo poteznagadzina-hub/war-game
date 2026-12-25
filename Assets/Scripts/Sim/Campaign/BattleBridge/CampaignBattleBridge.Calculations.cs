@@ -233,6 +233,9 @@ namespace WarGame.Campaign
             EquipmentDatabase.SanitizeLoadout(preset.commander);
             commanderHpRatio = Clamp(army.commanderHpRatio > 0.01f ? army.commanderHpRatio : 0.25f, 0.15f, 1f);
 
+            UniversityBonusSummary uniMil = UniversityPatronageEngine.GetHouseBonuses(state, lord.id);
+            courierSpeedBonusPct += uniMil.courierSpeedBonusPct;
+
             if (army.squads != null)
             {
                 for (int i = 0; i < army.squads.Count && preset.squads.Count < EquipmentDatabase.MaxCombatSquads; i++)
@@ -247,12 +250,12 @@ namespace WarGame.Campaign
                     originBonuses.Add(new SquadOriginBonuses
                     {
                         originKingdomId = entry.originKingdomId,
-                        weaponDamageBonusPct = entry.weaponDamageBonusPct,
-                        armorBonusPct = entry.armorBonusPct,
-                        rangedDamageBonusPct = entry.rangedDamageBonusPct,
-                        rangedRangeBonusPct = entry.rangedRangeBonusPct,
+                        weaponDamageBonusPct = entry.weaponDamageBonusPct + uniMil.weaponDamageBonusPct,
+                        armorBonusPct = entry.armorBonusPct + uniMil.armorBonusPct,
+                        rangedDamageBonusPct = entry.rangedDamageBonusPct + uniMil.rangedDamageBonusPct,
+                        rangedRangeBonusPct = entry.rangedRangeBonusPct + uniMil.rangedRangeBonusPct,
                         cavalrySpeedBonusPct = entry.cavalrySpeedBonusPct,
-                        courierSpeedBonusPct = entry.courierSpeedBonusPct,
+                        courierSpeedBonusPct = entry.courierSpeedBonusPct + uniMil.courierSpeedBonusPct,
                         maxHpBonusPct = entry.maxHpBonusPct,
                         orgBonusPct = entry.orgBonusPct,
                         chargeBonusPct = entry.chargeBonusPct,

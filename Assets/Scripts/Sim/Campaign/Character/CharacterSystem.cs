@@ -465,7 +465,10 @@ namespace WarGame.Campaign
                     }
                 }
 
-                double deathChance = CharacterCatalog.GetAnnualNaturalDeathChance(age);
+                UniversityBonusSummary uniMed = UniversityPatronageEngine.GetHouseBonuses(state, lord.id);
+                int effectiveAge = Math.Max(0, age - uniMed.maxNaturalAgeBonus);
+                double deathChance = CharacterCatalog.GetAnnualNaturalDeathChance(effectiveAge) * uniMed.elderMortalityMult;
+                if (age >= CharacterCatalog.MaxNaturalAge + uniMed.maxNaturalAgeBonus) deathChance = 1.0;
                 if (deathChance > 0.0 && (deathChance >= 1.0 || rng.NextDouble() < deathChance))
                 {
                     p.isAlive = false;
@@ -732,6 +735,7 @@ namespace WarGame.Campaign
             }
 
             HouseCouncilAndManorEngine.TransferHouseLordId(state, oldId, newId);
+            UniversityPatronageEngine.TransferHouseLordId(state, oldId, newId);
             state.InvalidateLookupCaches();
         }
     }

@@ -456,11 +456,21 @@ namespace WarGame.Campaign
             LordState eLord = playerIsAttacker ? defender : attacker;
             HouseCouncilBonuses pCouncil = pLord != null ? HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, pLord.id) : HouseCouncilBonuses.Identity;
             HouseCouncilBonuses eCouncil = eLord != null ? HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, eLord.id) : HouseCouncilBonuses.Identity;
-            ctx.playerMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(pLord) * pCouncil.warhostCombatPowerMult;
-            ctx.enemyMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(eLord) * eCouncil.warhostCombatPowerMult;
+            UniversityBonusSummary pUni = pLord != null ? UniversityPatronageEngine.GetHouseBonuses(state, pLord.id) : UniversityBonusSummary.Identity;
+            UniversityBonusSummary eUni = eLord != null ? UniversityPatronageEngine.GetHouseBonuses(state, eLord.id) : UniversityBonusSummary.Identity;
+            ctx.playerMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(pLord) * pCouncil.warhostCombatPowerMult * (1f + pUni.martialPowerBonusPct);
+            ctx.enemyMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(eLord) * eCouncil.warhostCombatPowerMult * (1f + eUni.martialPowerBonusPct);
             ctx.playerValorRenownMult = CharacterSystem.GetValorRenownMultiplier(pLord) * pCouncil.battleRenownMult;
             ctx.playerValorCommanderBonusPct = CharacterSystem.GetValorCommanderBonusPct(pLord) + pCouncil.commanderCombatBonus;
             ctx.enemyValorCommanderBonusPct = CharacterSystem.GetValorCommanderBonusPct(eLord) + eCouncil.commanderCombatBonus;
+            if (isSiege)
+            {
+                UniversityBonusSummary attUni = playerIsAttacker ? pUni : eUni;
+                if (attUni.hasFieldEngineeringBreakthrough && ctx.defenderFortificationBonus > 0f)
+                {
+                    ctx.defenderFortificationBonus = (float)Math.Round(ctx.defenderFortificationBonus * 0.70f, 3);
+                }
+            }
 
             // Populate up to 3 living War Companion children (age 14+) and commander noble IDs
             ctx.playerCompanions = CollectPlayerCompanions(state, pLord);

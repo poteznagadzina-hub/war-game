@@ -27,7 +27,8 @@ namespace WarGame.Campaign
                 int fiefCount = state.GetFiefsOwnedByLord(lordId).Count;
                 LordState lord = state.GetLord(lordId);
                 float wealth = lord != null ? Mathf.Max(0f, lord.gold) : 0f;
-                return Mathf.Max(250f, (300f + fiefCount * 220f + wealth * 0.45f) * ratingFactor);
+                float creditBonus = UniversityPatronageEngine.GetHouseBonuses(state, lordId).creditLimitBonusPct;
+                return Mathf.Max(250f, (300f + fiefCount * 220f + wealth * 0.45f) * ratingFactor * (1f + creditBonus));
             }
 
             int kFiefs = 0;
@@ -77,6 +78,11 @@ namespace WarGame.Campaign
             KingdomFiscalState kf = state.economy.GetKingdomFiscal(kingdomId);
             float rating = kf != null ? kf.creditRating : 70f;
             float apr = Mathf.Clamp(0.24f - rating * 0.0018f, 0.06f, 0.22f);
+            if (lordId > 0)
+            {
+                float aprCut = UniversityPatronageEngine.GetHouseBonuses(state, lordId).bankingAprReduction;
+                apr = Mathf.Max(0.03f, apr - aprCut);
+            }
             float totalDue = amount * (1f + apr * (termMonths / 12f));
             float monthlyPayment = totalDue / termMonths;
 

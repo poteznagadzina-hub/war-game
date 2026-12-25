@@ -172,6 +172,17 @@ namespace WarGame.Campaign
             DynastyUI?.Open(tabIndex);
         }
 
+        public void OpenUniversitiesPanel(int focusUniId = -1)
+        {
+            if (State == null) return;
+            PoliticsUI?.Close();
+            DiplomacyUI?.Close();
+            WarhostUI?.Close();
+            EconomyUI?.Close();
+            TreasuryUI?.Close();
+            DynastyUI?.OpenUniversitiesPanel(focusUniId);
+        }
+
         public void OpenSkillTreeFromCampaign()
         {
             Sim?.SetPaused(true);
@@ -289,8 +300,14 @@ namespace WarGame.Campaign
 
         private void HandleUrgentNotification(string message, int focusFiefId)
         {
-            if (!string.IsNullOrEmpty(message))
-                HudUI?.ShowToast(message, ToastGold);
+            if (string.IsNullOrEmpty(message)) return;
+            Color accent = ToastGold;
+            if (message.StartsWith("Poaching alert:", StringComparison.OrdinalIgnoreCase))
+                accent = ToastRed;
+            else if (message.StartsWith("Breakthrough:", StringComparison.OrdinalIgnoreCase) ||
+                     message.StartsWith("Great Work:", StringComparison.OrdinalIgnoreCase))
+                accent = new Color(0.76f, 0.56f, 0.96f, 1f);
+            HudUI?.ShowToast(message, accent);
         }
 
         private void HandleFiefHovered(int fiefId)

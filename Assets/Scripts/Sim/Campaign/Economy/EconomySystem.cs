@@ -119,5 +119,57 @@ namespace WarGame.Campaign
             float supIdx = MarketPricingEngine.GetCategoryPriceIndex(state, world, fiefId, StrategicGoodCategory.Supply);
             return Mathf.Clamp(foodIdx * 0.6f + supIdx * 0.4f, 0.75f, 1.95f);
         }
+
+        /// <summary>
+        /// Queries and optionally consumes stock across all goods matching a StrategicGoodCategory
+        /// in the fief's regional market. Used for strict founding requirements (Construction &amp; Luxury).
+        /// </summary>
+        public static bool TryConsumeCategoryGoods(
+            CampaignState state,
+            CongiaWorldBlueprint world,
+            int fiefId,
+            StrategicGoodCategory category,
+            float requiredQty,
+            bool commit,
+            out float avgPriceRatio,
+            out float totalAvailable)
+        {
+            avgPriceRatio = 1f;
+            totalAvailable = 0f;
+            if (state?.economy == null || !state.economy.initialized || world == null) return false;
+            CongiaFiefDef fDef = world.GetFief(fiefId);
+            MarketState market = fDef != null ? state.economy.GetMarket(fDef.marketId) : null;
+            if (market?.goods == null) return false;
+
+            float ratioSum = 0f;
+            int ratioCount = 0;
+            for (int i = 0; i < market.goods.Count; i++)
+            {
+                MarketGoodState gs = market.goods[i];
+                if (gs == null || gs.stock <= 0f) continue;
+                CongiaGoodDef gDef = world.GetGood(gs.goodId);
+                if (gDef == null || gDef.GetCategory() != category) continue;
+                totalAvailable += gs.stock;
+                ratioSum += Mathf.Clamp(gs.price / Mathf.Max(0.25f, gs.baseValue), 0.7f, 2.0f);
+                ratioCount++;
+            }
+
+            if (ratioCount > 0) avgPriceRatio = ratioSum / ratioCount;
+            if (totalAvailable + 0.001f < requiredQty) return false;
+            if (!commit) return true;
+
+            float rem = requiredQty;
+            for (int i = 0; i < market.goods.Count && rem > 0.001f; i++)
+            {
+                MarketGoodState gs = market.goods[i];
+                if (gs == null || gs.stock <= 0f) continue;
+                CongiaGoodDef gDef = world.GetGood(gs.goodId);
+                if (gDef == null || gDef.GetCategory() != category) continue;
+                float take = Mathf.Min(rem, gs.stock);
+                gs.stock = Mathf.Max(0f, gs.stock - take);
+                rem -= take;
+            }
+            return true;
+        }
     }
 }

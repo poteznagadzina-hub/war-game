@@ -167,7 +167,7 @@ namespace WarGame.Campaign
 
                 BuildOwnershipAndSiegeCard(state, world, fief, fDef, player, ownerKingdom, ownerLord, underSiege);
                 BuildEconomyAndGoodsCard(state, world, fief, fDef, econ);
-                BuildCapitalUniversityCard(state, fief, player);
+                BuildLocalOrFoundUniversityCard(state, world, fief, player);
                 BuildHouseManorCard(state, fief, player);
 
                 if (isPlayerOwned && !fief.IsOccupied)
@@ -640,6 +640,7 @@ namespace WarGame.Campaign
                 h = h * 31 + (underSiege ? 1 : 0);
                 h = h * 31 + (playerBesieging ? 1 : 0);
                 h = HashManorState(state, player, h);
+                h = HashUniversityState(state, fief, player, h);
                 if (underSiege && fief.siege != null)
                 {
                     h = h * 31 + fief.siege.besiegingArmyLordId;

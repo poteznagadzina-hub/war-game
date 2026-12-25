@@ -17,6 +17,20 @@ namespace WarGame.Campaign
             LordState player = state.GetPlayerLord();
             DynastyCharacter pHead = player != null ? state.dynasty.GetHouseHead(player.id) : null;
 
+            RectTransform modeRow = CreateBox(content, "EduModeRow", 34f, new Color(0.10f, 0.08f, 0.09f, 0.94f));
+            BloodlinesUIHelper.CreateButton(modeRow, "ModeTrain", "Training & Enrollment", 11, _bodyFont, b1, _white, _educationSubMode == 0,
+                new Vector2(0.01f, 0.12f), new Vector2(0.49f, 0.88f), Vector2.zero, Vector2.zero,
+                () => { _educationSubMode = 0; RefreshNow(); });
+            BloodlinesUIHelper.CreateButton(modeRow, "ModeUni", "Universities & Patronage", 11, _bodyFont, b3, _white, _educationSubMode == 1,
+                new Vector2(0.51f, 0.12f), new Vector2(0.99f, 0.88f), Vector2.zero, Vector2.zero,
+                () => { _educationSubMode = 1; RefreshNow(); });
+
+            if (_educationSubMode == 1)
+            {
+                BuildUniversitiesPatronageView(state, content);
+                return;
+            }
+
             AddSectionHeader(content, "Training Track (Applies to Tutor / Self-Train buttons)");
             RectTransform trackRow = CreateBox(content, "TrackRow", 36f, new Color(0.11f, 0.09f, 0.09f, 0.92f));
             TrainingTrack[] tracks = { TrainingTrack.Martial, TrainingTrack.Stewardship, TrainingTrack.Diplomacy, TrainingTrack.Intrigue, TrainingTrack.Valor, TrainingTrack.Scholarship };
@@ -114,7 +128,7 @@ namespace WarGame.Campaign
             for (int i = 0; i < unis.Count; i++)
             {
                 CapitalUniversityDef uni = unis[i];
-                bool accessible = UniversityAndTrainingEngine.CanAccessUniversity(state, player != null ? player.kingdomId : 0, uni.kingdomId, out float tuition, out string accMsg);
+                bool accessible = UniversityAndTrainingEngine.CanAccessUniversityForLord(state, state.playerLordId, uni.kingdomId, out float tuition, out string accMsg);
                 RectTransform uRow = CreateBox(content, $"Uni_{uni.kingdomId}", 64f, new Color(0.11f, 0.11f, 0.13f, 0.94f));
                 BloodlinesUIHelper.CreateText(uRow, "Txt",
                     $"<b>{uni.universityName}</b>  <color=#E8C257>({uni.specialtyTitle})</color>\n" +

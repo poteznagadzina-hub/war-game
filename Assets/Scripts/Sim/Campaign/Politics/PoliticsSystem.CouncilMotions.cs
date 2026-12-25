@@ -246,7 +246,8 @@ namespace WarGame.Campaign
 
             lord.influence = lord.influence + priorInf - influenceSpent;
             float weight = ComputeCouncilVoteWeight(state, kingdom, lord, influenceSpent)
-                * HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, lord.id).motionVoteWeightMult;
+                * HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, lord.id).motionVoteWeightMult
+                * UniversityPatronageEngine.GetHouseBonuses(state, lord.id).councilVoteWeightMult;
 
             if (existing != null)
             {
