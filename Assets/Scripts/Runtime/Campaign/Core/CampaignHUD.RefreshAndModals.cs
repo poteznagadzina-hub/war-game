@@ -493,6 +493,9 @@ namespace WarGame.Campaign
                 case "Building": return "#C8B884";
                 case "Military": return "#E89854";
                 case "Unrest": return "#FF4D4D";
+                case "Bandit": return "#E05A47";
+                case "Smuggler": return "#5CE6CE";
+                case "Scandal": return "#FF665A";
                 default: return "#D2D2D2";
             }
         }

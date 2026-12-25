@@ -189,6 +189,11 @@ namespace WarGame.Campaign
             if (encounter == null)
                 throw new ArgumentNullException(nameof(encounter));
 
+            if (TryGetActiveRogueEncounter(state, encounter.encounterId, out RogueWorldState rogues, out RoguePendingEncounter rEnc))
+            {
+                return BuildRogueBattleContext(state, world, encounter, terrain, rogues, rEnc);
+            }
+
             CongiaFiefDef fiefDef = world != null ? world.GetFief(encounter.fiefId) : null;
             FiefState fiefState = state != null ? state.GetFief(encounter.fiefId) : null;
 

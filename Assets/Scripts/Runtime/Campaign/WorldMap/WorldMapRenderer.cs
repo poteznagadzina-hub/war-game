@@ -573,6 +573,7 @@ namespace WarGame.Campaign
             UpdatePlayerMarchPath(state, zoom);
             UpdateTradeArcs(state, mode);
             UpdateCaravanOverlays(state, zoom);
+            UpdateRogueOverlays(state, zoom);
             UpdateFocusLabel(state, selectedFiefId, hoveredFiefId);
 
             _isDirty = false;
@@ -667,7 +668,9 @@ namespace WarGame.Campaign
             AnimateLiveOverlays(zoom);
 
             // 4. Trade caravan & merchant ship markers
-            UpdateCaravanOverlays(CampaignManager.Instance != null ? CampaignManager.Instance.State : null, zoom);
+            CampaignState liveSt = CampaignManager.Instance != null ? CampaignManager.Instance.State : null;
+            UpdateCaravanOverlays(liveSt, zoom);
+            UpdateRogueOverlays(liveSt, zoom);
         }
 
     }

@@ -27,7 +27,7 @@ namespace WarGame.Campaign
     /// Defaults to Application.persistentDataPath/CampaignSaves inside Unity, and supports
     /// a custom save directory for ECall-free headless unit tests.
     /// </summary>
-    public class CampaignSaveStore
+    public partial class CampaignSaveStore
     {
         public const string AutosaveSlotName = "autosave";
         private const string FileExtension = ".json";
@@ -222,7 +222,8 @@ namespace WarGame.Campaign
         public static string SerializeToJson(CampaignState state, bool prettyPrint = true)
         {
             if (state == null) return "{}";
-            return CampaignSaveStoreRegiments.SerializeStateWithRegiments(state, prettyPrint);
+            string withRegiments = CampaignSaveStoreRegiments.SerializeStateWithRegiments(state, prettyPrint);
+            return InjectRogueJson(withRegiments, state, prettyPrint);
         }
 
         public static CampaignState DeserializeFromJson(string json)
@@ -234,6 +235,7 @@ namespace WarGame.Campaign
                 SanitizeLoadedState(state);
                 state.RebuildLookupCaches();
                 CampaignSaveStoreRegiments.LoadRegimentsIntoState(state, json);
+                RestoreRogueJson(json, state);
             }
             return state;
         }

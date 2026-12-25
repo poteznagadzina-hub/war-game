@@ -41,6 +41,12 @@ namespace WarGame.Campaign
                     c.worldY = Mathf.Lerp(origDef.worldY, destDef.worldY, t);
                 }
 
+                // Nearby Road Bandits ambush (steals real trade-good cargo onto the band)
+                if (RogueEconomyBridge.TryAmbushCaravan(state, world, c, rng, out _))
+                {
+                    continue;
+                }
+
                 // Random piracy/banditry check (reduced by escort power)
                 if (rng != null && c.progress > 0.15f && c.progress < 0.85f)
                 {
