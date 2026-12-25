@@ -161,7 +161,8 @@ namespace WarGame.Campaign
 
             float stewardTaxMult = CharacterSystem.GetStewardshipTaxMultiplier(owner);
             float councilStewMult = owner != null ? HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, owner.id).taxAndTradeIncomeMult : 1f;
-            econ.taxIncome = (baseEconomic + b.taxBonusFlat) * (1f + b.taxBonusPct) * taxRateMult * loyaltyEff * siegePenalty * stewardTaxMult * councilStewMult;
+            float uniEcoMult = owner != null ? UniversityPatronageEngine.GetHouseBonuses(state, owner.id).taxTradeBonusMult : 1f;
+            econ.taxIncome = (baseEconomic + b.taxBonusFlat) * (1f + b.taxBonusPct) * taxRateMult * loyaltyEff * siegePenalty * stewardTaxMult * councilStewMult * uniEcoMult;
 
             // 2. Trade Income (scales with local goods, roads, water access, MarketHall/HarborWharf, and realm trade openness)
             int localGoodsCount = (fDef != null && fDef.localGoodIds != null) ? fDef.localGoodIds.Length : 0;
@@ -177,7 +178,7 @@ namespace WarGame.Campaign
             float navalMult = (hasNaval && fief.HasBuilding(BuildingType.HarborWharf)) ? 0.20f : 0f;
             float republicMult = isMerchantRepublic ? 1.20f : 1.0f;
 
-            econ.tradeIncome = baseTrade * (1f + b.tradeBonusPct + navalMult) * tradeOpenness * republicMult * siegePenalty * councilStewMult;
+            econ.tradeIncome = baseTrade * (1f + b.tradeBonusPct + navalMult) * tradeOpenness * republicMult * siegePenalty * councilStewMult * uniEcoMult;
 
             // 3. Charter Income (active charters sourced from this fief, net of effective tariff/embargo)
             float charterSum = 0f;
@@ -509,7 +510,8 @@ namespace WarGame.Campaign
                     float luxuryInf = cats.Contains(StrategicGoodCategory.Luxury) ? 1.0f : 0f;
 
                     // Influence, Renown & Imperial Merit
-                    lord.influence += 1.5f + fiefCount * 0.75f + (int)lord.rank * 0.6f + courthouseLevels * 0.8f + luxuryInf;
+                    float uniInf = UniversityPatronageEngine.GetHouseBonuses(state, lord.id).monthlyInfluenceBonus;
+                    lord.influence += 1.5f + fiefCount * 0.75f + (int)lord.rank * 0.6f + courthouseLevels * 0.8f + luxuryInf + uniInf;
                     lord.renown += (0.5f + fiefCount * 0.25f + (lord.isRuler ? 1.0f : 0f)) * CharacterSystem.GetValorRenownMultiplier(lord);
 
                     KingdomState kingdom = state.GetKingdom(lord.kingdomId);

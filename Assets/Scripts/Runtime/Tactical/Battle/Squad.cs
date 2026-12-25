@@ -39,6 +39,8 @@ namespace WarGame
         public float SizeScale { get; private set; } = 1f;
         public int PendingMergePartnerId { get; set; } = -1;
         public int CompanionChildCharId { get; set; } = -1;
+        public int NobleCharId { get; set; } = -1;
+        public bool HasEscapedBorder { get; set; }
 
         public int RegimentId { get; private set; }
         public Campaign.VeterancyRank RegimentRank { get; private set; }

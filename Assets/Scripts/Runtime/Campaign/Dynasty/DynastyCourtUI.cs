@@ -24,7 +24,7 @@ namespace WarGame.Campaign
         private RectTransform _inspectorBody;
         private Text _headerSubText;
         private Text _statusBannerText;
-        private readonly StyledButton[] _tabButtons = new StyledButton[8];
+        private readonly StyledButton[] _tabButtons = new StyledButton[9];
 
         private DynastyTab _activeTab = DynastyTab.FamilyTree;
         private int _selectedCharId = -1;
@@ -39,6 +39,9 @@ namespace WarGame.Campaign
         private int _composePlotTargetId = -1;
         private TrainingTrack _selectedTrainingTrack = TrainingTrack.Martial;
         private int _selectedBallThemeIndex;
+        private int _educationSubMode;
+        private int _selectedUniversityId = -1;
+        private int _universitySubTab;
         private string _lastFeedback = string.Empty;
 
         private static readonly string[] TabTitles =
@@ -50,7 +53,8 @@ namespace WarGame.Campaign
             "Drama Log",
             "Education",
             "Careers",
-            "Manor & Council"
+            "Manor & Council",
+            "Prisoners & Hostages"
         };
 
         private static readonly Color ColGreen = new Color(0.42f, 0.84f, 0.48f, 1f);
@@ -97,6 +101,13 @@ namespace WarGame.Campaign
             RefreshNow();
         }
 
+        public void OpenUniversitiesPanel(int focusUniId = -1)
+        {
+            _educationSubMode = 1;
+            if (focusUniId > 0) _selectedUniversityId = focusUniId;
+            Open((int)DynastyTab.Education);
+        }
+
         public void Close()
         {
             if (_modalRoot != null)
@@ -114,9 +125,10 @@ namespace WarGame.Campaign
             int spouseLordId = player != null ? DynastySystem.GetSpouseLordId(state, player.id) : -1;
             LordState spLord = spouseLordId > 0 ? state.GetLord(spouseLordId) : null;
             string spStr = spLord != null ? $"  •  Spouse Realm: {spLord.houseName}" : "";
+            string regTag = CaptivitySystem.IsPlayerImprisoned(state) ? "  •  <color=#F05A4A>IMPRISONED (REGENCY)</color>" : "";
             _headerSubText.text =
                 $"{(pHead != null ? pHead.FullName : "Dynasty")}  •  {state.dynasty.characters.Count} Nobles  •  " +
-                $"{state.dynasty.secrets.Count} Secrets  •  {state.GetDateString()}{spStr}";
+                $"{state.dynasty.secrets.Count} Secrets  •  {state.GetDateString()}{spStr}{regTag}";
 
             _statusBannerText.text = string.IsNullOrEmpty(_lastFeedback)
                 ? "Select any noble to inspect traits, bonds, and court actions."
@@ -137,6 +149,7 @@ namespace WarGame.Campaign
                 case DynastyTab.Education: BuildEducationTab(state, _contentArea); break;
                 case DynastyTab.Careers: BuildCareersTab(state, _contentArea); break;
                 case DynastyTab.ManorAndCouncil: BuildManorAndCouncilTab(state, _contentArea); break;
+                case DynastyTab.PrisonersAndHostages: BuildPrisonersTab(state, _contentArea); break;
             }
 
             RebuildInspectorDrawer(state);
@@ -172,18 +185,18 @@ namespace WarGame.Campaign
 
             BloodlinesUIHelper.CreateCloseButton(card, _theme, _white, Close);
 
-            // 8 Tab Buttons
+            // 9 Tab Buttons
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            float tabW = 138f;
+            float tabW = 122f;
             float startX = 22f;
             for (int i = 0; i < TabTitles.Length; i++)
             {
                 int idx = i;
-                _tabButtons[i] = BloodlinesUIHelper.CreateButton(card, $"Tab_{i}", TabTitles[i], 12, _bodyFont,
+                _tabButtons[i] = BloodlinesUIHelper.CreateButton(card, $"Tab_{i}", TabTitles[i], 11, _bodyFont,
                     b1, _white, i == 0,
                     new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(startX + i * (tabW + 5f), -126f),
-                    new Vector2(startX + i * (tabW + 5f) + tabW, -88f),
+                    new Vector2(startX + i * (tabW + 4f), -126f),
+                    new Vector2(startX + i * (tabW + 4f) + tabW, -88f),
                     () =>
                     {
                         _activeTab = (DynastyTab)idx;

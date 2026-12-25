@@ -216,7 +216,8 @@ namespace WarGame.Campaign
                 DiplomacyTradeSystem.RecalculateWarscore(state, world, war);
             }
 
-            if (loser.army.GetActiveSquadCount() <= 0)
+            bool loserShattered = loser.army.GetActiveSquadCount() <= 0;
+            if (loserShattered)
             {
                 // Shattered AI warhost: relocate safely >= 12u away to home/capital to rebuild
                 RetreatArmyToNearestFriendlyFief(state, world, loser, winner.army.worldX, winner.army.worldY, MinShatteredRelocateDistance);
@@ -227,6 +228,21 @@ namespace WarGame.Campaign
             {
                 loser.army.battleImmunityDays = Math.Max(loser.army.battleImmunityDays, 5.0f);
                 RetreatAiArmySmoothly(state, world, terrain, loser, winner.army.worldX, winner.army.worldY);
+            }
+
+            if (state.dynasty != null && !CaptivitySystem.IsLordImprisoned(state, loser.id))
+            {
+                float cavRatio = GetArmyCavalryRatio(winner.army);
+                float defeatMargin = ClampFloat(1f - ratio, 0f, 1f);
+                float capChance = CampaignBattleBridge.ComputeAutoResolveCaptureChance(defeatMargin, cavRatio, loserShattered);
+                DynastyCharacter loserHead = state.dynasty.GetHouseHead(loser.id);
+                if (loserHead != null && rng.NextDouble() <= capChance)
+                {
+                    CongiaFiefDef cDef = world.GetFief(battleFiefId);
+                    CaptivitySystem.CaptureNoble(state, loserHead.charId, winner.id,
+                        cDef != null ? cDef.DisplayName : "the frontier",
+                        PrisonerCustodyMode.Dungeon, isHostageWard: false, -1, -1, out _, out _);
+                }
             }
 
             if (winner.isRuler || loser.isRuler || (atkPower + defPower) >= 3200f)
@@ -441,9 +457,10 @@ namespace WarGame.Campaign
                 float tierResistance = fief.tier == FiefTier.Capital ? 0.35f : (fief.tier == FiefTier.City ? 0.20f : 0f);
                 float fortResistance = 1.0f + fortLevel * 0.40f + tierResistance;
 
+                UniversityBonusSummary besiegerUni = UniversityPatronageEngine.GetHouseBonuses(state, besieger.id);
                 float strengthRatio = ClampFloat(attackerStrength / Math.Max(120f, garrisonDefense * 2.8f), 0.35f, 3.2f);
-                float dailyProgress = ClampFloat((6.8f * strengthRatio) / fortResistance, 2.0f, 18.0f);
-                float wallDrain = ClampFloat((5.2f * strengthRatio) / (1.0f + fortLevel * 0.55f), 1.5f, 14.0f);
+                float dailyProgress = ClampFloat(((6.8f * strengthRatio) / fortResistance) * besiegerUni.siegeProgressMult, 2.0f, 24.0f);
+                float wallDrain = ClampFloat(((5.2f * strengthRatio) / (1.0f + fortLevel * 0.55f)) * besiegerUni.siegeProgressMult, 1.5f, 18.0f);
 
                 fief.siege.daysBesieged++;
                 fief.siege.siegeProgress = Math.Min(100f, fief.siege.siegeProgress + dailyProgress);
@@ -455,9 +472,9 @@ namespace WarGame.Campaign
 
                 if (fief.garrisonStrength > 30 && besieger.army.squads != null)
                 {
-                    float attr = LordHasStrategicCategory(state, world, besieger, StrategicGoodCategory.Supply)
+                    float attr = (LordHasStrategicCategory(state, world, besieger, StrategicGoodCategory.Supply)
                         ? 0.0025f
-                        : 0.0040f;
+                        : 0.0040f) * besiegerUni.siegeSupplyAttritionMult;
                     for (int s = 0; s < besieger.army.squads.Count; s++)
                     {
                         CampaignSquadEntry sq = besieger.army.squads[s];
@@ -561,6 +578,8 @@ namespace WarGame.Campaign
                 "War",
                 $"{fiefName} has fallen to {besieger.name} of {besieger.houseName} ({kLabel}) after siege!",
                 fief.fiefId);
+
+            CampaignBattleBridge.RollSiegeFallCaptures(state, fief, besieger, fiefName, null);
 
             onFiefOccupied?.Invoke(fief.fiefId, besieger.kingdomId, besieger.id);
         }

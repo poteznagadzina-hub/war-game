@@ -113,6 +113,8 @@ namespace WarGame.Campaign
             if (bond != null)
             {
                 float bondMod = bond.affection * 0.25f + bond.trust * 0.20f + bond.respect * 0.20f - bond.rivalry * 0.35f;
+                if (bond.HasBond(BondType.Lover)) { bondMod += 10f; notes.Add("Lover +10"); }
+                else if (bond.HasBond(BondType.Friend)) { bondMod += 6f; notes.Add("Friend +6"); }
                 score += bondMod;
                 notes.Add($"Bond {FormatSigned(bondMod)}");
             }

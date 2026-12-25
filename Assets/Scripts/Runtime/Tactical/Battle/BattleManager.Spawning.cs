@@ -154,6 +154,7 @@ namespace WarGame
             SquadLoadout pCmdLoadout = playerPreset.commander ?? EquipmentDatabase.CreateDefaultLoadout(UnitType.Commander, "Lord's Guard");
             Squad pCmd = SpawnSquadFromLoadout(pCmdLoadout, Faction.Player, SafeSpawn(new Vector2(pCmdX, pRect.center.y), pRect), 0f);
             _campaignPlayerCommanderId = pCmd.SquadId;
+            pCmd.NobleCharId = ctx.playerCommanderCharId;
             ApplyStartingHpRatio(pCmd, ctx.playerCommanderHpRatio);
 
             var pInf = new List<(int idx, SquadLoadout sl)>();
@@ -192,6 +193,7 @@ namespace WarGame
                     if (cSquad != null)
                     {
                         cSquad.CompanionChildCharId = cu.charId;
+                        cSquad.NobleCharId = cu.charId;
                     }
                 }
             }
@@ -209,6 +211,7 @@ namespace WarGame
             SquadLoadout eCmdLoadout = enemyPreset.commander ?? EquipmentDatabase.CreateDefaultLoadout(UnitType.Commander, "Enemy Commander");
             Squad eCmd = SpawnSquadFromLoadout(eCmdLoadout, Faction.Enemy, SafeSpawn(new Vector2(eCmdX, eCmdY), eRect), 180f);
             _campaignEnemyCommanderId = eCmd.SquadId;
+            eCmd.NobleCharId = ctx.enemyCommanderCharId;
             ApplyStartingHpRatio(eCmd, ctx.enemyCommanderHpRatio);
 
             var eInf = new List<(int idx, SquadLoadout sl)>();

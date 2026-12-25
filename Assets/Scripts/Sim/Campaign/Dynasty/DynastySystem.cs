@@ -21,6 +21,7 @@ namespace WarGame.Campaign
             {
                 state.dynasty.RebuildCaches();
                 HouseCouncilAndManorEngine.EnsureManorsInitialized(state, rng);
+                UniversityPatronageEngine.EnsureInitialized(state, rng);
             }
         }
 
@@ -32,8 +33,10 @@ namespace WarGame.Campaign
             UniversityAndTrainingEngine.DailyTick(state, rng);
             CareerAndWorksEngine.DailyTick(state, rng);
             HouseCouncilAndManorEngine.DailyTick(state, rng);
+            UniversityPatronageEngine.DailyTick(state, world, rng);
             LifecycleAndSuccessionEngine.DailyTick(state, world, rng);
             IntrigueAndSecretsEngine.DailyTick(state, world, rng);
+            CaptivitySystem.DailyTick(state, world, rng);
         }
 
         public static int GetSpouseLordId(CampaignState state, int lordId)

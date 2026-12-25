@@ -118,6 +118,7 @@ namespace WarGame.Campaign
         {
             reason = null;
             if (c == null || !c.isAlive) { reason = "Character is deceased."; return false; }
+            if (CaptivitySystem.IsCharacterImprisoned(state, c.charId)) { reason = "Currently held in captivity."; return false; }
             if (c.age < ManorAndCouncilCatalog.MinCouncilAge) { reason = $"Must be at least {ManorAndCouncilCatalog.MinCouncilAge} years old."; return false; }
 
             DynastyCharacter head = state.dynasty.GetHouseHead(houseLordId);

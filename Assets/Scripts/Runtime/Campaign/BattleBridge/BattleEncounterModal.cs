@@ -412,10 +412,14 @@ namespace WarGame.Campaign
 
             if (_fightLiveBtn != null)
             {
-                bool locked = _manager?.State != null && PregnancyEngine.IsFemalePlayerLateTrimester(_manager.State);
+                bool imprisoned = _manager?.State != null && CaptivitySystem.IsPlayerImprisoned(_manager.State);
+                bool pregnantLocked = _manager?.State != null && PregnancyEngine.IsFemalePlayerLateTrimester(_manager.State);
+                bool locked = imprisoned || pregnantLocked;
                 _fightLiveBtn.button.interactable = !locked;
                 if (_fightLiveBtn.label != null)
-                    _fightLiveBtn.label.text = locked ? "Late Trimester — Use Auto-Resolve" : "Fight Tactical Battle";
+                    _fightLiveBtn.label.text = imprisoned
+                        ? "Imprisoned — Regency Captain Commands"
+                        : (pregnantLocked ? "Late Trimester — Use Auto-Resolve" : "Fight Tactical Battle");
             }
 
             if (_withdrawBtn.label != null)
@@ -615,6 +619,19 @@ namespace WarGame.Campaign
                     csb.Append(co.diedInBattle
                         ? $"<color=#F05A4A>{name} [FALLEN]</color>"
                         : $"{name} <color=#8CD97A>{Mathf.RoundToInt(co.survivingHpRatio * 100f)}%</color>");
+                }
+            }
+
+            if (result.capturedNobles != null && result.capturedNobles.Count > 0)
+            {
+                csb.Append("\n<b>Captured Nobles:</b> ");
+                for (int i = 0; i < result.capturedNobles.Count; i++)
+                {
+                    CapturedNobleOutcome cn = result.capturedNobles[i];
+                    if (cn == null) continue;
+                    if (i > 0) csb.Append("  •  ");
+                    string col = cn.isPlayerSide ? "#F05A4A" : "#E8C257";
+                    csb.Append($"<color={col}>{cn.name}</color> ({cn.reason})");
                 }
             }
 
