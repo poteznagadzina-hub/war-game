@@ -67,6 +67,7 @@ namespace WarGame.Campaign
             _dayAccumulator = 0f;
             SpeedLevel = 0;
             _lastNonZeroSpeed = 1;
+            CampaignIntelEngine.EnsureInitialized(State, World);
 
             OnStateChanged?.Invoke();
         }
@@ -79,6 +80,7 @@ namespace WarGame.Campaign
             State.RebuildLookupCaches();
             Rng = new Random(State.seed + State.totalDays * 37 + 17);
             CharacterSystem.EnsureAllLordsHaveProfiles(State, Rng);
+            CampaignIntelEngine.EnsureInitialized(State, World);
             _dayAccumulator = 0f;
             SpeedLevel = 0;
             _lastNonZeroSpeed = 1;
@@ -225,7 +227,10 @@ namespace WarGame.Campaign
             // 5b. Logistics: daily supply consumption & zero-supply attrition/morale penalties
             LogisticsSystem.DailyTick(State, World);
 
-            // 5c. Frontier Bandits, War Deserters, Smugglers & Hideouts (caps, despawn, discovery, prosperity drain)
+            // 5c. Fog of War, Courier Reports, Ghost Markers & Spy Networks
+            CampaignIntelEngine.DailyTick(State, World, Rng);
+
+            // 5d. Frontier Bandits, War Deserters, Smugglers & Hideouts (caps, despawn, discovery, prosperity drain)
             RogueBandEngine.DailyTick(
                 State,
                 World,

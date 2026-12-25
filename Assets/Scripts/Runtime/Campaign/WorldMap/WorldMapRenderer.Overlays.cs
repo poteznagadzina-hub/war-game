@@ -82,10 +82,13 @@ namespace WarGame.Campaign
             bool hideSieges = (_lastActiveView == CampaignMapView.Economy);
             if (!hideSieges && state != null && state.fiefs != null && _world != null)
             {
+                int playerKId = GetPlayerKingdomId(state);
                 for (int i = 0; i < state.fiefs.Count && used < _siegePool.Count; i++)
                 {
                     FiefState f = state.fiefs[i];
                     if (f == null || f.siege == null || !f.siege.active) continue;
+                    if (playerKId > 0 && CampaignIntelEngine.GetFiefVisibility(state, playerKId, f.fiefId) == IntelVisibility.HardShroud)
+                        continue;
 
                     CongiaFiefDef def = _world.GetFief(f.fiefId);
                     if (def == null) continue;
@@ -128,12 +131,15 @@ namespace WarGame.Campaign
                 return;
             }
 
+            int viewerKingdomId = GetPlayerKingdomId(state);
+
             // First pass: count stationary land armies sharing a fief for clean radial fan-out
             for (int i = 0; i < state.lords.Count; i++)
             {
                 LordState lord = state.lords[i];
                 if (lord == null || lord.army == null) continue;
                 if (!lord.isPlayer && lord.army.GetActiveSquadCount() <= 0 && lord.army.commanderHpRatio <= 0.01f) continue;
+                if (!lord.isPlayer && viewerKingdomId > 0 && !CampaignIntelEngine.IsEnemyArmyVisible(state, viewerKingdomId, lord.id)) continue;
 
                 if (!lord.army.isMoving && !lord.army.isAtSea && lord.army.currentFiefId > 0)
                 {
@@ -159,6 +165,8 @@ namespace WarGame.Campaign
 
                 int squadCount = lord.army.GetActiveSquadCount();
                 if (!lord.isPlayer && squadCount <= 0 && lord.army.commanderHpRatio <= 0.01f)
+                    continue;
+                if (!lord.isPlayer && viewerKingdomId > 0 && !CampaignIntelEngine.IsEnemyArmyVisible(state, viewerKingdomId, lord.id))
                     continue;
 
                 ArmyBannerSlot slot = EnsureArmyPoolSlot(used++);

@@ -116,6 +116,9 @@ namespace CampaignSimTests
                 // Endgame University Ownership, Research Grants & Great Works
                 UniversityTests.Register(Run, () => _world);
 
+                // Campaign Fog of War & Spy Networks
+                IntelAndSpyTests.Register(Run, () => _world);
+
                 // Frontier Bandits, Deserters, Smugglers & Hideouts
                 RogueBandTests.Register(Run, () => _world);
 

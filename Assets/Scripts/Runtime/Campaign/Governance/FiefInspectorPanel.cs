@@ -189,7 +189,8 @@ namespace WarGame.Campaign
                 {
                     LogisticsControlsUI.BuildFiefLogisticsCard(_bodyContent, state, world, fief, player, _theme, _white, _bodyFont, _manager);
                     BuildForeignActionsCard(state, fief, player, ownerKingdom);
-                    BuildForeignStructuresIntelCard(fief);
+                    if (AreForeignStructuresKnown(state, fief, player))
+                        BuildForeignStructuresIntelCard(fief);
                 }
 
                 RebuildLayoutAndRestoreScrollY(_scrollRect, _bodyContent, savedY, resetBodyScroll);
@@ -520,13 +521,11 @@ namespace WarGame.Campaign
         {
             if (_liveGarrisonText != null || _liveGarrisonFill != null)
             {
-                FiefBuildingBonuses b = BuildingDatabase.ComputeFiefBuildingBonuses(fief);
-                int maxGar = Math.Max(1, fief.maxGarrison > 0 ? fief.maxGarrison : BuildingDatabase.ComputeFiefMaxGarrison(fief));
-                string defTag = b.defenseBonus > 0.005f ? $"  |  Fort Bonus: <color=#8CD97A>+{Mathf.RoundToInt(b.defenseBonus * 100f)}%</color>" : "";
+                string garLabel = FormatGarrisonReadout(state, fief, player, out float garFill, out string staleBadge);
                 if (_liveGarrisonText != null)
-                    _liveGarrisonText.text = $"<b>Garrison:</b> {fief.garrisonStrength} / {maxGar}{defTag}";
+                    _liveGarrisonText.text = string.IsNullOrEmpty(staleBadge) ? garLabel : $"{garLabel}  {staleBadge}";
                 if (_liveGarrisonFill != null)
-                    _liveGarrisonFill.fillAmount = Mathf.Clamp01((float)fief.garrisonStrength / maxGar);
+                    _liveGarrisonFill.fillAmount = garFill;
             }
 
             if (underSiege && fief.siege != null)
@@ -599,6 +598,11 @@ namespace WarGame.Campaign
             {
                 int h = 17;
                 h = h * 31 + fief.fiefId;
+                if (player != null)
+                {
+                    h = h * 31 + (int)CampaignIntelEngine.GetFiefVisibility(state, player.kingdomId, fief.fiefId);
+                    h = h * 31 + (AreForeignStructuresKnown(state, fief, player) ? 1 : 0);
+                }
                 h = h * 31 + (_showBuildPicker ? 1 : 0);
                 h = h * 31 + fief.ownerKingdomId;
                 h = h * 31 + fief.ownerLordId;

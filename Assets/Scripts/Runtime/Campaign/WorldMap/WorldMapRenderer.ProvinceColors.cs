@@ -102,31 +102,48 @@ namespace WarGame.Campaign
                         continue;
 
                     int fid = fief.fiefId;
+                    PerceivedFiefIntel pf = playerKingdomId > 0 ? CampaignIntelEngine.GetPerceivedFief(state, playerKingdomId, fid) : null;
+                    IntelVisibility vis = playerKingdomId > 0 ? CampaignIntelEngine.GetFiefVisibility(state, playerKingdomId, fid) : IntelVisibility.Live;
+                    int pOwnerK = pf != null ? pf.perceivedOwnerKingdomId : fief.ownerKingdomId;
+                    int pOwnerL = pf != null ? pf.perceivedOwnerLordId : fief.ownerLordId;
+                    int pOccK = pf != null ? pf.perceivedOccupierKingdomId : fief.occupierKingdomId;
+                    int pOccL = pf != null ? pf.perceivedOccupierLordId : fief.occupierLordId;
+
                     Color fillColor;
                     byte fillAlpha;
 
                     ComputeLiveFiefFill(state, fief, mode, playerLordId, diplomacyRefKingdomId, previewKingdomId, out fillColor, out fillAlpha);
 
+                    if (vis == IntelVisibility.HardShroud)
+                    {
+                        fillColor = Color.Lerp(fillColor, new Color(0.16f, 0.13f, 0.10f, 1f), 0.72f);
+                        fillAlpha = (byte)Mathf.Min(fillAlpha, 215);
+                    }
+                    else if (vis == IntelVisibility.Stale)
+                    {
+                        fillColor = Color.Lerp(fillColor, new Color(0.32f, 0.27f, 0.22f, 1f), 0.28f);
+                    }
+
                     _lutPixels[fid] = ToColor32WithAlpha(fillColor, fillAlpha);
 
-                    if (fief.occupierKingdomId > 0 && fief.occupierKingdomId != fief.ownerKingdomId)
+                    if (pOccK > 0 && pOccK != pOwnerK)
                     {
-                        Color occCol = mode == MapMode.FiefOwnership && fief.occupierLordId > 0
-                            ? GetCachedLordColor(fief.occupierLordId, fief.occupierKingdomId)
-                            : GetCachedKingdomColor(fief.occupierKingdomId);
+                        Color occCol = mode == MapMode.FiefOwnership && pOccL > 0
+                            ? GetCachedLordColor(pOccL, pOccK)
+                            : GetCachedKingdomColor(pOccK);
                         _lutPixels[LutWidth + fid] = ToColor32WithAlpha(occCol, 255);
                     }
 
                     byte flags = 0;
-                    bool isPlayerOwned = (playerLordId > 0 && fief.ownerLordId == playerLordId) ||
-                                         (previewKingdomId > 0 && fief.ownerKingdomId == previewKingdomId);
+                    bool isPlayerOwned = (playerLordId > 0 && pOwnerL == playerLordId) ||
+                                         (previewKingdomId > 0 && pOwnerK == previewKingdomId);
                     if (isPlayerOwned) flags |= 1;
                     if (fid == hoveredFiefId) flags |= 2;
                     if (fid == selectedFiefId) flags |= 4;
 
                     _lutPixels[LutWidth * 2 + fid] = new Color32(
-                        (byte)Mathf.Clamp(fief.ownerKingdomId, 0, 255),
-                        (byte)(fief.ownerLordId > 0 ? (fief.ownerLordId & 0xFF) : 0),
+                        (byte)Mathf.Clamp(pOwnerK, 0, 255),
+                        (byte)(pOwnerL > 0 ? (pOwnerL & 0xFF) : 0),
                         flags,
                         255);
                 }
@@ -174,25 +191,30 @@ namespace WarGame.Campaign
             out Color fillColor,
             out byte fillAlpha)
         {
+            int viewerKId = GetPlayerKingdomId(state);
+            PerceivedFiefIntel pf = viewerKId > 0 ? CampaignIntelEngine.GetPerceivedFief(state, viewerKId, fief.fiefId) : null;
+            int visOwnerK = pf != null ? pf.perceivedOwnerKingdomId : fief.ownerKingdomId;
+            int visOwnerL = pf != null ? pf.perceivedOwnerLordId : fief.ownerLordId;
+
             switch (mode)
             {
                 case MapMode.Political:
                 {
-                    Color kCol = GetCachedKingdomColor(fief.ownerKingdomId);
+                    Color kCol = GetCachedKingdomColor(visOwnerK);
                     float shade = 0.94f + (((fief.fiefId * 37) % 13) / 12f) * 0.12f;
                     fillColor = new Color(
                         Mathf.Clamp01(kCol.r * shade),
                         Mathf.Clamp01(kCol.g * shade),
                         Mathf.Clamp01(kCol.b * shade),
                         1f);
-                    fillAlpha = (previewKingdomId > 0 && fief.ownerKingdomId != previewKingdomId) ? (byte)175 : (byte)232;
+                    fillAlpha = (previewKingdomId > 0 && visOwnerK != previewKingdomId) ? (byte)175 : (byte)232;
                     return;
                 }
 
                 case MapMode.FiefOwnership:
                 {
-                    Color lCol = GetCachedLordColor(fief.ownerLordId, fief.ownerKingdomId);
-                    if (playerLordId > 0 && fief.ownerLordId == playerLordId)
+                    Color lCol = GetCachedLordColor(visOwnerL, visOwnerK);
+                    if (playerLordId > 0 && visOwnerL == playerLordId)
                     {
                         fillColor = Color.Lerp(lCol, GoldHighlight, 0.26f);
                         fillAlpha = 248;
@@ -207,7 +229,7 @@ namespace WarGame.Campaign
 
                 case MapMode.Diplomacy:
                 {
-                    ComputeDiplomacyColor(state, diplomacyRefKingdomId, fief.ownerKingdomId, out fillColor, out fillAlpha);
+                    ComputeDiplomacyColor(state, diplomacyRefKingdomId, visOwnerK, out fillColor, out fillAlpha);
                     return;
                 }
 
@@ -229,16 +251,29 @@ namespace WarGame.Campaign
 
                 case MapMode.PriceHeatmap:
                 {
+                    int mId = _world != null && _world.GetFief(fief.fiefId) != null ? _world.GetFief(fief.fiefId).marketId : -1;
+                    PerceivedMarketSnapshot pms = (viewerKId > 0 && mId > 0) ? CampaignIntelEngine.GetPerceivedMarket(state, _world, viewerKId, mId) : null;
                     if (_lastEconomyGoodId > 0)
                     {
-                        MarketGoodState gs = FindMarketGood(state, fief.fiefId, _lastEconomyGoodId);
-                        if (gs == null)
+                        float vsBase = 0f;
+                        bool found = false;
+                        if (pms != null)
                         {
-                            fillColor = new Color(0.45f, 0.45f, 0.48f, 1f);
+                            PerceivedGoodPrice pg = pms.GetGood(_lastEconomyGoodId);
+                            if (pg != null && pg.baseValue > 0.0001f) { vsBase = (pg.price - pg.baseValue) / pg.baseValue; found = true; }
+                        }
+                        else
+                        {
+                            MarketGoodState gs = FindMarketGood(state, fief.fiefId, _lastEconomyGoodId);
+                            if (gs != null && viewerKId <= 0) { vsBase = gs.PriceVsBasePct; found = true; }
+                        }
+                        if (!found)
+                        {
+                            fillColor = new Color(0.28f, 0.26f, 0.24f, 1f);
                             fillAlpha = 140;
                             return;
                         }
-                        float gt = Mathf.InverseLerp(-0.35f, 0.85f, gs.PriceVsBasePct);
+                        float gt = Mathf.InverseLerp(-0.35f, 0.85f, vsBase);
                         fillColor = gt < 0.5f
                             ? Color.Lerp(new Color(0.20f, 0.72f, 0.42f, 1f), new Color(0.92f, 0.80f, 0.28f, 1f), gt * 2f)
                             : Color.Lerp(new Color(0.92f, 0.80f, 0.28f, 1f), new Color(0.86f, 0.22f, 0.18f, 1f), (gt - 0.5f) * 2f);
@@ -246,8 +281,8 @@ namespace WarGame.Campaign
                         return;
                     }
 
-                    float pIdx = 1f;
-                    if (state?.economy != null && _world != null)
+                    float pIdx = pms != null ? (pms.foodPriceIndex + pms.supplyPriceIndex) * 0.5f : 1f;
+                    if (pms == null && state?.economy != null && _world != null && viewerKId <= 0)
                     {
                         CongiaFiefDef fd = _world.GetFief(fief.fiefId);
                         MarketState ms = fd != null ? state.economy.GetMarket(fd.marketId) : null;
@@ -265,14 +300,26 @@ namespace WarGame.Campaign
                 {
                     if (_lastEconomyGoodId > 0)
                     {
-                        MarketGoodState gs = FindMarketGood(state, fief.fiefId, _lastEconomyGoodId);
-                        if (gs == null)
+                        int mId = _world != null && _world.GetFief(fief.fiefId) != null ? _world.GetFief(fief.fiefId).marketId : -1;
+                        PerceivedMarketSnapshot pms = (viewerKId > 0 && mId > 0) ? CampaignIntelEngine.GetPerceivedMarket(state, _world, viewerKId, mId) : null;
+                        float ratio = -1f;
+                        if (pms != null)
                         {
-                            fillColor = new Color(0.45f, 0.45f, 0.48f, 1f);
+                            PerceivedGoodPrice pg = pms.GetGood(_lastEconomyGoodId);
+                            if (pg != null) ratio = pg.targetStock > 0.001f ? pg.stock / pg.targetStock : (pg.stock > 0f ? 2f : 0f);
+                        }
+                        else if (viewerKId <= 0)
+                        {
+                            MarketGoodState gs = FindMarketGood(state, fief.fiefId, _lastEconomyGoodId);
+                            if (gs != null) ratio = gs.StockRatio;
+                        }
+                        if (ratio < 0f)
+                        {
+                            fillColor = new Color(0.28f, 0.26f, 0.24f, 1f);
                             fillAlpha = 140;
                             return;
                         }
-                        float ratio = Mathf.Clamp01(gs.StockRatio);
+                        ratio = Mathf.Clamp01(ratio);
                         fillColor = ratio < 0.5f
                             ? Color.Lerp(new Color(0.82f, 0.18f, 0.18f, 1f), new Color(0.92f, 0.72f, 0.24f, 1f), ratio * 2f)
                             : Color.Lerp(new Color(0.92f, 0.72f, 0.24f, 1f), new Color(0.18f, 0.68f, 0.42f, 1f), (ratio - 0.5f) * 2f);
