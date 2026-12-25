@@ -17,8 +17,8 @@ namespace WarGame.Campaign
             MarketState market = fDef != null ? econ.GetMarket(fDef.marketId) : econ.GetMarket(_selectedMarketId);
             FiefEconomyState fe = fief != null ? econ.GetFiefEconomy(fief.fiefId) : null;
 
-            float tariff;
-            string blockReason;
+            float tariff = 0f;
+            string blockReason = "No fief selected.";
             bool canTrade = fief != null && PlayerTradingSystem.CanTradeAtFief(state, player.id, fief.fiefId, out tariff, out blockReason);
 
             int tradeMktAge = market != null ? CampaignIntelEngine.GetMarketAgeDays(state, player.kingdomId, market.marketId) : 0;

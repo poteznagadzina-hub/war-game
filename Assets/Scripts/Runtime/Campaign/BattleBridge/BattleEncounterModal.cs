@@ -421,7 +421,7 @@ namespace WarGame.Campaign
             PopulateForceColumn(_enemyListContent, ctx.enemyPreset, ctx.enemySquadHpRatios, ctx.enemySquadRegiments, ctx.enemyCommanderHpRatio,
                 isPlayer: false, garrisonStartIdx: garStart);
 
-            if (_fightLiveBtn != null)
+            if (_fightLiveBtn.button != null)
             {
                 bool imprisoned = _manager?.State != null && CaptivitySystem.IsPlayerImprisoned(_manager.State);
                 bool pregnantLocked = _manager?.State != null && PregnancyEngine.IsFemalePlayerLateTrimester(_manager.State);

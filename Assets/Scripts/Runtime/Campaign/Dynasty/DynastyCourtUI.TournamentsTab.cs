@@ -90,7 +90,7 @@ namespace WarGame.Campaign
                         if (ok) _selectedTournamentId = tid;
                         SetFeedback(msg);
                     });
-                if (enterBtn?.button != null) enterBtn.button.interactable = !compUnavailable;
+                if (enterBtn.button != null) enterBtn.button.interactable = !compUnavailable;
             }
             else if (t.status == TournamentStatus.InProgress)
             {

@@ -102,7 +102,6 @@ namespace WarGame.Campaign
                 MapCamera.OnMouseWorldMoved -= HandleMouseWorldMoved;
                 MapCamera.OnPauseToggleRequested -= HandlePauseToggleRequested;
                 MapCamera.OnSpeedRequested -= HandleSpeedRequested;
-                MapCamera.OnMapModeRequested -= SetMapMode;
                 MapCamera.OnViewRequested -= SetMapView;
                 MapCamera.OnFocusPlayerArmyRequested -= FocusOnPlayerArmy;
             }
@@ -162,7 +161,6 @@ namespace WarGame.Campaign
             MapCamera.OnMouseWorldMoved += HandleMouseWorldMoved;
             MapCamera.OnPauseToggleRequested += HandlePauseToggleRequested;
             MapCamera.OnSpeedRequested += HandleSpeedRequested;
-            MapCamera.OnMapModeRequested += SetMapMode;
             MapCamera.OnViewRequested += SetMapView;
             MapCamera.OnFocusPlayerArmyRequested += FocusOnPlayerArmy;
 

@@ -170,7 +170,7 @@ namespace WarGame.Campaign
                     int soldiers = player?.army != null ? LogisticsSystem.GetSoldierCount(player.army) : 0;
                     float daysSup = player?.army != null ? LogisticsSystem.ComputeDaysRemaining(state, world, player) : 0f;
                     _contextKpiText.text = $"<b>Wars:</b> {activeWars}  •  <b>Sieges:</b> {sieges}  •  <b>Host:</b> {soldiers}  •  <b>Supply:</b> {daysSup:0}d";
-                    if (_contextActionBtn?.label != null) _contextActionBtn.label.text = "Warhost";
+                    if (_contextActionBtn.label != null) _contextActionBtn.label.text = "Warhost";
                 }
                 else if (activeView == CampaignMapView.Politics)
                 {
@@ -180,7 +180,7 @@ namespace WarGame.Campaign
                     KingdomState k = player != null ? state.GetKingdom(player.kingdomId) : null;
                     int factions = k?.factions != null ? k.factions.Count : 0;
                     _contextKpiText.text = $"<b>Inf:</b> {(player != null ? player.influence : 0f):0}  •  <b>Motions:</b> {openMotions}  •  <b>Factions:</b> {factions}";
-                    if (_contextActionBtn?.label != null) _contextActionBtn.label.text = "Council";
+                    if (_contextActionBtn.label != null) _contextActionBtn.label.text = "Council";
                 }
                 else
                 {
@@ -188,7 +188,7 @@ namespace WarGame.Campaign
                     if (state.economy?.caravans != null)
                         for (int i = 0; i < state.economy.caravans.Count; i++) if (state.economy.caravans[i] != null && state.economy.caravans[i].state == CaravanState.InTransit) caravans++;
                     _contextKpiText.text = $"<b>Gold:</b> {(player != null ? player.gold : 0f):0}u  •  <b>Caravans:</b> {caravans}";
-                    if (_contextActionBtn?.label != null) _contextActionBtn.label.text = "Ledger";
+                    if (_contextActionBtn.label != null) _contextActionBtn.label.text = "Ledger";
                     if (_goodFilterText != null)
                     {
                         int gid = _manager != null ? _manager.SelectedEconomyGoodId : -1;

@@ -34,7 +34,7 @@ namespace WarGame.Campaign
                 if (_mergePickA == _mergePickB && _mergePickA >= 0) _mergePickB = -1;
             }
 
-            if (_mergeConfirmBtn != null)
+            if (_mergeConfirmBtn.button != null && _mergeConfirmBtn.label != null)
             {
                 int count = (_mergePickA >= 0 ? 1 : 0) + (_mergePickB >= 0 ? 1 : 0);
                 bool canMerge = false;
@@ -49,7 +49,7 @@ namespace WarGame.Campaign
                 _mergeConfirmBtn.button.interactable = canMerge;
             }
 
-            if (_memorialBtn != null)
+            if (_memorialBtn.label != null)
             {
                 int fallenCount = RegimentEngine.GetFallenRegiments(state, player != null ? player.id : -1).Count;
                 _memorialBtn.label.text = fallenCount > 0 ? $"Fallen Memorial ({fallenCount})" : "Fallen Memorial";
