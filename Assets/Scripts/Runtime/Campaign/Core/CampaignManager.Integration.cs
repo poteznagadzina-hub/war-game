@@ -164,7 +164,9 @@ namespace WarGame.Campaign
             EconomyUI?.Close();
             TreasuryUI?.Close();
             DynastyUI?.Close();
+            QuestJournal?.Close();
             PoliticsUI?.Open(tabIndex);
+            RecordQuestModalOpened("politics", tabIndex);
         }
 
         public void OpenDiplomacyModal(int tabIndex = 0, int focusKingdomId = -1)
@@ -175,6 +177,7 @@ namespace WarGame.Campaign
             EconomyUI?.Close();
             TreasuryUI?.Close();
             DynastyUI?.Close();
+            QuestJournal?.Close();
             DiplomacyUI?.Open(tabIndex, focusKingdomId);
         }
 
@@ -186,7 +189,9 @@ namespace WarGame.Campaign
             EconomyUI?.Close();
             TreasuryUI?.Close();
             DynastyUI?.Close();
+            QuestJournal?.Close();
             WarhostUI?.Open();
+            RecordQuestModalOpened("warhost");
         }
 
         public void OpenEconomyModal(int tabIndex = 0, int focusFiefId = -1)
@@ -197,7 +202,9 @@ namespace WarGame.Campaign
             WarhostUI?.Close();
             TreasuryUI?.Close();
             DynastyUI?.Close();
+            QuestJournal?.Close();
             EconomyUI?.Open(tabIndex, focusFiefId);
+            RecordQuestModalOpened("economy", tabIndex);
         }
 
         public void OpenTreasuryModal(int tabIndex = 0)
@@ -208,7 +215,9 @@ namespace WarGame.Campaign
             WarhostUI?.Close();
             EconomyUI?.Close();
             DynastyUI?.Close();
+            QuestJournal?.Close();
             TreasuryUI?.Open(tabIndex);
+            RecordQuestModalOpened("treasury", tabIndex);
         }
 
         public void OpenDynastyModal(int tabIndex = 0)
@@ -219,6 +228,7 @@ namespace WarGame.Campaign
             WarhostUI?.Close();
             EconomyUI?.Close();
             TreasuryUI?.Close();
+            QuestJournal?.Close();
             DynastyUI?.Open(tabIndex);
         }
 
@@ -230,7 +240,9 @@ namespace WarGame.Campaign
             WarhostUI?.Close();
             EconomyUI?.Close();
             TreasuryUI?.Close();
+            QuestJournal?.Close();
             DynastyUI?.OpenUniversitiesPanel(focusUniId);
+            RecordQuestModalOpened("universities");
         }
 
         public void OpenSkillTreeFromCampaign()
@@ -268,6 +280,7 @@ namespace WarGame.Campaign
             if (DynastyUI != null && DynastyUI.IsOpen) DynastyUI.Close();
             if (TournamentMiniGame != null && TournamentMiniGame.IsOpen) TournamentMiniGame.Close();
             if (CharacterSheet != null && CharacterSheet.IsOpen) CharacterSheet.Close();
+            if (QuestJournal != null && QuestJournal.IsOpen) QuestJournal.Close();
             if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.Hide();
             SelectedFiefId = -1;
             _mapRefreshNeeded = true;
@@ -320,6 +333,7 @@ namespace WarGame.Campaign
             if (TreasuryUI != null && TreasuryUI.IsOpen) TreasuryUI.RefreshNow();
             if (DynastyUI != null && DynastyUI.IsOpen) DynastyUI.RefreshNow();
             if (CharacterSheet != null && CharacterSheet.IsOpen) CharacterSheet.RefreshNow();
+            RefreshQuestUI();
 
             if (!string.IsNullOrEmpty(toastMsg))
                 HudUI?.ShowToast(toastMsg, ToastGold);
@@ -341,6 +355,7 @@ namespace WarGame.Campaign
             if (WarhostUI != null && WarhostUI.IsOpen) WarhostUI.RefreshNow();
             if (DynastyUI != null && DynastyUI.IsOpen) DynastyUI.RefreshNow();
             if (CharacterSheet != null && CharacterSheet.IsOpen) CharacterSheet.RefreshNow();
+            RefreshQuestUI();
         }
 
         private void HandlePlayerDiedNatural(LordState deadPlayer)

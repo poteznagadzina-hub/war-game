@@ -311,6 +311,9 @@ namespace WarGame.Campaign
             if (string.IsNullOrEmpty(lordName)) lordName = "Aldric";
             if (string.IsNullOrEmpty(houseName)) houseName = "House Vance";
 
+            if (_manager != null && _guidedQuestsToggle != null)
+                _manager.GuidedQuestsEnabledForNewCampaign = _guidedQuestsToggle.isOn;
+
             Close();
             _manager.OpenCharacterCreation(PreviewKingdomId, SelectedStartingFiefId, lordName, houseName, _selectedBannerHex);
         }
