@@ -6,6 +6,24 @@ namespace WarGame.Campaign
 {
     public static partial class CampaignBattleBridge
     {
+        private static void CollectPreBattleActiveSquads(
+            CampaignArmyState army,
+            int maxCount,
+            out List<CampaignSquadEntry> entries,
+            out List<float> startHp)
+        {
+            entries = new List<CampaignSquadEntry>();
+            startHp = new List<float>();
+            if (army?.squads == null) return;
+            for (int i = 0; i < army.squads.Count && entries.Count < maxCount; i++)
+            {
+                CampaignSquadEntry entry = army.squads[i];
+                if (entry == null || entry.loadout == null || entry.hpRatio <= 0.01f) continue;
+                entries.Add(entry);
+                startHp.Add(Clamp01(entry.hpRatio));
+            }
+        }
+
         private static void ApplyArmyCasualties(
             CampaignArmyState army,
             List<float> survivingRatios,
@@ -13,7 +31,10 @@ namespace WarGame.Campaign
             int maxMappedSquads,
             bool isPlayer,
             bool retreated,
-            bool won)
+            bool won,
+            CampaignState state = null,
+            CongiaWorldBlueprint world = null,
+            LordState lord = null)
         {
             if (army == null) return;
             if (army.squads == null) army.squads = new List<CampaignSquadEntry>();
@@ -29,12 +50,11 @@ namespace WarGame.Campaign
                 entry.hpRatio = Clamp01(survivingRatios[ratioIdx++]);
             }
 
-            // Remove destroyed squads (strict pruning for defeated AI to avoid 1-unit zombie loops)
-            float pruneThreshold = (!isPlayer && !won) ? 0.05f : DestroyedThreshold;
+            // Remove permanently destroyed regiments (<10% surviving strength)
             for (int i = army.squads.Count - 1; i >= 0; i--)
             {
                 CampaignSquadEntry entry = army.squads[i];
-                if (entry == null || entry.loadout == null || entry.hpRatio <= pruneThreshold)
+                if (entry == null || entry.loadout == null || entry.hpRatio < DestroyedThreshold)
                 {
                     army.squads.RemoveAt(i);
                 }
@@ -71,13 +91,20 @@ namespace WarGame.Campaign
             }
 
             // Anti-soft-lock guarantee: ONLY for the player so defeated AI never conjures a 1-unit zombie
-            if (isPlayer && army.squads.Count == 0 && army.commanderHpRatio > DestroyedThreshold)
+            if (isPlayer && army.squads.Count == 0 && army.commanderHpRatio > 0.02f)
             {
-                army.squads.Add(new CampaignSquadEntry
+                var levy = new CampaignSquadEntry
                 {
                     loadout = MakeLoadout("Battered Levy", UnitType.Infantry, WeaponType.ArmingSword, ArmorType.Light, SecondaryType.HeaterShield),
-                    hpRatio = 0.25f
-                });
+                    hpRatio = 0.25f,
+                    originFiefId = army.currentFiefId,
+                    originKingdomId = lord != null ? lord.kingdomId : -1
+                };
+                army.squads.Add(levy);
+                if (state != null)
+                {
+                    RegimentEngine.AssignNewRegiment(state, world, lord, levy, army.currentFiefId, lord != null ? lord.kingdomId : -1);
+                }
             }
 
             // Update morale

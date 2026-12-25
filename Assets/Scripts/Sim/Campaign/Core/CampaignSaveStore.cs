@@ -222,7 +222,7 @@ namespace WarGame.Campaign
         public static string SerializeToJson(CampaignState state, bool prettyPrint = true)
         {
             if (state == null) return "{}";
-            return CampaignJsonCodec.ToJson(state, prettyPrint);
+            return CampaignSaveStoreRegiments.SerializeStateWithRegiments(state, prettyPrint);
         }
 
         public static CampaignState DeserializeFromJson(string json)
@@ -233,6 +233,7 @@ namespace WarGame.Campaign
             {
                 SanitizeLoadedState(state);
                 state.RebuildLookupCaches();
+                CampaignSaveStoreRegiments.LoadRegimentsIntoState(state, json);
             }
             return state;
         }

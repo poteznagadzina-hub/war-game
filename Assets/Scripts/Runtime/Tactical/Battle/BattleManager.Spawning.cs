@@ -173,9 +173,12 @@ namespace WarGame
                 }
             }
 
-            SpawnCampaignPlayerColumn(pInf, pRect, pRect.xMax - 4.0f, pRect.yMin + 10f, pRect.yMax - 10f, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses);
-            SpawnCampaignPlayerColumn(pRng, pRect, pRect.xMin + 11.5f, pRect.yMin + 12f, pRect.yMax - 12f, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses);
-            SpawnCampaignPlayerColumn(pCav, pRect, pRect.xMax - 7.5f, pRect.yMin + 4.5f, pRect.yMax - 4.5f, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses);
+            bool isSiege = ctx.kind == Campaign.EncounterKind.SiegeAssault;
+            bool isRiver = ctx.terrainConfig != null && (ctx.terrainConfig.riverMode != RiverMode.None || ctx.terrainConfig.localTerrain.hasLocalRiver);
+
+            SpawnCampaignPlayerColumn(pInf, pRect, pRect.xMax - 4.0f, pRect.yMin + 10f, pRect.yMax - 10f, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses, ctx.playerSquadRegiments, isSiege, isRiver);
+            SpawnCampaignPlayerColumn(pRng, pRect, pRect.xMin + 11.5f, pRect.yMin + 12f, pRect.yMax - 12f, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses, ctx.playerSquadRegiments, isSiege, isRiver);
+            SpawnCampaignPlayerColumn(pCav, pRect, pRect.xMax - 7.5f, pRect.yMin + 4.5f, pRect.yMax - 4.5f, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses, ctx.playerSquadRegiments, isSiege, isRiver);
 
             // 1b. Spawn War Companion children as named subordinate guard units near the commander
             if (ctx.playerCompanions != null)
@@ -251,6 +254,7 @@ namespace WarGame
                 Squad sq = SpawnSquadFromLoadout(eInf[i].sl, Faction.Enemy, SafeSpawn(new Vector2(eInfX, y), eRect), 180f);
                 _campaignEnemySlotBySquadId[sq.SquadId] = eInf[i].idx;
                 sq.ApplyOriginBonuses(GetOriginBonusOrDefault(ctx.enemySquadOriginBonuses, eInf[i].idx));
+                sq.ApplyRegimentData(GetRegimentOrDefault(ctx.enemySquadRegiments, eInf[i].idx), isSiege, isRiver);
                 ApplyStartingHpRatio(sq, GetRatioOrDefault(ctx.enemySquadHpRatios, eInf[i].idx));
             }
 
@@ -268,6 +272,7 @@ namespace WarGame
                 Squad sq = SpawnSquadFromLoadout(eRng[i].sl, Faction.Enemy, SafeSpawn(new Vector2(eRngX, y), eRect), 180f);
                 _campaignEnemySlotBySquadId[sq.SquadId] = eRng[i].idx;
                 sq.ApplyOriginBonuses(GetOriginBonusOrDefault(ctx.enemySquadOriginBonuses, eRng[i].idx));
+                sq.ApplyRegimentData(GetRegimentOrDefault(ctx.enemySquadRegiments, eRng[i].idx), isSiege, isRiver);
                 ApplyStartingHpRatio(sq, GetRatioOrDefault(ctx.enemySquadHpRatios, eRng[i].idx));
             }
 
@@ -284,6 +289,7 @@ namespace WarGame
                 Squad sq = SpawnSquadFromLoadout(eCav[i].sl, Faction.Enemy, SafeSpawn(new Vector2(eCavX, y), eRect), 180f);
                 _campaignEnemySlotBySquadId[sq.SquadId] = eCav[i].idx;
                 sq.ApplyOriginBonuses(GetOriginBonusOrDefault(ctx.enemySquadOriginBonuses, eCav[i].idx));
+                sq.ApplyRegimentData(GetRegimentOrDefault(ctx.enemySquadRegiments, eCav[i].idx), isSiege, isRiver);
                 ApplyStartingHpRatio(sq, GetRatioOrDefault(ctx.enemySquadHpRatios, eCav[i].idx));
             }
 
@@ -319,7 +325,10 @@ namespace WarGame
             float minY,
             float maxY,
             List<float> hpRatios,
-            List<Campaign.SquadOriginBonuses> originBonuses)
+            List<Campaign.SquadOriginBonuses> originBonuses,
+            List<Campaign.SquadRegimentSnapshot> regiments,
+            bool isSiege,
+            bool isRiver)
         {
             int count = list.Count;
             if (count == 0) return;
@@ -331,8 +340,15 @@ namespace WarGame
                 Squad sq = SpawnSquadFromLoadout(list[i].sl, Faction.Player, pos, 0f);
                 _campaignPlayerSlotBySquadId[sq.SquadId] = list[i].idx;
                 sq.ApplyOriginBonuses(GetOriginBonusOrDefault(originBonuses, list[i].idx));
+                sq.ApplyRegimentData(GetRegimentOrDefault(regiments, list[i].idx), isSiege, isRiver);
                 ApplyStartingHpRatio(sq, GetRatioOrDefault(hpRatios, list[i].idx));
             }
+        }
+
+        private static Campaign.SquadRegimentSnapshot GetRegimentOrDefault(List<Campaign.SquadRegimentSnapshot> regs, int index)
+        {
+            if (regs == null || index < 0 || index >= regs.Count) return null;
+            return regs[index];
         }
 
         private static Campaign.SquadOriginBonuses GetOriginBonusOrDefault(List<Campaign.SquadOriginBonuses> bonuses, int index)

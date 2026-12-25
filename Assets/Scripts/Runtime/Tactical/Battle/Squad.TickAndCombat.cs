@@ -68,6 +68,8 @@ namespace WarGame
                         auraBonus = mgr.Skills.GetAuraOrgRegen(auraBonus, inMelee: false);
                     orgRegen += auraBonus;
                 }
+                if (RegimentMods.orgRecoveryBonusPct > 0.0001f)
+                    orgRegen *= (1f + RegimentMods.orgRecoveryBonusPct);
                 CurrentOrg = Mathf.Min(Archetype.maxOrg, CurrentOrg + orgRegen * dt);
             }
             else if (InsideCommanderAura && Faction == Faction.Player && mgr.Skills != null)
@@ -115,8 +117,9 @@ namespace WarGame
             {
                 float chargePower = ComputeEffectiveStrength(false, primaryTarget, mgr.Map) * Archetype.chargeBonus;
                 ImpactArc arc = primaryTarget.ClassifyImpactArc(Position);
-                float hpMult = arc == ImpactArc.Rear ? 1.85f : (arc == ImpactArc.Flank ? 1.45f : 1.0f);
-                float orgMult = arc == ImpactArc.Rear ? 2.8f : (arc == ImpactArc.Flank ? 2.0f : 1.1f);
+                float flankMit = Mathf.Clamp01(primaryTarget.RegimentMods.flankDefensePct);
+                float hpMult = arc == ImpactArc.Rear ? Mathf.Lerp(1.85f, 1.0f, flankMit) : (arc == ImpactArc.Flank ? Mathf.Lerp(1.45f, 1.0f, flankMit) : 1.0f);
+                float orgMult = arc == ImpactArc.Rear ? Mathf.Lerp(2.8f, 1.0f, flankMit) : (arc == ImpactArc.Flank ? Mathf.Lerp(2.0f, 1.0f, flankMit) : 1.1f);
 
                 // Braced polearms blunt frontal cavalry charges
                 if (arc == ImpactArc.Front && primaryTarget.Stats.antiCavalryBonus > 1.1f)
@@ -128,7 +131,9 @@ namespace WarGame
                 float rawChargeHp = chargePower * 0.78f * hpMult;
                 float finalChargeHp = EquipmentDatabase.CalculateMitigatedHpDamage(
                     rawChargeHp, Stats.armorPiercing, arc, false, primaryTarget.Stats);
+                bool wasAliveCharge = primaryTarget.IsAlive;
                 primaryTarget.ApplyDamage(finalChargeHp, chargePower * 0.90f * orgMult, Position);
+                RecordDealtDamage(finalChargeHp, wasAliveCharge && !primaryTarget.IsAlive);
                 ChargeMomentum = 0f;
                 _chargeImpactCooldown = 3.0f;
 
@@ -160,16 +165,19 @@ namespace WarGame
 
                 float atkStr = ComputeEffectiveStrength(false, primaryTarget, mgr.Map);
                 ImpactArc arc = primaryTarget.ClassifyImpactArc(Position);
-                float hpMult = arc == ImpactArc.Rear ? 1.85f : (arc == ImpactArc.Flank ? 1.45f : 1.0f);
-                float orgMult = arc == ImpactArc.Rear ? 2.8f : (arc == ImpactArc.Flank ? 2.0f : 1.0f);
+                float flankMit = Mathf.Clamp01(primaryTarget.RegimentMods.flankDefensePct);
+                float hpMult = arc == ImpactArc.Rear ? Mathf.Lerp(1.85f, 1.0f, flankMit) : (arc == ImpactArc.Flank ? Mathf.Lerp(1.45f, 1.0f, flankMit) : 1.0f);
+                float orgMult = arc == ImpactArc.Rear ? Mathf.Lerp(2.8f, 1.0f, flankMit) : (arc == ImpactArc.Flank ? Mathf.Lerp(2.0f, 1.0f, flankMit) : 1.0f);
 
                 float rawHpDmg = atkStr * 0.30f * hpMult;
                 float hpDmg = EquipmentDatabase.CalculateMitigatedHpDamage(
                     rawHpDmg, Stats.armorPiercing, arc, false, primaryTarget.Stats);
                 float orgDmg = atkStr * 0.34f * orgMult + (enemiesInMelee > 1 ? 1.4f : 0f);
 
+                bool wasAlive = primaryTarget.IsAlive;
                 bool wasRouting = primaryTarget.State == SquadState.Routing;
                 primaryTarget.ApplyDamage(hpDmg, orgDmg, Position);
+                RecordDealtDamage(hpDmg, wasAlive && !primaryTarget.IsAlive);
 
                 if (InOwnCommanderLoS || primaryTarget.InOwnCommanderLoS || mgr.RevealAll)
                 {
@@ -402,16 +410,19 @@ namespace WarGame
                 float forestCover = targetTerrain.type == TerrainType.Forest ? 0.65f : 1.0f;
 
                 ImpactArc arc = bestTarget.ClassifyImpactArc(Position);
-                float arcHp = arc == ImpactArc.Rear ? 1.5f : (arc == ImpactArc.Flank ? 1.25f : 1.0f);
-                float arcOrg = arc == ImpactArc.Rear ? 2.0f : (arc == ImpactArc.Flank ? 1.5f : 1.0f);
+                float flankMit = Mathf.Clamp01(bestTarget.RegimentMods.flankDefensePct);
+                float arcHp = arc == ImpactArc.Rear ? Mathf.Lerp(1.5f, 1.0f, flankMit) : (arc == ImpactArc.Flank ? Mathf.Lerp(1.25f, 1.0f, flankMit) : 1.0f);
+                float arcOrg = arc == ImpactArc.Rear ? Mathf.Lerp(2.0f, 1.0f, flankMit) : (arc == ImpactArc.Flank ? Mathf.Lerp(1.5f, 1.0f, flankMit) : 1.0f);
 
                 float rawHpDmg = str * 0.68f * forestCover * arcHp;
                 float hpDmg = EquipmentDatabase.CalculateMitigatedHpDamage(
                     rawHpDmg, Stats.armorPiercing, arc, true, bestTarget.Stats);
                 float orgDmg = str * 0.65f * forestCover * arcOrg;
 
+                bool wasAliveRanged = bestTarget.IsAlive;
                 bool wasRouting = bestTarget.State == SquadState.Routing;
                 bestTarget.ApplyDamage(hpDmg, orgDmg, Position);
+                RecordDealtDamage(hpDmg, wasAliveRanged && !bestTarget.IsAlive);
 
                 mgr.SpawnArrowVolley(Position, bestTarget.Position, InOwnCommanderLoS || bestTarget.InOwnCommanderLoS);
                 if (InOwnCommanderLoS || bestTarget.InOwnCommanderLoS || mgr.RevealAll)

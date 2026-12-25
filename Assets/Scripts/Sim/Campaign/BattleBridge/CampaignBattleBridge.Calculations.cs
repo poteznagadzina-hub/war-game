@@ -170,16 +170,19 @@ namespace WarGame.Campaign
 
         private static void BuildPresetFromLord(
             CampaignState state,
+            CongiaWorldBlueprint world,
             LordState lord,
             string fallbackName,
             out ArmyPreset preset,
             out List<float> hpRatios,
             out List<SquadOriginBonuses> originBonuses,
+            out List<SquadRegimentSnapshot> regimentSnapshots,
             out float commanderHpRatio,
             out float courierSpeedBonusPct)
         {
             hpRatios = new List<float>();
             originBonuses = new List<SquadOriginBonuses>();
+            regimentSnapshots = new List<SquadRegimentSnapshot>();
             courierSpeedBonusPct = 0f;
 
             if (lord == null || lord.army == null)
@@ -200,6 +203,8 @@ namespace WarGame.Campaign
                 hpRatios.Add(0.85f);
                 originBonuses.Add(default);
                 originBonuses.Add(default);
+                regimentSnapshots.Add(new SquadRegimentSnapshot());
+                regimentSnapshots.Add(new SquadRegimentSnapshot());
                 commanderHpRatio = 1f;
                 return;
             }
@@ -243,8 +248,11 @@ namespace WarGame.Campaign
                     CampaignSquadEntry entry = army.squads[i];
                     if (entry == null || entry.loadout == null || entry.hpRatio <= 0.01f) continue;
 
+                    SquadRegimentSnapshot regSnap = RegimentEngine.BuildBattleSnapshot(state, world, lord, entry);
                     SquadLoadout clone = entry.loadout.Clone();
                     EquipmentDatabase.SanitizeLoadout(clone);
+                    if (regSnap != null && regSnap.IsValid && !string.IsNullOrEmpty(regSnap.regimentName))
+                        clone.squadName = regSnap.regimentName;
                     preset.squads.Add(clone);
                     hpRatios.Add(Clamp(entry.hpRatio, 0.05f, 1f));
                     originBonuses.Add(new SquadOriginBonuses
@@ -261,6 +269,7 @@ namespace WarGame.Campaign
                         chargeBonusPct = entry.chargeBonusPct,
                         fireRateBonusPct = entry.fireRateBonusPct
                     });
+                    regimentSnapshots.Add(regSnap ?? new SquadRegimentSnapshot());
                     if (entry.courierSpeedBonusPct > courierSpeedBonusPct)
                         courierSpeedBonusPct = entry.courierSpeedBonusPct;
                 }
@@ -273,6 +282,7 @@ namespace WarGame.Campaign
                 preset.squads.Add(levy);
                 hpRatios.Add(0.35f);
                 originBonuses.Add(default);
+                regimentSnapshots.Add(new SquadRegimentSnapshot());
             }
         }
 
@@ -280,14 +290,19 @@ namespace WarGame.Campaign
             ArmyPreset preset,
             List<float> hpRatios,
             List<SquadOriginBonuses> originBonuses,
+            List<SquadRegimentSnapshot> regimentSnapshots,
             float commanderHpRatio,
-            MapGenerationConfig terrain)
+            MapGenerationConfig terrain,
+            EncounterKind kind)
         {
             if (preset == null) return 50f;
 
             float total = 0f;
             float forestDensity = terrain != null ? terrain.forestDensity : 0.20f;
             float hillIntensity = terrain != null ? terrain.hillIntensity : 0.30f;
+            bool isSiege = kind == EncounterKind.SiegeAssault;
+            bool isRiver = terrain != null && (terrain.riverMode != RiverMode.None || terrain.localTerrain.hasLocalRiver);
+            bool isHighland = hillIntensity >= 0.45f;
 
             if (preset.commander != null)
             {
@@ -333,6 +348,35 @@ namespace WarGame.Campaign
                         {
                             st.fireCooldown /= 1f + ob.fireRateBonusPct;
                             fireRateMult = 1f + ob.fireRateBonusPct * 0.45f;
+                        }
+                    }
+
+                    // Apply veteran regiment rank & trait modifiers
+                    if (regimentSnapshots != null && i < regimentSnapshots.Count)
+                    {
+                        SquadRegimentSnapshot reg = regimentSnapshots[i];
+                        if (reg != null && reg.modifiers.HasAny)
+                        {
+                            RegimentModifiers rm = reg.modifiers;
+                            float atkMult = 1f + rm.attackBonusPct + (isSiege ? rm.siegeAttackBonusPct : 0f) + (isHighland ? rm.highlandBonusPct : 0f);
+                            float defMult = 1f + rm.defenseBonusPct + (isRiver ? rm.riverPenaltyReductionPct * 0.12f : 0f) + (isHighland ? rm.highlandBonusPct * 0.5f : 0f);
+                            st.baseStrength *= atkMult;
+                            st.meleeStrength *= atkMult;
+                            st.armor *= defMult;
+                            if (rm.maxOrgBonusPct > 0f)
+                            {
+                                st.maxOrg *= 1f + rm.maxOrgBonusPct;
+                                orgBonusScore += st.maxOrg * rm.maxOrgBonusPct * 0.22f;
+                            }
+                            if (rm.orgRecoveryBonusPct > 0f)
+                                orgBonusScore += st.maxOrg * rm.orgRecoveryBonusPct * 0.08f;
+                            if (rm.chargeBonusPct > 0f)
+                            {
+                                st.chargeBonus *= 1f + rm.chargeBonusPct;
+                                chargeBonusScore += st.chargeBonus * 6f * rm.chargeBonusPct;
+                            }
+                            if (rm.flankDefensePct > 0f)
+                                orgBonusScore += 14f * rm.flankDefensePct;
                         }
                     }
 

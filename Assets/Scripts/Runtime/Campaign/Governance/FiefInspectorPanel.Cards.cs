@@ -608,6 +608,74 @@ namespace WarGame.Campaign
             }
         }
 
+        private void BuildWarhostRegimentsPreviewCard(CampaignState state, CongiaWorldBlueprint world, FiefState fief, LordState player)
+        {
+            if (state == null || fief == null || player?.army?.squads == null || player.army.squads.Count == 0)
+                return;
+
+            bool armyHere = player.army.currentFiefId == fief.fiefId && !player.army.isMoving;
+            bool canReinforce = FiefGovernanceSystem.CanRecruitOrReinforceAtFief(state, player.id, fief.fiefId, out float royRate, out _);
+            if (!armyHere && !canReinforce) return;
+
+            var previews = new List<RegimentReinforcePreview>();
+            for (int i = 0; i < player.army.squads.Count; i++)
+            {
+                CampaignSquadEntry sq = player.army.squads[i];
+                if (sq == null || sq.loadout == null || sq.hpRatio <= 0.01f) continue;
+                RegimentEngine.EnsureRegiment(state, world, player, sq);
+                if (sq.hpRatio < 0.995f)
+                    previews.Add(RegimentEngine.GetReinforcePreview(sq, 1.0f));
+            }
+
+            if (previews.Count == 0) return;
+
+            int reinfCost = FiefGovernanceSystem.GetReinforcementCost(state, player.id, fief.fiefId, out int royFee, out float missingRatio);
+            float cardH = 34f + previews.Count * 24f + 42f;
+            RectTransform card = CreateSectionCard("RegimentReinforceCard", cardH);
+
+            BloodlinesUIHelper.CreateText(card, "Hdr", "Reinforcement XP Dilution Preview", 14, TextAnchor.MiddleLeft,
+                BloodlinesUIHelper.GoldAccent,
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, -24f), new Vector2(-10f, -4f),
+                _bodyFont, FontStyle.Bold);
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < previews.Count; i++)
+            {
+                RegimentReinforcePreview p = previews[i];
+                if (i > 0) sb.Append('\n');
+                string curHex = RegimentEngine.GetRankColorHex(p.currentRank);
+                string projHex = RegimentEngine.GetRankColorHex(p.projectedRank);
+                string demoteTag = p.willDemote ? " <color=#F05A4A>[DEMOTE]</color>" : string.Empty;
+                sb.Append($"<b>{p.regimentName}</b> <size=11>({Mathf.RoundToInt(p.currentHpRatio * 100f)}%→100%)  ");
+                sb.Append($"<color={curHex}>{p.currentRank}</color> {p.currentXp:0}→<color={projHex}>{p.projectedRank}</color> {p.projectedXp:0} XP{demoteTag}</size>");
+            }
+
+            BloodlinesUIHelper.CreateText(card, "PreviewList", sb.ToString(), 11, TextAnchor.UpperLeft,
+                BloodlinesUIHelper.MainWhite,
+                new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(10f, 44f), new Vector2(-10f, -28f),
+                _bodyFont, FontStyle.Normal);
+
+            BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
+            int fiefId = fief.fiefId;
+            string royLabel = royFee > 0 ? $" (+{royFee}u roy.)" : string.Empty;
+            StyledButton btn = BloodlinesUIHelper.CreateButton(card, "ConfirmReinforceBtn",
+                $"Reinforce Warhost ({reinfCost}u{royLabel})", 12, _bodyFont, b3, _white, true,
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 8f), new Vector2(-10f, 38f),
+                () =>
+                {
+                    if (FiefGovernanceSystem.ReinforceWarhost(state, player.id, fiefId, out string reason))
+                    {
+                        _hasBodySignature = false;
+                        _manager?.NotifyStateChanged(reason);
+                    }
+                    else
+                    {
+                        _manager?.HudUI?.ShowToast(reason, ToastRed);
+                    }
+                });
+            btn.button.interactable = canReinforce && missingRatio > 0.005f && player.gold >= reinfCost;
+        }
+
         private void BuildForeignActionsCard(
             CampaignState state,
             FiefState fief,
