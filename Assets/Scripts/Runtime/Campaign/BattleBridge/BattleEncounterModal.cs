@@ -433,7 +433,15 @@ namespace WarGame.Campaign
                         : (pregnantLocked ? "Late Trimester — Use Auto-Resolve" : "Fight Tactical Battle");
             }
 
-            if (_withdrawBtn.label != null)
+            if (ctx.isNonLethalFirstBloodDuel)
+            {
+                _briefingTagText.text = $"[FIRST-BLOOD DUEL • NON-LETHAL]   •   {locTag}";
+                _terrainPreviewText.text = "<b>Duel of Honor (Strictly Non-Lethal):</b> First to draw blood wins. Loser is wounded (25d), gains a <b>Rival</b> bond, and a defeated Rival Suitor withdraws from courtship. No warhost casualties or fief transfer.";
+                if (_playerColHeader != null) _playerColHeader.text = "Your Champion";
+                if (_enemyColHeader != null) _enemyColHeader.text = "Rival Suitor";
+                if (_withdrawBtn.label != null) _withdrawBtn.label.text = "Yield Duel";
+            }
+            else if (_withdrawBtn.label != null)
             {
                 _withdrawBtn.label.text = ctx.kind == EncounterKind.ClanDuel ? "Withdraw (Yield)" : "Withdraw";
             }
@@ -532,6 +540,16 @@ namespace WarGame.Campaign
             _resultSummaryText.text = !string.IsNullOrEmpty(result.summaryText)
                 ? result.summaryText
                 : (won ? "Your warhost carried the day!" : "Your forces were driven from the field.");
+
+            if (ctx != null && ctx.isNonLethalFirstBloodDuel)
+            {
+                _resultSubtitleText.text = $"{title}   •   [FIRST-BLOOD DUEL • NON-LETHAL]";
+                _resultRewardsText.text = won
+                    ? "<b>Outcome:</b> <color=#78D872>Victory by First Blood!</color>  |  <b>Rival Suitor:</b> Forced to withdraw &amp; wounded (25d)"
+                    : "<b>Outcome:</b> <color=#F05A4A>Yielded at First Blood</color>  |  <b>Status:</b> Wounded (25d, strictly non-lethal)";
+                _resultCasualtiesText.text = "<b>Duel Consequences:</b> No warhost casualties, no fief transfers, no captures. A lasting <b>Rival</b> bond has been forged between the duelists.";
+                return;
+            }
 
             // Rewards & Warscore
             string wsStr = (ctx != null && ctx.kind == EncounterKind.ClanDuel)

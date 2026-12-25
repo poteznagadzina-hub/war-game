@@ -290,7 +290,20 @@ namespace WarGame.Campaign
             LordState winnerLord = attackerWon ? attacker : defender;
             LordState loserLord = attackerWon ? defender : attacker;
 
-            // 0. Process persistent Regiment XP, Battle Honors, Traits, Fallen Memorial & Enemy Elite Kill Renown BEFORE pruning squads
+            // 0a. Non-lethal First-Blood Rival Suitor Duel: no warhost casualties, regiment loss, fief transfer, or captures
+            if (ctx.isNonLethalFirstBloodDuel)
+            {
+                CourtshipEngine.ResolveFirstBloodDuelOutcome(state, ctx, result);
+                if (playerLord != null && result.playerWon)
+                    playerLord.renown += Math.Max(4f, result.renownGained * 0.5f);
+                state.hasActiveEncounter = false;
+                if (state.activeEncounter != null)
+                    state.activeEncounter.resolved = true;
+                state.AddLog("Duel", result.summaryText ?? "First-Blood Rival Duel concluded.", ctx.fiefId);
+                return;
+            }
+
+            // 0b. Process persistent Regiment XP, Battle Honors, Traits, Fallen Memorial & Enemy Elite Kill Renown BEFORE pruning squads
             if (result.regimentSummary == null) result.regimentSummary = new RegimentBattleSummary();
             string resolvedBattleTitle = string.IsNullOrEmpty(ctx.battleTitle) ? $"Battle of {fiefName}" : ctx.battleTitle;
 

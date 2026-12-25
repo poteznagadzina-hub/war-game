@@ -86,6 +86,12 @@ namespace WarGame.Campaign
         public List<CampaignCompanionUnit> playerCompanions = new List<CampaignCompanionUnit>();
         public int playerCommanderCharId = -1;
         public int enemyCommanderCharId = -1;
+
+        // Non-lethal First-Blood Rival Suitor Duel flags (via ClanDuel bridge)
+        public bool isNonLethalFirstBloodDuel;
+        public int rivalCourtshipId = -1;
+        public int rivalSuitorCharId = -1;
+        public int rivalSuitorHouseLordId = -1;
     }
 
     [Serializable]

@@ -285,8 +285,17 @@ namespace WarGame.Campaign
             if (s.dynasty.universities == null) s.dynasty.universities = new List<UniversityState>();
             if (s.dynasty.houseResearchUnlocks == null) s.dynasty.houseResearchUnlocks = new List<CompletedResearchRecord>();
             if (s.dynasty.pendingUniversityToasts == null) s.dynasty.pendingUniversityToasts = new List<UniversityToastEntry>();
+            if (s.dynasty.courtships == null) s.dynasty.courtships = new List<ActiveCourtshipRecord>();
+            if (s.dynasty.tournaments == null) s.dynasty.tournaments = new List<TournamentState>();
+            if (s.dynasty.tournamentHistory == null) s.dynasty.tournamentHistory = new List<TournamentHistoryRecord>();
+            if (s.dynasty.pendingRivalDuels == null) s.dynasty.pendingRivalDuels = new List<PendingRivalDuelRecord>();
+            if (s.dynasty.pendingCourtToasts == null) s.dynasty.pendingCourtToasts = new List<CourtToastEntry>();
             for (int u = 0; u < s.dynasty.universities.Count; u++)
                 s.dynasty.universities[u]?.EnsureLists();
+            for (int ci = 0; ci < s.dynasty.courtships.Count; ci++)
+                s.dynasty.courtships[ci]?.EnsureLists();
+            for (int ti = 0; ti < s.dynasty.tournaments.Count; ti++)
+                s.dynasty.tournaments[ti]?.EnsureLists();
             s.dynasty.RebuildCaches();
 
             for (int i = 0; i < s.kingdoms.Count; i++)

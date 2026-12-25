@@ -171,5 +171,183 @@ namespace WarGame.Campaign
             }
             return true;
         }
+
+        /// <summary>
+        /// Lists StrategicGoodCategory.Luxury goods stored in player army cargo or player-owned fief warehouses.
+        /// </summary>
+        public static System.Collections.Generic.List<LuxuryGiftOption> GetAvailableLuxurySlots(
+            CampaignState state,
+            CongiaWorldBlueprint world,
+            int lordId)
+        {
+            var list = new System.Collections.Generic.List<LuxuryGiftOption>();
+            if (state?.economy == null || world == null) return list;
+
+            if (state.economy.playerArmyCargo != null)
+            {
+                for (int i = 0; i < state.economy.playerArmyCargo.Count; i++)
+                {
+                    WarehouseSlot slot = state.economy.playerArmyCargo[i];
+                    if (slot == null || slot.quantity < 0.99f) continue;
+                    CongiaGoodDef gd = world.GetGood(slot.goodId);
+                    if (gd == null || gd.GetCategory() != StrategicGoodCategory.Luxury) continue;
+                    list.Add(new LuxuryGiftOption
+                    {
+                        goodId = slot.goodId,
+                        goodName = gd.name,
+                        availableQty = slot.quantity,
+                        baseValue = gd.baseValue,
+                        fromArmyCargo = true,
+                        sourceFiefId = -1,
+                        sourceLabel = "Army Cargo"
+                    });
+                }
+            }
+
+            if (state.fiefs != null && lordId > 0)
+            {
+                for (int f = 0; f < state.fiefs.Count; f++)
+                {
+                    FiefState fs = state.fiefs[f];
+                    if (fs == null || fs.ownerLordId != lordId) continue;
+                    FiefEconomyState fe = state.economy.GetFiefEconomy(fs.fiefId);
+                    if (fe?.warehouse == null) continue;
+                    CongiaFiefDef fDef = world.GetFief(fs.fiefId);
+                    string fName = fDef != null ? fDef.DisplayName : $"Fief #{fs.fiefId}";
+                    for (int i = 0; i < fe.warehouse.Count; i++)
+                    {
+                        WarehouseSlot slot = fe.warehouse[i];
+                        if (slot == null || slot.quantity < 0.99f) continue;
+                        CongiaGoodDef gd = world.GetGood(slot.goodId);
+                        if (gd == null || gd.GetCategory() != StrategicGoodCategory.Luxury) continue;
+                        list.Add(new LuxuryGiftOption
+                        {
+                            goodId = slot.goodId,
+                            goodName = gd.name,
+                            availableQty = slot.quantity,
+                            baseValue = gd.baseValue,
+                            fromArmyCargo = false,
+                            sourceFiefId = fs.fiefId,
+                            sourceLabel = $"{fName} Warehouse"
+                        });
+                    }
+                }
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Consumes StrategicGoodCategory.Luxury goods from player army cargo or an owned fief warehouse for courtship gifts.
+        /// Rejects non-luxury goods and insufficient quantity.
+        /// </summary>
+        public static bool TryConsumeLuxuryGoodForGift(
+            CampaignState state,
+            CongiaWorldBlueprint world,
+            int lordId,
+            int goodId,
+            float qty,
+            bool fromArmyCargo,
+            int sourceFiefId,
+            out CongiaGoodDef goodDef,
+            out string reason)
+        {
+            goodDef = null;
+            reason = null;
+            if (state?.economy == null || world == null)
+            {
+                reason = "Economy state unavailable.";
+                return false;
+            }
+            if (qty <= 0f)
+            {
+                reason = "Gift quantity must be positive.";
+                return false;
+            }
+            goodDef = world.GetGood(goodId);
+            if (goodDef == null || goodDef.GetCategory() != StrategicGoodCategory.Luxury)
+            {
+                reason = "Only Luxury trade goods can be offered as courtship gifts.";
+                return false;
+            }
+
+            System.Collections.Generic.List<WarehouseSlot> src;
+            if (fromArmyCargo)
+            {
+                src = state.economy.playerArmyCargo;
+            }
+            else
+            {
+                FiefState fs = state.GetFief(sourceFiefId);
+                if (fs == null || (lordId > 0 && fs.ownerLordId != lordId))
+                {
+                    reason = "Source warehouse fief is not owned by your house.";
+                    return false;
+                }
+                FiefEconomyState fe = state.economy.GetFiefEconomy(sourceFiefId);
+                src = fe?.warehouse;
+            }
+            if (src == null)
+            {
+                reason = "Source inventory unavailable.";
+                return false;
+            }
+
+            WarehouseSlot slot = null;
+            for (int i = 0; i < src.Count; i++)
+            {
+                if (src[i] != null && src[i].goodId == goodId) { slot = src[i]; break; }
+            }
+            if (slot == null || slot.quantity + 0.001f < qty)
+            {
+                reason = $"Not enough {goodDef.name} in {(fromArmyCargo ? "army cargo" : "warehouse")} (need {qty:0.#}).";
+                return false;
+            }
+
+            slot.quantity = Mathf.Max(0f, slot.quantity - qty);
+            if (slot.quantity <= 0.01f) src.Remove(slot);
+            return true;
+        }
+
+        /// <summary>
+        /// Charges a flat tournament entry fee (zero betting/wagering).
+        /// </summary>
+        public static bool ChargeTournamentEntryFee(CampaignState state, int lordId, float entryFee, out string reason)
+        {
+            reason = null;
+            LordState lord = state?.GetLord(lordId);
+            if (lord == null)
+            {
+                reason = "House treasury unavailable.";
+                return false;
+            }
+            float safeFee = Mathf.Max(0f, entryFee);
+            if (lord.gold + 0.001f < safeFee)
+            {
+                reason = $"Requires {safeFee:0} uncia tournament entry fee (have {lord.gold:0}).";
+                return false;
+            }
+            lord.gold -= safeFee;
+            return true;
+        }
+
+        /// <summary>
+        /// Pays out fixed tournament prize pool + optional Merchant Civic sponsor bonus (zero betting).
+        /// </summary>
+        public static void AwardTournamentPrize(
+            CampaignState state,
+            int lordId,
+            float fixedPrizeGold,
+            float merchantSponsorBonusGold,
+            float renownBonus,
+            float influenceBonus,
+            float meritBonus)
+        {
+            LordState lord = state?.GetLord(lordId);
+            if (lord == null) return;
+            lord.gold += Mathf.Max(0f, fixedPrizeGold) + Mathf.Max(0f, merchantSponsorBonusGold);
+            lord.renown += Mathf.Max(0f, renownBonus);
+            lord.influence += Mathf.Max(0f, influenceBonus);
+            lord.imperialMerit += Mathf.Max(0f, meritBonus);
+        }
     }
 }

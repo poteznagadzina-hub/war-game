@@ -271,6 +271,8 @@ namespace WarGame.Campaign
                 State.dynasty.pendingUniversityToasts.Clear();
             }
 
+            CourtshipEngine.DrainPendingToasts(State, OnUrgentNotification);
+
             // 7. Periodic Autosave every 30 days
             if (SaveStore != null && State.totalDays > 0 && State.totalDays % 30 == 0)
             {
@@ -665,6 +667,28 @@ namespace WarGame.Campaign
                 OnEncounterTriggered?.Invoke(duelEnc);
             }
 
+            OnStateChanged?.Invoke();
+            return true;
+        }
+
+        public bool InitiateRivalSuitorDuel(int courtshipId, int rivalCharId, out string reason)
+        {
+            reason = null;
+            if (State == null)
+            {
+                reason = "No active campaign.";
+                return false;
+            }
+            PendingRivalDuelRecord duel = CourtshipEngine.CreateFirstBloodDuel(
+                State, World, courtshipId, rivalCharId, out PendingEncounter duelEnc, out reason);
+            if (duel == null || duelEnc == null) return false;
+
+            if (AutoPauseOnEncounter)
+            {
+                SpeedLevel = 0;
+                _dayAccumulator = 0f;
+            }
+            OnEncounterTriggered?.Invoke(duelEnc);
             OnStateChanged?.Invoke();
             return true;
         }

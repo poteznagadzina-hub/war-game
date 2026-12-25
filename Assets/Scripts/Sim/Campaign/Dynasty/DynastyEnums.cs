@@ -71,7 +71,8 @@ namespace WarGame.Campaign
         Education = 5,
         Careers = 6,
         ManorAndCouncil = 7,
-        PrisonersAndHostages = 8
+        PrisonersAndHostages = 8,
+        CourtshipAndTournaments = 9
     }
 
     public enum ManorWingType

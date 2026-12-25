@@ -468,6 +468,13 @@ namespace WarGame.Campaign
         public List<UniversityState> universities = new List<UniversityState>();
         public List<CompletedResearchRecord> houseResearchUnlocks = new List<CompletedResearchRecord>();
         public List<UniversityToastEntry> pendingUniversityToasts = new List<UniversityToastEntry>();
+        public List<ActiveCourtshipRecord> courtships = new List<ActiveCourtshipRecord>();
+        public List<TournamentState> tournaments = new List<TournamentState>();
+        public List<TournamentHistoryRecord> tournamentHistory = new List<TournamentHistoryRecord>();
+        public List<PendingRivalDuelRecord> pendingRivalDuels = new List<PendingRivalDuelRecord>();
+        public List<CourtToastEntry> pendingCourtToasts = new List<CourtToastEntry>();
+        public bool tournamentCalendarInitialized;
+        public int lastTournamentSpawnSeasonKey = -1;
         public int lastSpendTimeDay = -999;
 
         [NonSerialized] private Dictionary<int, DynastyCharacter> _charById;
@@ -500,10 +507,23 @@ namespace WarGame.Campaign
             if (universities == null) universities = new List<UniversityState>();
             if (houseResearchUnlocks == null) houseResearchUnlocks = new List<CompletedResearchRecord>();
             if (pendingUniversityToasts == null) pendingUniversityToasts = new List<UniversityToastEntry>();
+            if (courtships == null) courtships = new List<ActiveCourtshipRecord>();
+            if (tournaments == null) tournaments = new List<TournamentState>();
+            if (tournamentHistory == null) tournamentHistory = new List<TournamentHistoryRecord>();
+            if (pendingRivalDuels == null) pendingRivalDuels = new List<PendingRivalDuelRecord>();
+            if (pendingCourtToasts == null) pendingCourtToasts = new List<CourtToastEntry>();
 
             for (int i = 0; i < universities.Count; i++)
             {
                 universities[i]?.EnsureLists();
+            }
+            for (int i = 0; i < courtships.Count; i++)
+            {
+                courtships[i]?.EnsureLists();
+            }
+            for (int i = 0; i < tournaments.Count; i++)
+            {
+                tournaments[i]?.EnsureLists();
             }
 
             _charById = new Dictionary<int, DynastyCharacter>(characters.Count + 8);
