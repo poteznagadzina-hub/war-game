@@ -534,10 +534,7 @@ namespace WarGame.Campaign
 
         private static bool IsTypingInInputField()
         {
-            if (EventSystem.current == null) return false;
-            GameObject selected = EventSystem.current.currentSelectedGameObject;
-            if (selected == null) return false;
-            return selected.GetComponent<InputField>() != null;
+            return CampaignInputGuard.IsTypingInInputField();
         }
     }
 }

@@ -248,8 +248,8 @@ namespace WarGame.Campaign
             if (!isMap || Sim == null || State == null)
                 return;
 
-            // Escape closes open campaign drawers/modals (unless EncounterModal demands decision)
-            if (Input.GetKeyDown(KeyCode.Escape))
+            // Escape closes open campaign drawers/modals (unless typing in an InputField or EncounterModal demands decision)
+            if (!CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
             {
                 if (EncounterModal == null || !EncounterModal.IsOpen)
                 {
@@ -267,6 +267,8 @@ namespace WarGame.Campaign
                     }
                 }
             }
+
+            FlushQueuedPopupsIfReady();
 
             // Advance real-time simulation clock when not blocked by an encounter modal
             float dt = Time.unscaledDeltaTime;

@@ -132,6 +132,8 @@ namespace WarGame.Campaign
         // Battle Outcome Processing (Live, Auto-Resolve & AI Clashes)
         // ----------------------------------------------------------------
 
+        public const float RegularRankXpCap = SeasonedXpThreshold - 1f;
+
         public static void ProcessBattleSideOutcomes(
             CampaignState state,
             CongiaWorldBlueprint world,
@@ -148,10 +150,21 @@ namespace WarGame.Campaign
             MapGenerationConfig terrain,
             bool isPlayerSide,
             bool awardEnemyEliteKillToPlayer,
-            RegimentBattleSummary summary)
+            RegimentBattleSummary summary,
+            BattleContextKind contextKind = BattleContextKind.FieldBattle,
+            int enemySquadCount = 0)
         {
             if (state == null || preBattleEntries == null || preBattleEntries.Count == 0)
                 return;
+
+            bool isBanditOrSmuggler = contextKind == BattleContextKind.BanditSkirmish ||
+                                      contextKind == BattleContextKind.SmugglerIntercept ||
+                                      contextKind == BattleContextKind.RivalDuel;
+            bool isSmallDeserter = contextKind == BattleContextKind.DeserterSkirmish && enemySquadCount > 0 && enemySquadCount < 6;
+            bool capAtRegular = isBanditOrSmuggler || isSmallDeserter;
+            bool allowHonors = contextKind == BattleContextKind.FieldBattle ||
+                               contextKind == BattleContextKind.SiegeAssault ||
+                               (contextKind == BattleContextKind.DeserterSkirmish && enemySquadCount >= 6);
 
             RegimentArchive archive = GetOrCreateArchive(state);
             int year = state.year;
@@ -190,6 +203,8 @@ namespace WarGame.Campaign
                 {
                     VeterancyRank rankAtDeath = rec.rank;
                     ArchiveFallenRegiment(archive, rec, lord, battleTitle, year);
+                    if (isPlayerSide)
+                        CampaignStatsTracker.RecordFallenRegiment(state, $"{rec.DisplayName} fell at {battleTitle}.");
 
                     if (summary != null)
                     {
@@ -211,30 +226,45 @@ namespace WarGame.Campaign
                 float xpGain = ComputeBattleXp(sideWon, isLiveBattle, isSiege, hpLost, perf.kills, perf.dmg);
                 VeterancyRank oldRank = rec.rank;
 
-                rec.xp += xpGain;
+                if (capAtRegular)
+                {
+                    float allowedXp = Math.Max(rec.xp, RegularRankXpCap);
+                    rec.xp = Math.Min(allowedXp, rec.xp + xpGain);
+                }
+                else
+                {
+                    rec.xp += xpGain;
+                }
                 rec.rank = ComputeRank(rec.xp);
                 if (rec.rank > rec.peakRank) rec.peakRank = rec.rank;
                 rec.battlesFought++;
                 rec.totalKills += perf.kills;
                 rec.totalDamageDealt += perf.dmg;
 
-                if (summary != null && isPlayerSide && rec.rank > oldRank)
+                if (isPlayerSide && rec.rank > oldRank)
                 {
-                    summary.promotions.Add(new RegimentPromotionEntry
+                    CampaignStatsTracker.RecordVeteranPromotion(state, $"{rec.DisplayName} promoted to {rec.rank}.");
+                    if (summary != null)
                     {
-                        regimentId = rec.regimentId,
-                        regimentName = rec.DisplayName,
-                        oldRank = oldRank,
-                        newRank = rec.rank,
-                        xpGained = xpGain,
-                        totalXp = rec.xp
-                    });
+                        summary.promotions.Add(new RegimentPromotionEntry
+                        {
+                            regimentId = rec.regimentId,
+                            regimentName = rec.DisplayName,
+                            oldRank = oldRank,
+                            newRank = rec.rank,
+                            xpGained = xpGain,
+                            totalXp = rec.xp
+                        });
+                    }
                 }
 
-                TryGrantBattleHonorAndTrait(
-                    rec, battleTitle, fiefName, year, kind, isSiege, isRiver, isHighland,
-                    hpLost, sideWon, perf.kills, perf.dmg,
-                    isPlayerSide ? summary : null);
+                if (allowHonors)
+                {
+                    TryGrantBattleHonorAndTrait(
+                        rec, battleTitle, fiefName, year, kind, isSiege, isRiver, isHighland,
+                        hpLost, sideWon, perf.kills, perf.dmg,
+                        isPlayerSide ? summary : null);
+                }
             }
         }
 

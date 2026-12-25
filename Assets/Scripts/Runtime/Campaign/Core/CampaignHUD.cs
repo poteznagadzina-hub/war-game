@@ -150,8 +150,8 @@ namespace WarGame.Campaign
                 RefreshNow();
             }
 
-            // Close Save Modal on Escape
-            if (_saveModalRoot != null && _saveModalRoot.activeSelf && Input.GetKeyDown(KeyCode.Escape))
+            // Close Save Modal on Escape (unless typing in a text field)
+            if (_saveModalRoot != null && _saveModalRoot.activeSelf && !CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
             {
                 _saveModalRoot.SetActive(false);
             }

@@ -124,7 +124,12 @@ namespace WarGame.Campaign
                 float shortfall = cost - Math.Max(0f, payer.gold);
                 if (payer.gold > 0f)
                 {
-                    if (captor != null) captor.gold += payer.gold;
+                    float paidNow = payer.gold;
+                    if (captor != null) captor.gold += paidNow;
+                    if (payer.isPlayer)
+                        CampaignStatsTracker.RecordRansomExpense(state, paidNow, $"Paid {paidNow:0}u ransom (plus {shortfall:0}u IOU) for {victim?.firstName}.", rec.holdingFiefId);
+                    else if (captor != null && captor.isPlayer)
+                        CampaignStatsTracker.RecordRansomIncome(state, paidNow, $"Collected {paidNow:0}u ransom for {victim?.firstName}.", rec.holdingFiefId);
                     payer.gold = 0f;
                 }
                 if (captor != null) captor.gold += shortfall;
@@ -136,6 +141,10 @@ namespace WarGame.Campaign
 
             payer.gold -= cost;
             if (captor != null) captor.gold += cost;
+            if (payer.isPlayer)
+                CampaignStatsTracker.RecordRansomExpense(state, cost, $"Paid {cost:0}u ransom for {victim?.firstName}.", rec.holdingFiefId);
+            else if (captor != null && captor.isPlayer)
+                CampaignStatsTracker.RecordRansomIncome(state, cost, $"Collected {cost:0}u ransom for {victim?.firstName}.", rec.holdingFiefId);
             FreeCaptiveInternal(state, rec, victim);
             reason = $"Paid {cost:0} uncia ransom. {victim?.firstName} has been released!";
             return true;

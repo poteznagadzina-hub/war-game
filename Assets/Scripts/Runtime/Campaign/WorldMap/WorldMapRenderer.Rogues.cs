@@ -99,13 +99,17 @@ namespace WarGame.Campaign
                 }
             }
 
-            // 2. Visible roaming rogue bands (respecting Fog of War & F1/F2/F3 Map Views)
+            // 2. Visible roaming rogue bands (strictly respecting Fog of War, Hard Shroud & F1/F2/F3 Map Views)
             if (rogues.bands != null)
             {
+                int playerKId = GetPlayerKingdomId(state);
                 for (int i = 0; i < rogues.bands.Count; i++)
                 {
                     RogueBandState b = rogues.bands[i];
                     if (b == null || b.status != RogueBandStatus.Active) continue;
+                    if (playerKId > 0 && b.currentFiefId > 0 &&
+                        CampaignIntelEngine.GetFiefVisibility(state, playerKId, b.currentFiefId) == IntelVisibility.HardShroud)
+                        continue;
                     if (!RogueBandEngine.IsBandVisibleToPlayer(state, _world, b, visionMult)) continue;
 
                     RogueMarkerSlot slot = EnsureRogueSlot(used++);

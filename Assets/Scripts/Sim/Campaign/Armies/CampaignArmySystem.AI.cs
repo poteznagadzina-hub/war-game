@@ -302,7 +302,37 @@ namespace WarGame.Campaign
                     bestFriendlyBorder = f.fiefId;
                 }
             }
-            return bestEnemyBorder > 0 ? bestEnemyBorder : bestFriendlyBorder;
+            if (bestEnemyBorder > 0) return bestEnemyBorder;
+            if (bestFriendlyBorder > 0) return bestFriendlyBorder;
+
+            // 3. Coastal / sea-lane fallback so blind AI warhosts never stall on shorelines under symmetric Fog of War
+            int bestSeaTarget = -1;
+            float bestSeaDist = float.MaxValue;
+            CongiaFiefDef curDef = world.GetFief(lord.army.currentFiefId);
+            if (curDef?.seaNeighbors != null && curDef.seaNeighbors.Length > 0)
+            {
+                for (int i = 0; i < curDef.seaNeighbors.Length; i++)
+                {
+                    int nbId = curDef.seaNeighbors[i];
+                    FiefState nb = state.GetFief(nbId);
+                    if (nb == null) continue;
+                    if (DiplomacyTradeSystem.AreAtWar(state, lord.kingdomId, nb.EffectiveControllerKingdomId))
+                        return nbId;
+                }
+            }
+            for (int i = 0; i < state.fiefs.Count; i++)
+            {
+                FiefState f = state.fiefs[i];
+                if (f == null || f.fiefId == lord.army.currentFiefId) continue;
+                CongiaFiefDef fd = world.GetFief(f.fiefId);
+                if (fd?.seaNeighbors == null || fd.seaNeighbors.Length == 0) continue;
+                if (f.ownerKingdomId == lord.kingdomId)
+                {
+                    float d = world.DistanceBetweenFiefs(lord.army.currentFiefId, f.fiefId);
+                    if (d < bestSeaDist) { bestSeaDist = d; bestSeaTarget = f.fiefId; }
+                }
+            }
+            return bestSeaTarget;
         }
 
         private static bool IsBorderFiefAgainstAnyEnemy(CampaignState state, CongiaWorldBlueprint world, int fiefId, int kingdomId)

@@ -222,8 +222,10 @@ namespace WarGame.Campaign
         public static string SerializeToJson(CampaignState state, bool prettyPrint = true)
         {
             if (state == null) return "{}";
+            PruneMultiGenHistory(state);
             string withRegiments = CampaignSaveStoreRegiments.SerializeStateWithRegiments(state, prettyPrint);
-            return InjectRogueJson(withRegiments, state, prettyPrint);
+            string withRogues = InjectRogueJson(withRegiments, state, prettyPrint);
+            return InjectStatsJson(withRogues, state, prettyPrint);
         }
 
         public static CampaignState DeserializeFromJson(string json)
@@ -232,10 +234,16 @@ namespace WarGame.Campaign
             CampaignState state = CampaignJsonCodec.FromJson<CampaignState>(json);
             if (state != null)
             {
+                // Phase 1: deserialize & sanitize core entity lists and side-cars
                 SanitizeLoadedState(state);
                 state.RebuildLookupCaches();
                 CampaignSaveStoreRegiments.LoadRegimentsIntoState(state, json);
                 RestoreRogueJson(json, state);
+                RestoreStatsJson(json, state);
+
+                // Phase 2: resolve cross-references & prune unreferenced dead low-born NPCs/logs
+                ResolveLoadedCrossReferences(state);
+                PruneMultiGenHistory(state);
             }
             return state;
         }

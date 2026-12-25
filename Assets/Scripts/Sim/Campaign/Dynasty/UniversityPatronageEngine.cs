@@ -266,6 +266,7 @@ namespace WarGame.Campaign
             LordState lord = state?.GetLord(lordId);
             FiefState fief = state?.GetFief(fiefId);
             if (lord == null || fief == null) { reason = "Invalid house or fief."; return; }
+            goldCost = FiscalMonetaryEngine.ScaleCost(state, UniversityPatronageCatalog.FoundGoldCost, lord.kingdomId);
             if (fief.ownerLordId != lordId) { reason = "You must directly own this fief to found a university."; return; }
             if (fief.IsOccupied) { reason = "Cannot found a university in an occupied fief."; return; }
             if (fief.siege != null && fief.siege.active) { reason = "Cannot found a university while under siege."; return; }
@@ -690,7 +691,7 @@ namespace WarGame.Campaign
                         break;
 
                     case "med_midwifery_codex":
-                        s.pregnancyRiskMult *= 0.78f;
+                        s.pregnancyRiskMult *= 0.40f;
                         break;
                     case "med_herbal_pharmacopoeia":
                         s.elderMortalityMult *= 0.82f;
@@ -713,6 +714,10 @@ namespace WarGame.Campaign
                     case "law_chancery_precedent":
                         s.councilVoteWeightMult *= 1.15f;
                         s.monthlyInfluenceBonus += 2.0f;
+                        break;
+                    case "law_diplomatic_precedence":
+                        s.courtshipHouseApprovalBonus += 8f;
+                        s.monthlyInfluenceBonus += 1.5f;
                         break;
                     case "law_sovereign_treatise":
                         s.councilVoteWeightMult *= 1.18f;

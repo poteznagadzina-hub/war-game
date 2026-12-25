@@ -187,18 +187,28 @@ namespace WarGame.Campaign
 
             BloodlinesUIHelper.CreateCloseButton(card, _theme, _white, Close);
 
-            // 10 Tab Buttons
+            // 10 Tab Buttons arranged in 2 balanced rows of 5 so labels never clip at 1280x720
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            float tabW = 111f;
-            float startX = 22f;
+            const int tabsPerRow = 5;
+            const float startX = 22f;
+            const float tabGapX = 6f;
+            const float tabW = 226f;
+            const float tabH = 30f;
+            const float rowGapY = 4f;
+            const float firstRowTopY = -88f;
             for (int i = 0; i < TabTitles.Length; i++)
             {
                 int idx = i;
-                _tabButtons[i] = BloodlinesUIHelper.CreateButton(card, $"Tab_{i}", TabTitles[i], 11, _bodyFont,
+                int row = i / tabsPerRow;
+                int col = i % tabsPerRow;
+                float x0 = startX + col * (tabW + tabGapX);
+                float yTop = firstRowTopY - row * (tabH + rowGapY);
+                float yBot = yTop - tabH;
+                _tabButtons[i] = BloodlinesUIHelper.CreateButton(card, $"Tab_{i}", TabTitles[i], 12, _bodyFont,
                     b1, _white, i == 0,
                     new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(startX + i * (tabW + 4f), -126f),
-                    new Vector2(startX + i * (tabW + 4f) + tabW, -88f),
+                    new Vector2(x0, yBot),
+                    new Vector2(x0 + tabW, yTop),
                     () =>
                     {
                         _activeTab = (DynastyTab)idx;
@@ -213,12 +223,12 @@ namespace WarGame.Campaign
             _contentArea.anchorMin = new Vector2(0f, 0f);
             _contentArea.anchorMax = new Vector2(1f, 1f);
             _contentArea.offsetMin = new Vector2(22f, 46f);
-            _contentArea.offsetMax = new Vector2(-334f, -134f);
+            _contentArea.offsetMax = new Vector2(-334f, -162f);
 
             // Right Selected Character Inspector Drawer
             RectTransform insp = BloodlinesUIHelper.CreatePanel(card, "CharInspectorDrawer", _theme, _white,
                 new Vector2(1f, 0f), new Vector2(1f, 1f),
-                new Vector2(-324f, 46f), new Vector2(-22f, -134f), useMainMenuFrame: false, redOutline: true);
+                new Vector2(-324f, 46f), new Vector2(-22f, -162f), useMainMenuFrame: false, redOutline: true);
 
             BloodlinesUIHelper.CreateNoticeHeader(insp, "InspHdr", "Noble Inspector", _theme, _white, _displayFont,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, -38f), new Vector2(-8f, -6f), 19);

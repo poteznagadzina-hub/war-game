@@ -99,6 +99,7 @@ namespace WarGame.Campaign
         public int goodId;
         public float quantity;
         public float avgPurchasePrice;
+        public bool isContraband;
     }
 
     [Serializable]
@@ -212,6 +213,9 @@ namespace WarGame.Campaign
         public float estimatedProfitPerUnit;
         public bool isSea;
         public float distance;
+        public int buyAgeDays;
+        public int sellAgeDays;
+        public bool isStale;
     }
 
     /// <summary>

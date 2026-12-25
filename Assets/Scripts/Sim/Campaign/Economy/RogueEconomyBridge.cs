@@ -290,7 +290,11 @@ namespace WarGame.Campaign
             return sum;
         }
 
-        public static float TransferCargoToPlayer(CampaignState state, List<RogueCargoItem> sourceCargo, List<RogueCargoItem> transferredOut)
+        public static float TransferCargoToPlayer(
+            CampaignState state,
+            List<RogueCargoItem> sourceCargo,
+            List<RogueCargoItem> transferredOut,
+            bool markContraband = false)
         {
             float totalQty = 0f;
             if (state?.economy == null || sourceCargo == null) return 0f;
@@ -306,7 +310,7 @@ namespace WarGame.Campaign
                 if (freeCap <= 0.05f) break;
 
                 float take = Mathf.Min(freeCap, item.quantity);
-                PlayerTradingSystem.AddCargoSlot(state.economy.playerArmyCargo, item.goodId, take, 0f);
+                PlayerTradingSystem.AddCargoSlot(state.economy.playerArmyCargo, item.goodId, take, 0f, markContraband);
                 transferredOut?.Add(new RogueCargoItem { goodId = item.goodId, quantity = take, estUnitValue = item.estUnitValue });
                 totalQty += take;
             }

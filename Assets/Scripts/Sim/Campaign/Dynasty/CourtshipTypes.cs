@@ -97,6 +97,7 @@ namespace WarGame.Campaign
         public string sourceLabel = string.Empty;
         public float estimatedAffectionGain;
         public float estimatedHouseApprovalGain;
+        public bool isContraband;
     }
 
     /// <summary>

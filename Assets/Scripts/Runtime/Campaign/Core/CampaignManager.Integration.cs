@@ -367,6 +367,19 @@ namespace WarGame.Campaign
             HudUI?.RefreshNow();
         }
 
+        private readonly Queue<(string message, Color accent)> _queuedPopups = new Queue<(string message, Color accent)>();
+
+        private bool IsBlockingOverlayActive =>
+            (TournamentMiniGame != null && TournamentMiniGame.IsOpen) ||
+            (EncounterModal != null && EncounterModal.IsOpen);
+
+        private void FlushQueuedPopupsIfReady()
+        {
+            if (IsBlockingOverlayActive || _queuedPopups.Count == 0 || HudUI == null) return;
+            var next = _queuedPopups.Dequeue();
+            HudUI.ShowToast(next.message, next.accent);
+        }
+
         private void HandleUrgentNotification(string message, int focusFiefId)
         {
             if (string.IsNullOrEmpty(message)) return;
@@ -379,6 +392,13 @@ namespace WarGame.Campaign
             else if (message.StartsWith("Breakthrough:", StringComparison.OrdinalIgnoreCase) ||
                      message.StartsWith("Great Work:", StringComparison.OrdinalIgnoreCase))
                 accent = new Color(0.76f, 0.56f, 0.96f, 1f);
+
+            if (IsBlockingOverlayActive)
+            {
+                if (_queuedPopups.Count < 16)
+                    _queuedPopups.Enqueue((message, accent));
+                return;
+            }
             HudUI?.ShowToast(message, accent);
         }
 

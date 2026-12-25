@@ -311,6 +311,9 @@ namespace WarGame.Campaign
                 ? ctx.enemyDefenderLordSquadCount
                 : int.MaxValue;
 
+            int enemySquadCount = ctx.enemyPreset?.squads != null ? ctx.enemyPreset.squads.Count : 0;
+            CampaignStatsTracker.RecordBattleOutcome(state, result.playerWon);
+
             if (playerLord != null && playerLord.army != null)
             {
                 CollectPreBattleActiveSquads(playerLord.army, EquipmentDatabase.MaxCombatSquads,
@@ -319,7 +322,8 @@ namespace WarGame.Campaign
                     state, world, playerLord, pEntries, pStartHp, result.survivingPlayerSquadHpRatios,
                     result.playerSquadPerformances, result.playerWon, result.isLiveBattle,
                     ctx.kind, resolvedBattleTitle, fiefName, ctx.terrainConfig,
-                    isPlayerSide: true, awardEnemyEliteKillToPlayer: false, summary: result.regimentSummary);
+                    isPlayerSide: true, awardEnemyEliteKillToPlayer: false, summary: result.regimentSummary,
+                    contextKind: ctx.contextKind, enemySquadCount: enemySquadCount);
             }
 
             if (enemyLord != null && enemyLord.army != null)
@@ -331,7 +335,8 @@ namespace WarGame.Campaign
                     state, world, enemyLord, eEntries, eStartHp, result.survivingEnemySquadHpRatios,
                     result.enemySquadPerformances, !result.playerWon, result.isLiveBattle,
                     ctx.kind, resolvedBattleTitle, fiefName, ctx.terrainConfig,
-                    isPlayerSide: false, awardEnemyEliteKillToPlayer: true, summary: result.regimentSummary);
+                    isPlayerSide: false, awardEnemyEliteKillToPlayer: true, summary: result.regimentSummary,
+                    contextKind: ctx.contextKind, enemySquadCount: ctx.playerPreset?.squads?.Count ?? 0);
             }
 
             if (result.regimentSummary.enemyGuardRenownBonus > 0.01f && playerLord != null)

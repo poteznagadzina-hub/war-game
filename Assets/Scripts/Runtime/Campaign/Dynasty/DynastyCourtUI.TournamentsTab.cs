@@ -79,7 +79,9 @@ namespace WarGame.Campaign
             if (t.status == TournamentStatus.Open)
             {
                 int tid = t.tournamentId;
-                BloodlinesUIHelper.CreateButton(card, "EnterBtn", "Enter Tournament", 11, _bodyFont, b3, _white, true,
+                bool compUnavailable = chosenComp == null || DynastySystem.IsCharacterUnavailable(state, chosenComp.charId, includeWounded: true);
+                StyledButton enterBtn = BloodlinesUIHelper.CreateButton(card, "EnterBtn",
+                    compUnavailable ? "Unavailable" : "Enter Tournament", 11, _bodyFont, b3, _white, !compUnavailable,
                     new Vector2(0.70f, 1f), new Vector2(0.98f, 1f), new Vector2(0f, -52f), new Vector2(0f, -14f),
                     () =>
                     {
@@ -88,6 +90,7 @@ namespace WarGame.Campaign
                         if (ok) _selectedTournamentId = tid;
                         SetFeedback(msg);
                     });
+                if (enterBtn?.button != null) enterBtn.button.interactable = !compUnavailable;
             }
             else if (t.status == TournamentStatus.InProgress)
             {

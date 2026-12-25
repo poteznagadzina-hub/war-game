@@ -158,5 +158,47 @@ namespace WarGame.Campaign
             kf.currencyPolicy = policy;
             return true;
         }
+
+        public const float MinInflationMultiplier = 0.85f;
+        public const float MaxInflationMultiplier = 2.25f;
+
+        /// <summary>
+        /// Lightweight inflation scalar for fixed uncia sinks and prizes (universities, manors,
+        /// tournaments, ransoms). Returns 1.0f when the economy is uninitialized.
+        /// </summary>
+        public static float GetMonetaryInflationMultiplier(CampaignState state, int kingdomId = -1)
+        {
+            if (state?.economy == null || !state.economy.initialized) return 1.0f;
+            EconomyState econ = state.economy;
+
+            if (kingdomId > 0)
+            {
+                KingdomFiscalState kf = econ.GetKingdomFiscal(kingdomId);
+                if (kf != null)
+                {
+                    float raw = kf.moneySupplyIndex * (1f + Mathf.Max(-0.10f, kf.inflationRate));
+                    return Mathf.Clamp(raw, MinInflationMultiplier, MaxInflationMultiplier);
+                }
+            }
+
+            if (econ.kingdomFiscals == null || econ.kingdomFiscals.Count == 0) return 1.0f;
+            float sum = 0f;
+            int cnt = 0;
+            for (int i = 0; i < econ.kingdomFiscals.Count; i++)
+            {
+                KingdomFiscalState kf = econ.kingdomFiscals[i];
+                if (kf == null) continue;
+                sum += kf.moneySupplyIndex * (1f + Mathf.Max(-0.10f, kf.inflationRate));
+                cnt++;
+            }
+            if (cnt == 0) return 1.0f;
+            return Mathf.Clamp(sum / cnt, MinInflationMultiplier, MaxInflationMultiplier);
+        }
+
+        public static float ScaleCost(CampaignState state, float baseCost, int kingdomId = -1)
+        {
+            if (baseCost <= 0f) return 0f;
+            return (float)System.Math.Round(baseCost * GetMonetaryInflationMultiplier(state, kingdomId));
+        }
     }
 }

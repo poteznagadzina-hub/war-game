@@ -325,59 +325,58 @@ namespace WarGame.Campaign
                     float fireRateMult = 1f;
                     float orgBonusScore = 0f;
                     float chargeBonusScore = 0f;
-                    if (originBonuses != null && i < originBonuses.Count)
-                    {
-                        SquadOriginBonuses ob = originBonuses[i];
-                        if (ob.weaponDamageBonusPct > 0f) st.meleeStrength *= 1f + ob.weaponDamageBonusPct;
-                        if (ob.armorBonusPct > 0f) st.armor *= 1f + ob.armorBonusPct;
-                        if (ob.rangedDamageBonusPct > 0f && st.attackRange > 0.1f) st.baseStrength *= 1f + ob.rangedDamageBonusPct;
-                        if (ob.rangedRangeBonusPct > 0f && st.attackRange > 0.1f) st.attackRange *= 1f + ob.rangedRangeBonusPct;
-                        if (ob.cavalrySpeedBonusPct > 0f && st.isMounted) st.moveSpeed *= 1f + ob.cavalrySpeedBonusPct;
-                        if (ob.maxHpBonusPct > 0f) st.maxHP *= 1f + ob.maxHpBonusPct;
-                        if (ob.orgBonusPct > 0f)
-                        {
-                            st.maxOrg *= 1f + ob.orgBonusPct;
-                            orgBonusScore = st.maxOrg * ob.orgBonusPct * 0.18f;
-                        }
-                        if (ob.chargeBonusPct > 0f)
-                        {
-                            st.chargeBonus *= 1f + ob.chargeBonusPct;
-                            chargeBonusScore = st.chargeBonus * 6f * ob.chargeBonusPct;
-                        }
-                        if (ob.fireRateBonusPct > 0f && st.attackRange > 0.1f && st.fireCooldown > 0.01f)
-                        {
-                            st.fireCooldown /= 1f + ob.fireRateBonusPct;
-                            fireRateMult = 1f + ob.fireRateBonusPct * 0.45f;
-                        }
-                    }
+                    SquadOriginBonuses ob = (originBonuses != null && i < originBonuses.Count) ? originBonuses[i] : default;
+                    RegimentModifiers rm = (regimentSnapshots != null && i < regimentSnapshots.Count && regimentSnapshots[i] != null)
+                        ? regimentSnapshots[i].modifiers
+                        : default;
 
-                    // Apply veteran regiment rank & trait modifiers
-                    if (regimentSnapshots != null && i < regimentSnapshots.Count)
+                    ComputeCappedCombatModifiers(
+                        ob, rm, 1f, 0f, 0f, isSiege, isRiver, isHighland,
+                        out float cappedAtkPct, out float cappedArmorPct, out _);
+
+                    if (cappedAtkPct != 0f)
                     {
-                        SquadRegimentSnapshot reg = regimentSnapshots[i];
-                        if (reg != null && reg.modifiers.HasAny)
+                        st.baseStrength *= 1f + cappedAtkPct;
+                        st.meleeStrength *= 1f + cappedAtkPct;
+                    }
+                    if (cappedArmorPct != 0f)
+                    {
+                        st.armor *= 1f + cappedArmorPct;
+                    }
+                    if (ob.rangedRangeBonusPct > 0f && st.attackRange > 0.1f) st.attackRange *= 1f + ob.rangedRangeBonusPct;
+                    if (ob.cavalrySpeedBonusPct > 0f && st.isMounted) st.moveSpeed *= 1f + ob.cavalrySpeedBonusPct;
+                    if (ob.maxHpBonusPct > 0f) st.maxHP *= 1f + ob.maxHpBonusPct;
+                    if (ob.orgBonusPct != 0f)
+                    {
+                        st.maxOrg = Math.Max(15f, st.maxOrg * (1f + ob.orgBonusPct));
+                        orgBonusScore += st.maxOrg * ob.orgBonusPct * 0.18f;
+                    }
+                    if (ob.chargeBonusPct > 0f)
+                    {
+                        st.chargeBonus *= 1f + ob.chargeBonusPct;
+                        chargeBonusScore += st.chargeBonus * 6f * ob.chargeBonusPct;
+                    }
+                    if (ob.fireRateBonusPct > 0f && st.attackRange > 0.1f && st.fireCooldown > 0.01f)
+                    {
+                        st.fireCooldown /= 1f + ob.fireRateBonusPct;
+                        fireRateMult = 1f + ob.fireRateBonusPct * 0.45f;
+                    }
+                    if (rm.HasAny)
+                    {
+                        if (rm.maxOrgBonusPct > 0f)
                         {
-                            RegimentModifiers rm = reg.modifiers;
-                            float atkMult = 1f + rm.attackBonusPct + (isSiege ? rm.siegeAttackBonusPct : 0f) + (isHighland ? rm.highlandBonusPct : 0f);
-                            float defMult = 1f + rm.defenseBonusPct + (isRiver ? rm.riverPenaltyReductionPct * 0.12f : 0f) + (isHighland ? rm.highlandBonusPct * 0.5f : 0f);
-                            st.baseStrength *= atkMult;
-                            st.meleeStrength *= atkMult;
-                            st.armor *= defMult;
-                            if (rm.maxOrgBonusPct > 0f)
-                            {
-                                st.maxOrg *= 1f + rm.maxOrgBonusPct;
-                                orgBonusScore += st.maxOrg * rm.maxOrgBonusPct * 0.22f;
-                            }
-                            if (rm.orgRecoveryBonusPct > 0f)
-                                orgBonusScore += st.maxOrg * rm.orgRecoveryBonusPct * 0.08f;
-                            if (rm.chargeBonusPct > 0f)
-                            {
-                                st.chargeBonus *= 1f + rm.chargeBonusPct;
-                                chargeBonusScore += st.chargeBonus * 6f * rm.chargeBonusPct;
-                            }
-                            if (rm.flankDefensePct > 0f)
-                                orgBonusScore += 14f * rm.flankDefensePct;
+                            st.maxOrg *= 1f + rm.maxOrgBonusPct;
+                            orgBonusScore += st.maxOrg * rm.maxOrgBonusPct * 0.22f;
                         }
+                        if (rm.orgRecoveryBonusPct > 0f)
+                            orgBonusScore += st.maxOrg * rm.orgRecoveryBonusPct * 0.08f;
+                        if (rm.chargeBonusPct > 0f)
+                        {
+                            st.chargeBonus *= 1f + rm.chargeBonusPct;
+                            chargeBonusScore += st.chargeBonus * 6f * rm.chargeBonusPct;
+                        }
+                        if (rm.flankDefensePct > 0f)
+                            orgBonusScore += 14f * rm.flankDefensePct;
                     }
 
                     float sqScore =
@@ -481,6 +480,50 @@ namespace WarGame.Campaign
             return result;
         }
 
+        public const float MaxEffectiveCombatBonusPct = 0.45f;
+        public const float MinIncomingDamageMult = 0.15f;
+
+        /// <summary>
+        /// Combines NationSpecialty, SkillTree, Martial/Valor, Regiment Rank/Traits, and University Breakthrough
+        /// bonuses additively with strict balance caps (max +45% effective attack/armor, 15% incoming damage floor).
+        /// </summary>
+        public static void ComputeCappedCombatModifiers(
+            SquadOriginBonuses origin,
+            RegimentModifiers reg,
+            float martialMult,
+            float valorBonusPct,
+            float skillBonusPct,
+            bool isSiege,
+            bool isRiver,
+            bool isHighland,
+            out float attackBonusPct,
+            out float armorBonusPct,
+            out float incomingDamageMult)
+        {
+            float rawAtk =
+                origin.weaponDamageBonusPct +
+                origin.rangedDamageBonusPct * 0.5f +
+                reg.attackBonusPct +
+                (isSiege ? reg.siegeAttackBonusPct : 0f) +
+                (isHighland ? reg.highlandBonusPct : 0f) +
+                (martialMult - 1f) +
+                valorBonusPct +
+                skillBonusPct;
+
+            float rawArm =
+                origin.armorBonusPct +
+                reg.defenseBonusPct +
+                (isRiver ? reg.riverPenaltyReductionPct * 0.12f : 0f) +
+                (isHighland ? reg.highlandBonusPct * 0.5f : 0f) +
+                skillBonusPct * 0.5f;
+
+            attackBonusPct = Clamp(rawAtk, -0.35f, MaxEffectiveCombatBonusPct);
+            armorBonusPct = Clamp(rawArm, -0.35f, MaxEffectiveCombatBonusPct);
+
+            float damageReduction = Clamp(armorBonusPct * 0.85f + reg.flankDefensePct * 0.25f, -0.50f, 1f - MinIncomingDamageMult);
+            incomingDamageMult = Clamp(1f - damageReduction, MinIncomingDamageMult, 1.50f);
+        }
+
         private static void ComputeRewards(
             CampaignBattleContext ctx,
             bool playerWon,
@@ -515,7 +558,7 @@ namespace WarGame.Campaign
                 renown = (float)Math.Round(Clamp(6f + enemyCount * 2.0f + (ctx.kind == EncounterKind.ClanDuel ? 8f : 0f), 6f, 30f), 1);
                 influence = (float)Math.Round(Clamp(4f + enemyCount * 1.3f + (ctx.kind == EncounterKind.SiegeAssault ? 4f : 0f), 4f, 20f), 1);
                 merit = (float)Math.Round(Clamp(5f + enemyCount * 1.6f + (ctx.kind == EncounterKind.SiegeAssault ? 5f : 0f), 5f, 24f), 1);
-                warscoreDelta = ctx.kind == EncounterKind.ClanDuel
+                warscoreDelta = !ctx.IsFormalWarBattle
                     ? 0f
                     : (float)Math.Round(Clamp(4f + enemyCount * 0.9f + (ctx.kind == EncounterKind.SiegeAssault ? 4f : 0f), 4f, 14f), 1);
             }
@@ -525,7 +568,7 @@ namespace WarGame.Campaign
                 renown = retreated ? 1.5f : 2.5f;
                 influence = 1.0f;
                 merit = 1.5f;
-                warscoreDelta = ctx.kind == EncounterKind.ClanDuel
+                warscoreDelta = !ctx.IsFormalWarBattle
                     ? 0f
                     : -(float)Math.Round(Clamp(4f + playerCount * 0.85f, 4f, 12f), 1);
             }

@@ -66,6 +66,8 @@ namespace WarGame.Campaign
         private void UpdateTournamentMarkers(CampaignState state, float zoom)
         {
             int used = 0;
+            // Public Tournament announcements (criers) are intentionally exempt from Hard Shroud
+            // and remain drawn above HardShroudOverlay (sortingOrder 22/23, TournamentMarkerZ = -0.32f).
             bool show = state?.dynasty?.tournaments != null && _world != null && _lastActiveView != CampaignMapView.Economy;
             if (show)
             {

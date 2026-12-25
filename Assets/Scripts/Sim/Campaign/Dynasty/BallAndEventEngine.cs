@@ -41,6 +41,11 @@ namespace WarGame.Campaign
                 reason = "Invalid host house.";
                 return false;
             }
+            if (DynastySystem.IsCharacterUnavailable(state, hostChar.charId, out string hostUnavail, includeWounded: false))
+            {
+                reason = $"Cannot host a court ball: {hostUnavail}";
+                return false;
+            }
 
             if (!HouseCouncilAndManorEngine.IsManorActive(state, hostLordId, out string manorStatus))
             {
