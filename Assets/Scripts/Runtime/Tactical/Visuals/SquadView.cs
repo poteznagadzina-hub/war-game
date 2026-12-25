@@ -113,6 +113,81 @@ namespace WarGame
             MeshRenderer mr = lblGo.GetComponent<MeshRenderer>();
             mr.sharedMaterial = _stateLabel.font.material;
             mr.sortingOrder = 24;
+
+            CreateVeterancyPips(squad);
+        }
+
+        private GameObject _vetGroup;
+        private readonly SpriteRenderer[] _vetChevrons = new SpriteRenderer[3];
+        private SpriteRenderer _guardBanner;
+        private SpriteRenderer _guardBorder;
+
+        private void CreateVeterancyPips(Squad squad)
+        {
+            _vetGroup = new GameObject("VeterancyPips");
+            _vetGroup.transform.SetParent(_barsPivot, false);
+            _vetGroup.transform.localPosition = new Vector3(-2.15f, 0.16f, 0f);
+
+            for (int i = 0; i < 3; i++)
+            {
+                GameObject cGo = new GameObject($"VetChevron_{i}");
+                cGo.transform.SetParent(_vetGroup.transform, false);
+                cGo.transform.localPosition = new Vector3(0f, -0.18f + i * 0.22f, 0f);
+                cGo.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                cGo.transform.localScale = new Vector3(0.42f, 0.42f, 1f);
+                SpriteRenderer sr = cGo.AddComponent<SpriteRenderer>();
+                sr.sprite = ProceduralArt.GetFacingChevronSprite();
+                sr.sortingOrder = 24;
+                _vetChevrons[i] = sr;
+            }
+
+            GameObject borderGo = new GameObject("GuardBannerBorder");
+            borderGo.transform.SetParent(_vetGroup.transform, false);
+            borderGo.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+            borderGo.transform.localScale = new Vector3(0.56f, 0.72f, 1f);
+            _guardBorder = borderGo.AddComponent<SpriteRenderer>();
+            _guardBorder.sprite = ProceduralArt.GetWhitePixel();
+            _guardBorder.color = new Color(0.95f, 0.78f, 0.25f, 1f);
+            _guardBorder.sortingOrder = 23;
+
+            GameObject gGo = new GameObject("GuardBanner");
+            gGo.transform.SetParent(_vetGroup.transform, false);
+            gGo.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+            gGo.transform.localScale = new Vector3(0.40f, 0.56f, 1f);
+            _guardBanner = gGo.AddComponent<SpriteRenderer>();
+            _guardBanner.sprite = ProceduralArt.GetWhitePixel();
+            _guardBanner.color = new Color(0.84f, 0.20f, 0.16f, 1f);
+            _guardBanner.sortingOrder = 24;
+
+            RefreshVeterancyPips(squad);
+        }
+
+        private void RefreshVeterancyPips(Squad squad)
+        {
+            if (_vetGroup == null) return;
+            Campaign.VeterancyRank rank = squad.RegimentRank;
+            bool showAny = rank != Campaign.VeterancyRank.Recruit;
+            _vetGroup.SetActive(showAny);
+            if (!showAny) return;
+
+            bool isGuard = rank == Campaign.VeterancyRank.Guard;
+            if (_guardBanner != null) _guardBanner.enabled = isGuard;
+            if (_guardBorder != null) _guardBorder.enabled = isGuard;
+
+            int chevCount = isGuard ? 0 : (int)rank;
+            Color chevCol = rank == Campaign.VeterancyRank.Veteran
+                ? new Color(0.96f, 0.80f, 0.26f, 1f)
+                : (rank == Campaign.VeterancyRank.Seasoned
+                    ? new Color(0.84f, 0.88f, 0.94f, 1f)
+                    : new Color(0.82f, 0.58f, 0.34f, 1f));
+
+            for (int i = 0; i < _vetChevrons.Length; i++)
+            {
+                if (_vetChevrons[i] == null) continue;
+                bool active = i < chevCount;
+                _vetChevrons[i].enabled = active;
+                if (active) _vetChevrons[i].color = chevCol;
+            }
         }
 
         private static void CreateBar(Transform parent, string name, Vector3 localPos, float w, float h, Color fillColor, out Transform fillTr)
@@ -193,6 +268,7 @@ namespace WarGame
             _bodyRenderer.color = Color.Lerp(baseCol, new Color(1f, 0.92f, 0.75f, 1f), flash * 0.5f);
 
             _selectionRenderer.enabled = isSelected;
+            RefreshVeterancyPips(squad);
 
             if (_auraRenderer != null)
             {

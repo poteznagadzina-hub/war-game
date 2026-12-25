@@ -40,6 +40,19 @@ namespace WarGame
         public int PendingMergePartnerId { get; set; } = -1;
         public int CompanionChildCharId { get; set; } = -1;
 
+        public int RegimentId { get; private set; }
+        public Campaign.VeterancyRank RegimentRank { get; private set; }
+        public List<Campaign.RegimentTrait> RegimentTraits { get; private set; }
+        public Campaign.RegimentModifiers RegimentMods { get; private set; }
+        public int BattleKills { get; private set; }
+        public float BattleDamageDealt { get; private set; }
+
+        public void RecordDealtDamage(float dmg, bool killedTarget)
+        {
+            if (dmg > 0f) BattleDamageDealt += dmg;
+            if (killedTarget) BattleKills++;
+        }
+
         public SquadOrder ActiveOrder { get; private set; }
         public bool HasActiveOrder { get; private set; }
         public readonly List<Vector2> Waypoints = new List<Vector2>();
@@ -97,6 +110,7 @@ namespace WarGame
 
         /// <summary>
         /// Constructs a split detachment from a parent squad with scaled HP, Strength, and dimensions.
+        /// Preserves parent RegimentId, VeterancyRank, Traits, and Modifiers on both halves.
         /// </summary>
         public Squad(int id, string name, Squad parent, DetachmentStatResult dStats, Vector2 startPos, float headingDeg,
             int splitGen, string splitLineage, float sizeScale)
@@ -124,6 +138,10 @@ namespace WarGame
             SplitGeneration = splitGen;
             SplitLineage = splitLineage ?? "";
             SizeScale = sizeScale;
+            RegimentId = parent.RegimentId;
+            RegimentRank = parent.RegimentRank;
+            RegimentTraits = parent.RegimentTraits != null ? new List<Campaign.RegimentTrait>(parent.RegimentTraits) : null;
+            RegimentMods = parent.RegimentMods;
             State = SquadState.Idle;
             ActiveStance = parent.ActiveStance;
             _reportTimer = 4f + (id % 5) * 2.0f;
@@ -131,6 +149,7 @@ namespace WarGame
 
         /// <summary>
         /// Constructs a reunited squad from two sister detachments (Unit Splitting Lv 2 Merge).
+        /// Preserves parent RegimentId, rank, traits, modifiers, and aggregates kills/damage.
         /// </summary>
         public Squad(int id, string name, Squad a, Squad b, Vector2 startPos, float headingDeg, int mergedGen, string mergedLineage, float mergedScale)
         {
@@ -165,9 +184,25 @@ namespace WarGame
             SplitGeneration = mergedGen;
             SplitLineage = mergedLineage ?? "";
             SizeScale = mergedScale;
+            RegimentId = a.RegimentId;
+            RegimentRank = a.RegimentRank;
+            RegimentTraits = a.RegimentTraits != null ? new List<Campaign.RegimentTrait>(a.RegimentTraits) : null;
+            RegimentMods = a.RegimentMods;
+            BattleKills = a.BattleKills + b.BattleKills;
+            BattleDamageDealt = a.BattleDamageDealt + b.BattleDamageDealt;
+            if (a.RegimentMods.HasAny)
+            {
+                ApplyRegimentStatScaling(a.RegimentMods, false, false);
+            }
             State = SquadState.Idle;
             ActiveStance = a.ActiveStance;
             _reportTimer = 5f + (id % 5) * 2.0f;
+        }
+
+        public void TransferSplitCombatStats(int kills, float damage)
+        {
+            BattleKills += kills;
+            BattleDamageDealt += damage;
         }
 
         public static bool AreMergeSisters(Squad a, Squad b)
@@ -235,6 +270,57 @@ namespace WarGame
                 s.moveSpeed *= 1f + bonuses.cavalrySpeedBonusPct;
                 if (Archetype != null) Archetype.moveSpeed = s.moveSpeed;
             }
+            Stats = s;
+        }
+
+        public void ApplyRegimentData(Campaign.SquadRegimentSnapshot snapshot, bool isSiege, bool isRiver)
+        {
+            if (snapshot == null || !snapshot.IsValid) return;
+            RegimentId = snapshot.regimentId;
+            RegimentRank = snapshot.rank;
+            RegimentTraits = snapshot.traits != null ? new List<Campaign.RegimentTrait>(snapshot.traits) : null;
+            RegimentMods = snapshot.modifiers;
+            if (RegimentMods.HasAny)
+            {
+                ApplyRegimentStatScaling(RegimentMods, isSiege, isRiver);
+            }
+        }
+
+        private void ApplyRegimentStatScaling(Campaign.RegimentModifiers m, bool isSiege, bool isRiver)
+        {
+            ComputedSquadStats s = Stats;
+            if (m.maxOrgBonusPct > 0.0001f)
+            {
+                float orgRatio = s.maxOrg > 0.01f ? Mathf.Clamp01(CurrentOrg / s.maxOrg) : 1f;
+                s.maxOrg *= 1f + m.maxOrgBonusPct;
+                if (Archetype != null) Archetype.maxOrg = s.maxOrg;
+                CurrentOrg = s.maxOrg * orgRatio;
+            }
+
+            float atkMult = 1f + m.attackBonusPct + (isSiege ? m.siegeAttackBonusPct : 0f);
+            if (atkMult > 1.0001f)
+            {
+                s.meleeStrength *= atkMult;
+                s.baseStrength *= atkMult;
+                if (Archetype != null)
+                {
+                    Archetype.meleeStrength = s.meleeStrength;
+                    Archetype.baseStrength = s.baseStrength;
+                }
+            }
+
+            float defMult = 1f + m.defenseBonusPct + (isRiver ? m.riverPenaltyReductionPct * 0.12f : 0f);
+            if (defMult > 1.0001f)
+            {
+                s.armor *= defMult;
+            }
+
+            if (m.chargeBonusPct > 0.0001f)
+            {
+                s.chargeBonus *= 1f + m.chargeBonusPct;
+                if (Archetype != null) Archetype.chargeBonus = s.chargeBonus;
+            }
+
             Stats = s;
         }
 
@@ -507,7 +593,12 @@ namespace WarGame
                 }
                 if (!isRanged && myTerrain.type == TerrainType.Ford)
                 {
-                    str *= 0.75f; // -25% attacker strength while wading
+                    float fordPenaltyMult = Mathf.Lerp(0.75f, 1.0f, Mathf.Clamp01(RegimentMods.riverPenaltyReductionPct));
+                    str *= fordPenaltyMult; // -25% wading penalty, cut in half by River Rats
+                }
+                if (myTerrain.type == TerrainType.Hill && RegimentMods.highlandBonusPct > 0.0001f)
+                {
+                    str *= 1f + RegimentMods.highlandBonusPct;
                 }
                 if (target != null)
                 {

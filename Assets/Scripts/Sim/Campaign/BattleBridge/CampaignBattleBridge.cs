@@ -60,12 +60,14 @@ namespace WarGame.Campaign
         public ArmyPreset playerPreset;
         public List<float> playerSquadHpRatios = new List<float>();
         public List<SquadOriginBonuses> playerSquadOriginBonuses = new List<SquadOriginBonuses>();
+        public List<SquadRegimentSnapshot> playerSquadRegiments = new List<SquadRegimentSnapshot>();
         public float playerCommanderHpRatio = 1f;
         public float playerCourierSpeedBonusPct;
 
         public ArmyPreset enemyPreset;
         public List<float> enemySquadHpRatios = new List<float>();
         public List<SquadOriginBonuses> enemySquadOriginBonuses = new List<SquadOriginBonuses>();
+        public List<SquadRegimentSnapshot> enemySquadRegiments = new List<SquadRegimentSnapshot>();
         public float enemyCommanderHpRatio = 1f;
         public float enemyCourierSpeedBonusPct;
         public int enemyGarrisonStrength;
@@ -119,6 +121,9 @@ namespace WarGame.Campaign
         public float survivingPlayerCommanderHpRatio;
         public List<float> survivingEnemySquadHpRatios = new List<float>();
         public float survivingEnemyCommanderHpRatio;
+        public List<SquadBattlePerformance> playerSquadPerformances = new List<SquadBattlePerformance>();
+        public List<SquadBattlePerformance> enemySquadPerformances = new List<SquadBattlePerformance>();
+        public RegimentBattleSummary regimentSummary = new RegimentBattleSummary();
         public List<CampaignCompanionOutcome> companionOutcomes = new List<CampaignCompanionOutcome>();
         public int lootGold;
         public float renownGained;
@@ -134,7 +139,7 @@ namespace WarGame.Campaign
     /// </summary>
     public static partial class CampaignBattleBridge
     {
-        private const float DestroyedThreshold = 0.02f;
+        private const float DestroyedThreshold = RegimentEngine.CadreSurvivalThreshold;
         private const float MaxFortificationBonus = 0.35f;
 
         /// <summary>

@@ -324,10 +324,27 @@ namespace WarGame
             float survivingEnemyCmd = 0f;
 
             var companionHpByChar = new Dictionary<int, float>();
+            var playerPerfByReg = new Dictionary<int, Campaign.SquadBattlePerformance>();
+            var enemyPerfByReg = new Dictionary<int, Campaign.SquadBattlePerformance>();
             for (int i = 0; i < Squads.Count; i++)
             {
                 Squad s = Squads[i];
-                if (s == null || !s.IsAlive) continue;
+                if (s == null) continue;
+
+                // Aggregate kills & damage across split halves even if a half was destroyed
+                if (s.RegimentId > 0 && (s.BattleKills > 0 || s.BattleDamageDealt > 0.01f))
+                {
+                    var perfDict = s.Faction == Faction.Player ? playerPerfByReg : enemyPerfByReg;
+                    if (!perfDict.TryGetValue(s.RegimentId, out Campaign.SquadBattlePerformance perf))
+                    {
+                        perf = new Campaign.SquadBattlePerformance { regimentId = s.RegimentId };
+                        perfDict[s.RegimentId] = perf;
+                    }
+                    perf.kills += s.BattleKills;
+                    perf.damageDealt += s.BattleDamageDealt;
+                }
+
+                if (!s.IsAlive) continue;
 
                 float hpFrac = Mathf.Clamp01(s.CurrentHP / Mathf.Max(1f, s.Archetype.maxHP));
                 if (s.CompanionChildCharId > 0)
@@ -375,6 +392,9 @@ namespace WarGame
                 }
             }
 
+            var playerPerfs = new List<Campaign.SquadBattlePerformance>(playerPerfByReg.Values);
+            var enemyPerfs = new List<Campaign.SquadBattlePerformance>(enemyPerfByReg.Values);
+
             Campaign.CampaignBattleResult result = Campaign.CampaignBattleBridge.BuildLiveBattleResult(
                 ctx,
                 playerWon,
@@ -385,7 +405,9 @@ namespace WarGame
                 survivingPlayerCmd,
                 survivingEnemy,
                 survivingEnemyCmd,
-                companionOutcomes);
+                companionOutcomes,
+                playerPerfs,
+                enemyPerfs);
 
             ActiveCampaignBattle = null;
             _onCampaignBattleFinished = null;

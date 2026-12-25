@@ -18,9 +18,11 @@ namespace WarGame.Campaign
                 rng = new Random(ctx.mapSeed != 0 ? ctx.mapSeed : 1337);
 
             float playerRawPower = ComputePresetCombatPower(
-                ctx.playerPreset, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses, ctx.playerCommanderHpRatio, ctx.terrainConfig);
+                ctx.playerPreset, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses, ctx.playerSquadRegiments,
+                ctx.playerCommanderHpRatio, ctx.terrainConfig, ctx.kind);
             float enemyRawPower = ComputePresetCombatPower(
-                ctx.enemyPreset, ctx.enemySquadHpRatios, ctx.enemySquadOriginBonuses, ctx.enemyCommanderHpRatio, ctx.terrainConfig);
+                ctx.enemyPreset, ctx.enemySquadHpRatios, ctx.enemySquadOriginBonuses, ctx.enemySquadRegiments,
+                ctx.enemyCommanderHpRatio, ctx.terrainConfig, ctx.kind);
 
             float skillBonusPct = ComputeSkillPowerBonusPct(skills);
             float fortBonus = Clamp(ctx.defenderFortificationBonus, 0f, MaxFortificationBonus);
@@ -73,6 +75,8 @@ namespace WarGame.Campaign
 
             int pSurvCount = CountSurviving(survivingPlayer);
             int eSurvCount = CountSurviving(survivingEnemy);
+            var playerPerfs = BuildAutoResolvePerformances(ctx.playerSquadRegiments, survivingPlayer, Math.Max(0, eTotal - eSurvCount), playerWon, dominance);
+            var enemyPerfs = BuildAutoResolvePerformances(ctx.enemySquadRegiments, survivingEnemy, Math.Max(0, pTotal - pSurvCount), !playerWon, dominance);
 
             var sb = new StringBuilder();
             sb.Append(playerWon ? "Victory" : "Defeat");
@@ -138,6 +142,9 @@ namespace WarGame.Campaign
                 survivingPlayerCommanderHpRatio = (float)Math.Round(playerCmdSurv, 3),
                 survivingEnemySquadHpRatios = survivingEnemy,
                 survivingEnemyCommanderHpRatio = (float)Math.Round(enemyCmdSurv, 3),
+                playerSquadPerformances = playerPerfs,
+                enemySquadPerformances = enemyPerfs,
+                regimentSummary = new RegimentBattleSummary(),
                 companionOutcomes = autoCompanions,
                 lootGold = lootGold,
                 renownGained = renown,
@@ -146,6 +153,42 @@ namespace WarGame.Campaign
                 warscoreDelta = warscoreDelta,
                 summaryText = sb.ToString()
             };
+        }
+
+        private static List<SquadBattlePerformance> BuildAutoResolvePerformances(
+            List<SquadRegimentSnapshot> regs,
+            List<float> surviving,
+            int enemyDestroyed,
+            bool sideWon,
+            float dominance)
+        {
+            var list = new List<SquadBattlePerformance>();
+            if (regs == null || regs.Count == 0) return list;
+
+            int activeCount = Math.Max(1, CountSurviving(surviving));
+            int remainingKills = enemyDestroyed;
+            float baseDmg = sideWon ? Clamp(45f * dominance, 30f, 140f) : 25f;
+
+            for (int i = 0; i < regs.Count; i++)
+            {
+                SquadRegimentSnapshot r = regs[i];
+                if (r == null || !r.IsValid) continue;
+                float endHp = (surviving != null && i < surviving.Count) ? surviving[i] : 0f;
+                int kills = 0;
+                if (endHp >= RegimentEngine.CadreSurvivalThreshold && remainingKills > 0)
+                {
+                    kills = Math.Max(sideWon && dominance >= 1.45f ? 1 : 0, remainingKills / activeCount);
+                    if (kills > remainingKills) kills = remainingKills;
+                    remainingKills -= kills;
+                }
+                list.Add(new SquadBattlePerformance
+                {
+                    regimentId = r.regimentId,
+                    kills = kills,
+                    damageDealt = endHp >= RegimentEngine.CadreSurvivalThreshold ? baseDmg : baseDmg * 0.4f
+                });
+            }
+            return list;
         }
 
         /// <summary>
@@ -162,7 +205,9 @@ namespace WarGame.Campaign
             float survivingPlayerCommanderHpRatio,
             List<float> survivingEnemySquadHpRatios,
             float survivingEnemyCommanderHpRatio,
-            List<CampaignCompanionOutcome> companionOutcomes = null)
+            List<CampaignCompanionOutcome> companionOutcomes = null,
+            List<SquadBattlePerformance> playerSquadPerformances = null,
+            List<SquadBattlePerformance> enemySquadPerformances = null)
         {
             if (ctx == null)
                 throw new ArgumentNullException(nameof(ctx));
@@ -195,6 +240,9 @@ namespace WarGame.Campaign
                 survivingPlayerCommanderHpRatio = Clamp01(survivingPlayerCommanderHpRatio),
                 survivingEnemySquadHpRatios = eRatios,
                 survivingEnemyCommanderHpRatio = Clamp01(survivingEnemyCommanderHpRatio),
+                playerSquadPerformances = playerSquadPerformances ?? new List<SquadBattlePerformance>(),
+                enemySquadPerformances = enemySquadPerformances ?? new List<SquadBattlePerformance>(),
+                regimentSummary = new RegimentBattleSummary(),
                 companionOutcomes = companionOutcomes ?? new List<CampaignCompanionOutcome>(),
                 lootGold = lootGold,
                 renownGained = renown,
@@ -234,6 +282,45 @@ namespace WarGame.Campaign
             LordState winnerLord = attackerWon ? attacker : defender;
             LordState loserLord = attackerWon ? defender : attacker;
 
+            // 0. Process persistent Regiment XP, Battle Honors, Traits, Fallen Memorial & Enemy Elite Kill Renown BEFORE pruning squads
+            if (result.regimentSummary == null) result.regimentSummary = new RegimentBattleSummary();
+            string resolvedBattleTitle = string.IsNullOrEmpty(ctx.battleTitle) ? $"Battle of {fiefName}" : ctx.battleTitle;
+
+            int enemyLordLimit = (ctx.kind == EncounterKind.SiegeAssault && ctx.playerIsAttacker && ctx.enemyDefenderLordSquadCount > 0)
+                ? ctx.enemyDefenderLordSquadCount
+                : int.MaxValue;
+
+            if (playerLord != null && playerLord.army != null)
+            {
+                CollectPreBattleActiveSquads(playerLord.army, EquipmentDatabase.MaxCombatSquads,
+                    out List<CampaignSquadEntry> pEntries, out List<float> pStartHp);
+                RegimentEngine.ProcessBattleSideOutcomes(
+                    state, world, playerLord, pEntries, pStartHp, result.survivingPlayerSquadHpRatios,
+                    result.playerSquadPerformances, result.playerWon, result.isLiveBattle,
+                    ctx.kind, resolvedBattleTitle, fiefName, ctx.terrainConfig,
+                    isPlayerSide: true, awardEnemyEliteKillToPlayer: false, summary: result.regimentSummary);
+            }
+
+            if (enemyLord != null && enemyLord.army != null)
+            {
+                int eCap = Math.Min(EquipmentDatabase.MaxCombatSquads, enemyLordLimit);
+                CollectPreBattleActiveSquads(enemyLord.army, eCap,
+                    out List<CampaignSquadEntry> eEntries, out List<float> eStartHp);
+                RegimentEngine.ProcessBattleSideOutcomes(
+                    state, world, enemyLord, eEntries, eStartHp, result.survivingEnemySquadHpRatios,
+                    result.enemySquadPerformances, !result.playerWon, result.isLiveBattle,
+                    ctx.kind, resolvedBattleTitle, fiefName, ctx.terrainConfig,
+                    isPlayerSide: false, awardEnemyEliteKillToPlayer: true, summary: result.regimentSummary);
+            }
+
+            if (result.regimentSummary.enemyGuardRenownBonus > 0.01f && playerLord != null)
+            {
+                float valorMult = ctx.playerValorRenownMult > 0.1f ? ctx.playerValorRenownMult : 1f;
+                float scaledBonus = (float)Math.Round(result.regimentSummary.enemyGuardRenownBonus * valorMult, 1);
+                result.regimentSummary.enemyGuardRenownBonus = scaledBonus;
+                result.renownGained = (float)Math.Round(result.renownGained + scaledBonus, 1);
+            }
+
             // 1. Apply squad HP ratios & casualties to player and enemy armies
             if (playerLord != null && playerLord.army != null)
             {
@@ -244,15 +331,14 @@ namespace WarGame.Campaign
                     maxMappedSquads: int.MaxValue,
                     isPlayer: true,
                     retreated: result.retreated,
-                    won: result.playerWon);
+                    won: result.playerWon,
+                    state: state,
+                    world: world,
+                    lord: playerLord);
             }
 
             if (enemyLord != null && enemyLord.army != null)
             {
-                int enemyLordLimit = (ctx.kind == EncounterKind.SiegeAssault && ctx.playerIsAttacker && ctx.enemyDefenderLordSquadCount > 0)
-                    ? ctx.enemyDefenderLordSquadCount
-                    : int.MaxValue;
-
                 ApplyArmyCasualties(
                     enemyLord.army,
                     result.survivingEnemySquadHpRatios,
@@ -260,7 +346,10 @@ namespace WarGame.Campaign
                     maxMappedSquads: enemyLordLimit,
                     isPlayer: false,
                     retreated: !result.playerWon && result.retreated,
-                    won: !result.playerWon);
+                    won: !result.playerWon,
+                    state: state,
+                    world: world,
+                    lord: enemyLord);
             }
 
             // 2. Award gold, renown, influence, and imperial merit

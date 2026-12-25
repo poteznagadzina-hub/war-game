@@ -163,8 +163,30 @@ namespace WarGame.Campaign
             float winnerDmgBase = ClampFloat(0.08f + ratio * 0.16f, 0.06f, 0.34f);
             float loserDmgBase = ClampFloat(0.32f + (1f / Math.Max(0.4f, ratio)) * 0.20f, 0.32f, 0.72f);
 
-            ApplyAiArmyCasualties(winner.army, winnerDmgBase, false, rng);
-            ApplyAiArmyCasualties(loser.army, loserDmgBase, true, rng);
+            // Snapshot pre-battle regiments for AI veterancy, honors, and Fallen Memorial
+            var winPreEntries = SnapshotSquadEntries(winner.army);
+            var winStartHp = SnapshotSquadHp(winPreEntries);
+            var losePreEntries = SnapshotSquadEntries(loser.army);
+            var loseStartHp = SnapshotSquadHp(losePreEntries);
+            for (int w = 0; w < winPreEntries.Count; w++) RegimentEngine.EnsureRegiment(state, world, winner, winPreEntries[w]);
+            for (int l = 0; l < losePreEntries.Count; l++) RegimentEngine.EnsureRegiment(state, world, loser, losePreEntries[l]);
+
+            var winEndHp = ApplyAiArmyCasualties(winner.army, winnerDmgBase, false, rng, winPreEntries);
+            var loseEndHp = ApplyAiArmyCasualties(loser.army, loserDmgBase, true, rng, losePreEntries);
+
+            CongiaFiefDef clashFiefDef = world != null ? world.GetFief(battleFiefId) : null;
+            string clashPlace = clashFiefDef != null ? clashFiefDef.DisplayName : "the frontier";
+            string clashTitle = $"Battle of {clashPlace}";
+            MapGenerationConfig clashTerrain = CampaignBattleBridge.BuildTerrainConfig(clashFiefDef);
+
+            RegimentEngine.ProcessBattleSideOutcomes(
+                state, world, winner, winPreEntries, winStartHp, winEndHp, null,
+                sideWon: true, isLiveBattle: false, EncounterKind.FieldBattle, clashTitle, clashPlace,
+                clashTerrain, isPlayerSide: false, awardEnemyEliteKillToPlayer: false, summary: null);
+            RegimentEngine.ProcessBattleSideOutcomes(
+                state, world, loser, losePreEntries, loseStartHp, loseEndHp, null,
+                sideWon: false, isLiveBattle: false, EncounterKind.FieldBattle, clashTitle, clashPlace,
+                clashTerrain, isPlayerSide: false, awardEnemyEliteKillToPlayer: false, summary: null);
 
             winner.army.morale = Math.Min(100, winner.army.morale + 8);
             loser.army.morale = Math.Max(20, loser.army.morale - 18);
@@ -218,47 +240,93 @@ namespace WarGame.Campaign
             }
         }
 
-        private static void ApplyAiArmyCasualties(CampaignArmyState army, float baseDamage, bool isLoser, Random rng)
+        private static List<CampaignSquadEntry> SnapshotSquadEntries(CampaignArmyState army)
         {
-            if (army == null) return;
+            var list = new List<CampaignSquadEntry>();
+            if (army?.squads == null) return list;
+            for (int i = 0; i < army.squads.Count; i++)
+            {
+                CampaignSquadEntry sq = army.squads[i];
+                if (sq != null && sq.loadout != null && sq.hpRatio > 0.01f)
+                    list.Add(sq);
+            }
+            return list;
+        }
+
+        private static List<float> SnapshotSquadHp(List<CampaignSquadEntry> entries)
+        {
+            var list = new List<float>(entries.Count);
+            for (int i = 0; i < entries.Count; i++)
+                list.Add(entries[i].hpRatio);
+            return list;
+        }
+
+        private static List<float> ApplyAiArmyCasualties(
+            CampaignArmyState army,
+            float baseDamage,
+            bool isLoser,
+            Random rng,
+            List<CampaignSquadEntry> preEntries = null)
+        {
+            var endHpMap = new Dictionary<CampaignSquadEntry, float>();
+            if (army == null) return new List<float>();
 
             float cmdDmg = baseDamage * (0.45f + (float)rng.NextDouble() * 0.30f);
             army.commanderHpRatio = ClampFloat(army.commanderHpRatio - cmdDmg, 0.20f, 1f);
 
-            if (army.squads == null || army.squads.Count == 0) return;
-
-            for (int i = army.squads.Count - 1; i >= 0; i--)
+            if (army.squads != null && army.squads.Count > 0)
             {
-                CampaignSquadEntry sq = army.squads[i];
-                if (sq == null || sq.loadout == null) continue;
-
-                float variance = 0.70f + (float)rng.NextDouble() * 0.60f;
-                sq.hpRatio -= baseDamage * variance;
-
-                if (sq.hpRatio <= 0.05f)
+                for (int i = army.squads.Count - 1; i >= 0; i--)
                 {
-                    if (!isLoser && army.squads.Count == 1)
+                    CampaignSquadEntry sq = army.squads[i];
+                    if (sq == null || sq.loadout == null) continue;
+
+                    float variance = 0.70f + (float)rng.NextDouble() * 0.60f;
+                    sq.hpRatio -= baseDamage * variance;
+
+                    if (sq.hpRatio < RegimentEngine.CadreSurvivalThreshold)
                     {
-                        sq.hpRatio = 0.25f;
+                        if (!isLoser && army.squads.Count == 1)
+                        {
+                            sq.hpRatio = 0.25f;
+                            endHpMap[sq] = sq.hpRatio;
+                        }
+                        else
+                        {
+                            endHpMap[sq] = 0f;
+                            army.squads.RemoveAt(i);
+                        }
                     }
                     else
                     {
-                        army.squads.RemoveAt(i);
+                        endHpMap[sq] = ClampFloat(sq.hpRatio, 0f, 1f);
+                    }
+                }
+
+                // Shatter defeated AI armies down to <= 1 critically wounded squad instead of leaving a 1-unit zombie
+                if (isLoser && army.squads.Count <= 1)
+                {
+                    if (army.squads.Count == 0 ||
+                        army.squads[0] == null ||
+                        army.squads[0].hpRatio <= 0.18f ||
+                        army.GetCombatPower() < 120f)
+                    {
+                        for (int i = 0; i < army.squads.Count; i++)
+                        {
+                            if (army.squads[i] != null) endHpMap[army.squads[i]] = 0f;
+                        }
+                        army.squads.Clear();
                     }
                 }
             }
 
-            // Shatter defeated AI armies down to <= 1 critically wounded squad instead of leaving a 1-unit zombie
-            if (isLoser && army.squads.Count <= 1)
+            if (preEntries == null) return new List<float>();
+            var endRatios = new List<float>(preEntries.Count);
+            for (int i = 0; i < preEntries.Count; i++)
             {
-                if (army.squads.Count == 0 ||
-                    army.squads[0] == null ||
-                    army.squads[0].hpRatio <= 0.18f ||
-                    army.GetCombatPower() < 120f)
-                {
-                    army.squads.Clear();
-                }
+                endRatios.Add(endHpMap.TryGetValue(preEntries[i], out float hp) ? hp : 0f);
             }
+            return endRatios;
         }
 
         private static void TryInitiateSiege(CampaignState state, CongiaWorldBlueprint world, LordState lord, FiefState fief)
@@ -427,6 +495,16 @@ namespace WarGame.Campaign
 
             bool isLiberation = fief.IsOccupied &&
                                 !DiplomacyTradeSystem.AreAtWar(state, besieger.kingdomId, fief.ownerKingdomId);
+
+            var siegePreEntries = SnapshotSquadEntries(besieger.army);
+            var siegeHp = SnapshotSquadHp(siegePreEntries);
+            for (int i = 0; i < siegePreEntries.Count; i++)
+                RegimentEngine.EnsureRegiment(state, world, besieger, siegePreEntries[i]);
+            RegimentEngine.ProcessBattleSideOutcomes(
+                state, world, besieger, siegePreEntries, siegeHp, siegeHp, null,
+                sideWon: true, isLiveBattle: false, EncounterKind.SiegeAssault,
+                $"Siege of {fiefName}", fiefName, CampaignBattleBridge.BuildTerrainConfig(def),
+                isPlayerSide: besieger.isPlayer, awardEnemyEliteKillToPlayer: false, summary: null);
 
             int enemyKingdomId = isLiberation ? fief.occupierKingdomId : fief.ownerKingdomId;
             float pts = GetSiegeContributionPoints(fief.tier);

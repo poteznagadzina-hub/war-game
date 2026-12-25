@@ -336,7 +336,11 @@ namespace WarGame.Campaign
                         {
                             CampaignSquadEntry sq = lord.army.squads[s];
                             if (sq != null && sq.hpRatio > 0.01f && sq.hpRatio < 1f)
+                            {
+                                float oldHp = sq.hpRatio;
                                 sq.hpRatio = Math.Min(1f, sq.hpRatio + healRate);
+                                RegimentEngine.ApplyReinforcementDilution(sq, oldHp, sq.hpRatio);
+                            }
                         }
                     }
 
