@@ -21,11 +21,22 @@ namespace WarGame.Campaign
                 new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(6f, 4f), new Vector2(126f, -4f),
                 () => CycleMarket(econ, -1));
 
+            LordState viewer = state.GetPlayerLord();
+            int viewerKId = viewer != null ? viewer.kingdomId : -1;
+            int mktAge = (market != null && viewerKId > 0) ? CampaignIntelEngine.GetMarketAgeDays(state, viewerKId, market.marketId) : 0;
+            PerceivedMarketSnapshot pms = (market != null && viewerKId > 0 && mktAge != 0)
+                ? CampaignIntelEngine.GetPerceivedMarket(state, world, viewerKId, market.marketId)
+                : null;
+            bool isStaleView = market != null && viewerKId > 0 && mktAge != 0;
+            string intelBadge = !isStaleView
+                ? " [Live]"
+                : (mktAge > 0 ? $" [Reported {mktAge}d ago]" : " [Unscouted]");
+
             string mTitle = market != null
-                ? $"{market.name}{(market.isBlockaded ? " [BLOCKADED]" : "")}  (Food {market.foodPriceIndex:0.00}x | Supply {market.supplyPriceIndex:0.00}x)"
+                ? $"{market.name}{(market.isBlockaded && !isStaleView ? " [BLOCKADED]" : "")}{intelBadge}  (Food {(pms != null ? pms.foodPriceIndex : market.foodPriceIndex):0.00}x | Supply {(pms != null ? pms.supplyPriceIndex : market.supplyPriceIndex):0.00}x)"
                 : "No Market";
-            BloodlinesUIHelper.CreateText(bar, "MktTitle", mTitle, 15, TextAnchor.MiddleCenter,
-                market != null && market.isBlockaded ? BadRed : BloodlinesUIHelper.GoldAccent,
+            BloodlinesUIHelper.CreateText(bar, "MktTitle", mTitle, 14, TextAnchor.MiddleCenter,
+                market != null && market.isBlockaded && !isStaleView ? BadRed : (isStaleView ? WarnAmber : BloodlinesUIHelper.GoldAccent),
                 new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(134f, 0f), new Vector2(-134f, 0f),
                 _bodyFont, FontStyle.Bold);
 
@@ -55,10 +66,18 @@ namespace WarGame.Campaign
 
             if (market == null) return;
 
+            if (isStaleView && pms == null)
+            {
+                RectTransform fogRow = AddRowBox(44f, new Color(0.11f, 0.10f, 0.09f, 0.85f));
+                BloodlinesUIHelper.CreateText(fogRow, "Fog", "Market prices unknown. Send a caravan, sign a Trade Pact, or deploy a Spy Network (25+ border / 55+ all) to gather price reports.",
+                    12, TextAnchor.MiddleCenter, WarnAmber, Vector2.zero, Vector2.one, new Vector2(16f, 0f), new Vector2(-16f, 0f), _bodyFont, FontStyle.Italic);
+                return;
+            }
+
             // Column headers
             RectTransform hdr = AddRowBox(26f, new Color(0.16f, 0.08f, 0.06f, 0.90f));
             BloodlinesUIHelper.CreateText(hdr, "Cols",
-                "GOOD                        CAT           PRICE      VS BASE    STOCK/TGT     SUP/DEM     TREND (12w)",
+                "GOOD                        CAT           PRICE      VS BASE    STOCK/TGT     SUP/DEM     TREND / AGE",
                 12, TextAnchor.MiddleLeft, BloodlinesUIHelper.GoldAccent,
                 Vector2.zero, Vector2.one, new Vector2(12f, 0f), new Vector2(-12f, 0f), _bodyFont, FontStyle.Bold);
 
@@ -71,20 +90,29 @@ namespace WarGame.Campaign
                 StrategicGoodCategory cat = gDef.GetCategory();
                 if (_categoryFilter >= 0 && (int)cat != _categoryFilter) continue;
 
-                float ratio = gs.StockRatio;
+                PerceivedGoodPrice pg = isStaleView && pms != null ? pms.GetGood(gs.goodId) : null;
+                float dPrice = pg != null ? pg.price : gs.price;
+                float dBase = pg != null ? pg.baseValue : gs.baseValue;
+                float dStock = pg != null ? pg.stock : gs.stock;
+                float dTgt = pg != null ? pg.targetStock : gs.targetStock;
+                float dSup = pg != null ? pg.dailySupply : gs.dailySupply;
+                float dDem = pg != null ? pg.dailyDemand : gs.dailyDemand;
+
+                float ratio = dTgt > 0.001f ? dStock / dTgt : (dStock > 0f ? 2f : 0f);
                 if (_onlyShortages && ratio >= 0.65f) continue;
                 if (_onlySurpluses && ratio <= 1.35f) continue;
 
                 Color bg = (shown % 2 == 0) ? new Color(0.10f, 0.10f, 0.10f, 0.85f) : new Color(0.13f, 0.12f, 0.11f, 0.85f);
                 RectTransform row = AddRowBox(30f, bg);
 
-                float vsBase = gs.PriceVsBasePct * 100f;
-                Color pCol = vsBase > 20f ? BadRed : (vsBase < -15f ? GoodGreen : BloodlinesUIHelper.MainWhite);
+                float vsBase = dBase > 0.0001f ? ((dPrice - dBase) / dBase) * 100f : 0f;
+                Color pCol = isStaleView ? WarnAmber : (vsBase > 20f ? BadRed : (vsBase < -15f ? GoodGreen : BloodlinesUIHelper.MainWhite));
                 string badge = ratio < 0.45f ? " [SHORT]" : (ratio > 1.6f ? " [SURP]" : "");
                 string nameTxt = $"{gDef.name}{badge}";
                 if (nameTxt.Length > 26) nameTxt = nameTxt.Substring(0, 26);
 
-                string line = $"{nameTxt,-27} {cat,-12} {gs.price,6:0.00}   {vsBase,+5:0.0;-0.0;0.0}%   {gs.stock,5:0.0}/{gs.targetStock,-5:0.0}   {gs.dailySupply,4:0.0}/{gs.dailyDemand,-4:0.0}   {BuildSparkline(gs.priceHistory)}";
+                string tail = isStaleView ? $"({mktAge}d ago)" : BuildSparkline(gs.priceHistory);
+                string line = $"{nameTxt,-27} {cat,-12} {dPrice,6:0.00}   {vsBase,+5:0.0;-0.0;0.0}%   {dStock,5:0.0}/{dTgt,-5:0.0}   {dSup,4:0.0}/{dDem,-4:0.0}   {tail}";
                 BloodlinesUIHelper.CreateText(row, "Data", line, 12, TextAnchor.MiddleLeft, pCol,
                     Vector2.zero, Vector2.one, new Vector2(12f, 0f), new Vector2(-12f, 0f), _bodyFont, FontStyle.Normal);
                 shown++;

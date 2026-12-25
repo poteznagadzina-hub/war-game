@@ -54,7 +54,7 @@ namespace WarGame.Campaign
 
                 if (c.progress >= 1.0f)
                 {
-                    CompleteCaravanArrival(state, econ, c, dest);
+                    CompleteCaravanArrival(state, world, econ, c, dest);
                 }
             }
 
@@ -205,7 +205,7 @@ namespace WarGame.Campaign
             return null;
         }
 
-        private static void CompleteCaravanArrival(CampaignState state, EconomyState econ, TradeCaravan c, FiefState dest)
+        private static void CompleteCaravanArrival(CampaignState state, CongiaWorldBlueprint world, EconomyState econ, TradeCaravan c, FiefState dest)
         {
             c.state = CaravanState.Arrived;
             MarketState dm = econ.GetMarket(c.destMarketId);
@@ -225,6 +225,7 @@ namespace WarGame.Campaign
                     }
                 }
             }
+            CampaignIntelEngine.ReportCaravanIntel(state, world, c);
         }
 
         private static void SpawnCharterCaravan(CampaignState state, CongiaWorldBlueprint world, EconomyState econ, LordTradeCharter ch)

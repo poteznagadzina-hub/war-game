@@ -201,7 +201,7 @@ namespace WarGame.Campaign
             return army.GetActiveSquadCount() > 0;
         }
 
-        private static float GetArmyCavalryRatio(CampaignArmyState army)
+        public static float GetArmyCavalryRatio(CampaignArmyState army)
         {
             if (army == null || army.squads == null || army.squads.Count == 0)
                 return 0f;

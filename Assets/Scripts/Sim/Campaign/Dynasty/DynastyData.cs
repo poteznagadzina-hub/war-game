@@ -274,6 +274,7 @@ namespace WarGame.Campaign
         public bool isExposed;
         public bool isCompleted;
         public int startedDay;
+        public float spySuccessBoost;
         public string summary;
     }
 
@@ -463,6 +464,7 @@ namespace WarGame.Campaign
         public List<CaptivityDebtIou> captivityDebtIous = new List<CaptivityDebtIou>();
         public List<BloodFeudRecord> bloodFeuds = new List<BloodFeudRecord>();
         public List<PeaceTreatyCaptivityClause> pendingPeaceClauses = new List<PeaceTreatyCaptivityClause>();
+        public CampaignIntelState intel = new CampaignIntelState();
         public int lastSpendTimeDay = -999;
 
         [NonSerialized] private Dictionary<int, DynastyCharacter> _charById;
@@ -490,6 +492,8 @@ namespace WarGame.Campaign
             if (captivityDebtIous == null) captivityDebtIous = new List<CaptivityDebtIou>();
             if (bloodFeuds == null) bloodFeuds = new List<BloodFeudRecord>();
             if (pendingPeaceClauses == null) pendingPeaceClauses = new List<PeaceTreatyCaptivityClause>();
+            if (intel == null) intel = new CampaignIntelState();
+            intel.RebuildCaches();
 
             _charById = new Dictionary<int, DynastyCharacter>(characters.Count + 8);
             _headByLordId = new Dictionary<int, DynastyCharacter>(64);

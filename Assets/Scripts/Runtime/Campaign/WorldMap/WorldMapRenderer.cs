@@ -308,6 +308,7 @@ namespace WarGame.Campaign
             BuildTradeArcPool();
             BuildMarchPathRenderers();
             BuildTrailParticlePool();
+            InitIntelFog();
 
             ComputeKingdomCentroids(null);
 
@@ -416,6 +417,7 @@ namespace WarGame.Campaign
                 LordState lord = state.lords[i];
                 if (lord == null || lord.isPlayer || lord.army == null) continue;
                 if (lord.army.GetActiveSquadCount() <= 0 && lord.army.commanderHpRatio <= 0.01f) continue;
+                if (playerKingdomId > 0 && !CampaignIntelEngine.IsEnemyArmyVisible(state, playerKingdomId, lord.id)) continue;
 
                 float dx = lord.army.worldX - worldPos.x;
                 float dy = lord.army.worldY - worldPos.y;
@@ -518,6 +520,7 @@ namespace WarGame.Campaign
 
             float zoom = _lastLodZoom > 0f ? _lastLodZoom : (Camera.main != null ? Camera.main.orthographicSize : 28f);
             UpdateArmyBannersInternal(state, _lastMapMode, zoom, emitTrails: true);
+            UpdateIntelFogOverlays(state, zoom);
             TickTrailParticles(deltaRealSeconds);
             UpdatePlayerMarchPath(state, zoom);
         }
@@ -566,6 +569,7 @@ namespace WarGame.Campaign
             UpdateSettlementTints(state, mode);
             UpdateSiegeBadges(state);
             UpdateArmyBannersInternal(state, mode, zoom, emitTrails: false);
+            UpdateIntelFogOverlays(state, zoom);
             UpdatePlayerMarchPath(state, zoom);
             UpdateTradeArcs(state, mode);
             UpdateCaravanOverlays(state, zoom);
@@ -596,12 +600,17 @@ namespace WarGame.Campaign
                 int h = 17;
                 if (state != null && state.fiefs != null)
                 {
+                    int playerKId = GetPlayerKingdomId(state);
+                    CampaignIntelState intel = CampaignIntelEngine.GetIntelState(state);
+                    h = h * 31 + (intel != null ? intel.revision : 0);
                     h = h * 31 + (state.kingdoms != null ? state.kingdoms.Count : 0);
                     for (int i = 0; i < state.fiefs.Count; i++)
                     {
                         FiefState f = state.fiefs[i];
-                        if (f != null)
-                            h = h * 31 + (f.fiefId * 13 + f.ownerKingdomId);
+                        if (f == null) continue;
+                        PerceivedFiefIntel pf = playerKId > 0 ? CampaignIntelEngine.GetPerceivedFief(state, playerKId, f.fiefId) : null;
+                        int pOwner = pf != null ? pf.perceivedOwnerKingdomId : f.ownerKingdomId;
+                        h = h * 31 + (f.fiefId * 13 + pOwner);
                     }
                 }
                 else if (_world != null && _world.fiefs != null)

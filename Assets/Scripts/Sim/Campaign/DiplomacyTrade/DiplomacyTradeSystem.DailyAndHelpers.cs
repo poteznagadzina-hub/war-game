@@ -124,6 +124,7 @@ namespace WarGame.Campaign
 
             // 4. Refresh active trade charter profit estimates & cancel charters invalidated by war/embargo/loss of fief
             RefreshTradeCharters(state, world);
+            CampaignIntelEngine.QueueTradePactMarketIntel(state, world);
 
             // 5. AI Kingdom Diplomacy cadence
             if (state.totalDays > 0 && state.totalDays % 7 == 0)

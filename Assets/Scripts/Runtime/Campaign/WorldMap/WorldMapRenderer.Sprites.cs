@@ -770,6 +770,7 @@ namespace WarGame.Campaign
             _hoverPathSegments.Clear();
             _lastTrailPosByLord.Clear();
             _renderedBannerPosByLord.Clear();
+            CleanupIntelFog();
             _focusLabel = null;
             _isInitialized = false;
         }

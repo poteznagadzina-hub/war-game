@@ -421,7 +421,7 @@ namespace WarGame.Campaign
             LordState plotterLord = state.GetLord(p.plotterHouseLordId);
             LordState targetLord = target != null ? state.GetLord(target.originHouseLordId) : null;
 
-            float execBonus = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, p.plotterHouseLordId).plotExecuteChanceBonus;
+            float execBonus = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, p.plotterHouseLordId).plotExecuteChanceBonus + p.spySuccessBoost;
             if (p.kind == PlotKind.RescuePrisoner && plotter != null)
             {
                 execBonus += plotter.intrigue * 0.02f;
