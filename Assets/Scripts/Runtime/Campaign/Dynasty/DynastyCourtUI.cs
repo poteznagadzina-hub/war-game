@@ -39,6 +39,9 @@ namespace WarGame.Campaign
         private int _composePlotTargetId = -1;
         private TrainingTrack _selectedTrainingTrack = TrainingTrack.Martial;
         private int _selectedBallThemeIndex;
+        private int _educationSubMode;
+        private int _selectedUniversityId = -1;
+        private int _universitySubTab;
         private string _lastFeedback = string.Empty;
 
         private static readonly string[] TabTitles =
@@ -96,6 +99,13 @@ namespace WarGame.Campaign
 
             _modalRoot.SetActive(true);
             RefreshNow();
+        }
+
+        public void OpenUniversitiesPanel(int focusUniId = -1)
+        {
+            _educationSubMode = 1;
+            if (focusUniId > 0) _selectedUniversityId = focusUniId;
+            Open((int)DynastyTab.Education);
         }
 
         public void Close()

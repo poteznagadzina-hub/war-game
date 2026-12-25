@@ -114,6 +114,7 @@ namespace WarGame.Campaign
                     float scale = urbanForce * rec.outputQty * rec.urbanAffinity * 0.085f;
                     if (isLocalSpec) scale *= 1.65f;
                     if (bonusLv > 0) scale *= (1f + bonusLv * 0.30f);
+                    scale *= UniversityPatronageEngine.GetHouseBonuses(state, fs.ownerLordId).productionYieldMult;
                     if (scale < 0.02f) continue;
 
                     // Check input stock availability (soft throttling so inputs never drop below 0)

@@ -99,6 +99,28 @@ namespace WarGame.Campaign
             return true;
         }
 
+        public static bool CanAccessUniversityForLord(
+            CampaignState state,
+            int payerLordId,
+            int universityKingdomId,
+            out float tuitionCost,
+            out string reason)
+        {
+            LordState payer = state?.GetLord(payerLordId);
+            int studentKid = payer != null ? payer.kingdomId : 0;
+            bool ok = CanAccessUniversity(state, studentKid, universityKingdomId, out tuitionCost, out reason);
+            if (ok && payer != null)
+            {
+                float disc = UniversityPatronageEngine.GetTuitionDiscountPct(state, payerLordId, universityKingdomId);
+                if (disc > 0f)
+                {
+                    tuitionCost = (float)Math.Round(tuitionCost * (1f - disc));
+                    reason += $" Patronage -{Math.Round(disc * 100f)}%.";
+                }
+            }
+            return ok;
+        }
+
         public static bool EnrollInUniversity(
             CampaignState state,
             int payerLordId,
@@ -139,7 +161,7 @@ namespace WarGame.Campaign
                 reason = "Selected capital has no university.";
                 return false;
             }
-            if (!CanAccessUniversity(state, payer.kingdomId, universityKingdomId, out float tuition, out string accessMsg))
+            if (!CanAccessUniversityForLord(state, payerLordId, universityKingdomId, out float tuition, out string accessMsg))
             {
                 reason = accessMsg;
                 return false;
@@ -151,6 +173,8 @@ namespace WarGame.Campaign
             }
 
             payer.gold -= tuition;
+            UniversityState uniState = state.dynasty.GetUniversityByCapitalKingdom(universityKingdomId);
+            if (uniState != null) uniState.tuitionPool += tuition;
             if (state.dynasty.enrollments == null) state.dynasty.enrollments = new List<UniversityEnrollment>();
 
             enrollment = new UniversityEnrollment

@@ -151,6 +151,15 @@ namespace WarGame.Campaign
                 $"{qualityLabel} {author.career} Work: \"{title}\" by {author.firstName}",
                 $"+{renownGain:0.#} Renown, +{goldGain:0} uncia royalties. {buff}".Trim(),
                 author.charId, -1, author.originHouseLordId);
+
+            if (quality >= 78f && UniversityPatronageEngine.IsCharacterOnFaculty(state, author.charId, out UniversityState facUni, out FacultyAppointment facAppt))
+            {
+                ResearchFaculty rf = isScience ? ResearchFaculty.MilitaryEngineering : ResearchFaculty.StatecraftLaw;
+                int tier = quality >= 90f ? 4 : 3;
+                UniversityPatronageEngine.ArchiveGreatWork(state, facUni, title, author.FullName, author.charId,
+                    rf, tier, quality, author.originHouseLordId,
+                    $"Masterpiece by {UniversityPatronageCatalog.GetRoleLabel(facAppt.role)}");
+            }
             return work;
         }
     }

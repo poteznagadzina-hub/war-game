@@ -256,7 +256,8 @@ namespace WarGame.Campaign
                     p.trimesterEventFired = true;
                     double roll = rng.NextDouble();
                     int houseLordId = mother.originHouseLordId > 0 ? mother.originHouseLordId : mother.lordId;
-                    if (roll < 0.04)
+                    float medPregMult = UniversityPatronageEngine.GetHouseBonuses(state, houseLordId).pregnancyRiskMult;
+                    if (roll < 0.04 * medPregMult)
                     {
                         p.status = PregnancyStatus.Miscarried;
                         state.dynasty.AddDrama(state, "Pregnancy", 3,
@@ -326,6 +327,8 @@ namespace WarGame.Campaign
             // Mild childbirth complication risk (higher for older mothers)
             double deathRisk = mother.age >= 38 ? 0.06 : 0.025;
             if (mother.lordId == state.playerLordId) deathRisk *= 0.4; // softer on player character
+            int motherHouseId = mother.originHouseLordId > 0 ? mother.originHouseLordId : mother.lordId;
+            deathRisk *= UniversityPatronageEngine.GetHouseBonuses(state, motherHouseId).pregnancyRiskMult;
             if (rng.NextDouble() < deathRisk)
             {
                 LifecycleAndSuccessionEngine.KillCharacter(state, mother, "died in childbirth", rng);
