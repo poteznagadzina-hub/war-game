@@ -498,7 +498,7 @@ namespace WarGame.Campaign
         private void RefreshCampaignMapVisuals()
         {
             if (MapRenderer == null) return;
-            MapRenderer.RefreshVisuals(State, ActiveMapMode, SelectedFiefId, HoveredFiefId, -1);
+            MapRenderer.RefreshVisuals(State, ActiveMapMode, SelectedFiefId, HoveredFiefId, -1, ActiveView, SelectedEconomyGoodId);
         }
     }
 }

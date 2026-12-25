@@ -108,17 +108,37 @@ namespace WarGame.Campaign
                 sb.Append($" Recovered +{renown:0.#} Renown from hard-fought experience.");
             }
 
+            // Simulate War Companion survival for auto-resolve
+            var autoCompanions = new List<CampaignCompanionOutcome>();
+            if (ctx.playerCompanions != null)
+            {
+                for (int i = 0; i < ctx.playerCompanions.Count; i++)
+                {
+                    CampaignCompanionUnit cu = ctx.playerCompanions[i];
+                    if (cu == null) continue;
+                    float hp = Clamp(1f - playerLossRate * (0.55f + (float)rng.NextDouble() * 0.45f), 0.12f, 1f);
+                    autoCompanions.Add(new CampaignCompanionOutcome
+                    {
+                        charId = cu.charId,
+                        survivingHpRatio = (float)Math.Round(hp, 3),
+                        diedInBattle = false
+                    });
+                }
+            }
+
             return new CampaignBattleResult
             {
                 encounterId = ctx.encounterId,
                 playerWon = playerWon,
                 retreated = false,
+                isLiveBattle = false,
                 battleDurationSec = (float)Math.Round(durationSec, 1),
                 skillPointsAwarded = spAwarded,
                 survivingPlayerSquadHpRatios = survivingPlayer,
                 survivingPlayerCommanderHpRatio = (float)Math.Round(playerCmdSurv, 3),
                 survivingEnemySquadHpRatios = survivingEnemy,
                 survivingEnemyCommanderHpRatio = (float)Math.Round(enemyCmdSurv, 3),
+                companionOutcomes = autoCompanions,
                 lootGold = lootGold,
                 renownGained = renown,
                 influenceGained = influence,
@@ -141,7 +161,8 @@ namespace WarGame.Campaign
             List<float> survivingPlayerSquadHpRatios,
             float survivingPlayerCommanderHpRatio,
             List<float> survivingEnemySquadHpRatios,
-            float survivingEnemyCommanderHpRatio)
+            float survivingEnemyCommanderHpRatio,
+            List<CampaignCompanionOutcome> companionOutcomes = null)
         {
             if (ctx == null)
                 throw new ArgumentNullException(nameof(ctx));
@@ -167,12 +188,14 @@ namespace WarGame.Campaign
                 encounterId = ctx.encounterId,
                 playerWon = playerWon,
                 retreated = retreated,
+                isLiveBattle = true,
                 battleDurationSec = Math.Max(0f, battleDurationSec),
                 skillPointsAwarded = skillPointsAwarded,
                 survivingPlayerSquadHpRatios = pRatios,
                 survivingPlayerCommanderHpRatio = Clamp01(survivingPlayerCommanderHpRatio),
                 survivingEnemySquadHpRatios = eRatios,
                 survivingEnemyCommanderHpRatio = Clamp01(survivingEnemyCommanderHpRatio),
+                companionOutcomes = companionOutcomes ?? new List<CampaignCompanionOutcome>(),
                 lootGold = lootGold,
                 renownGained = renown,
                 influenceGained = influence,
@@ -273,6 +296,8 @@ namespace WarGame.Campaign
                     enemyLord.imperialMerit += 7f;
                 }
             }
+
+            ApplyCompanionOutcomes(state, ctx, result);
 
             // 3. Update active WarState (battlesWon + warscore + contribution)
             int attackerKingdomId = attacker != null ? attacker.kingdomId : -1;

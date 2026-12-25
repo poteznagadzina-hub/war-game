@@ -499,6 +499,62 @@ namespace WarGame.Campaign
 
         private static float Clamp01(float v) => Clamp(v, 0f, 1f);
 
+        private static void ApplyCompanionOutcomes(
+            CampaignState state,
+            CampaignBattleContext ctx,
+            CampaignBattleResult result)
+        {
+            if (state?.dynasty == null || ctx?.playerCompanions == null || ctx.playerCompanions.Count == 0)
+                return;
+
+            var outcomeByChar = new Dictionary<int, CampaignCompanionOutcome>();
+            if (result?.companionOutcomes != null)
+            {
+                for (int i = 0; i < result.companionOutcomes.Count; i++)
+                {
+                    CampaignCompanionOutcome o = result.companionOutcomes[i];
+                    if (o != null && o.charId > 0) outcomeByChar[o.charId] = o;
+                }
+            }
+
+            float xpMult = result != null && result.isLiveBattle ? 1.6f : 1.0f;
+            float baseRenown = result != null && result.playerWon ? 10f : 4f;
+
+            for (int i = 0; i < ctx.playerCompanions.Count; i++)
+            {
+                CampaignCompanionUnit cu = ctx.playerCompanions[i];
+                if (cu == null || cu.charId <= 0) continue;
+                DynastyCharacter c = state.dynasty.GetCharacter(cu.charId);
+                if (c == null || !c.isAlive) continue;
+
+                outcomeByChar.TryGetValue(cu.charId, out CampaignCompanionOutcome o);
+                bool died = o != null && (o.diedInBattle || o.survivingHpRatio <= 0.001f);
+                if (died)
+                {
+                    c.isWarCompanion = false;
+                    LifecycleAndSuccessionEngine.KillCharacter(state, c, $"fell in battle at {ctx.battleTitle}", null);
+                    continue;
+                }
+
+                float renownGain = (float)Math.Round(baseRenown * xpMult, 1);
+                c.renown += renownGain;
+                c.AddAttributeXp(TrainingTrack.Martial, 38f * xpMult);
+                c.AddAttributeXp(TrainingTrack.Valor, 42f * xpMult);
+                if (o != null && o.survivingHpRatio < 0.35f)
+                {
+                    c.isWounded = true;
+                    c.woundedUntilDay = state.totalDays + 45;
+                }
+
+                state.dynasty.AddDrama(state, "War", 1,
+                    $"{c.firstName} fought at {ctx.battleTitle} (+{renownGain:0.#} Renown).",
+                    o != null && o.survivingHpRatio < 0.35f
+                        ? "Wounded in the fighting and recovering."
+                        : "Gained battlefield Martial and Valor experience.",
+                    c.charId, -1, c.originHouseLordId);
+            }
+        }
+
         private static int ClampInt(int v, int min, int max)
         {
             if (v < min) return min;

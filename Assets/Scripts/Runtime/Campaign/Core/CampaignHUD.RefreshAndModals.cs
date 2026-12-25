@@ -202,11 +202,10 @@ namespace WarGame.Campaign
 
         private void RefreshMapModeBar()
         {
-            MapMode active = _manager != null ? _manager.ActiveMapMode : MapMode.Political;
-            foreach (var kvp in _mapModeButtons)
-            {
-                BloodlinesUIHelper.SetButtonActiveStyle(kvp.Value, _white, kvp.Key == active);
-            }
+            CampaignState state = _manager?.State;
+            CongiaWorldBlueprint world = _manager?.World;
+            LordState player = state?.GetPlayerLord();
+            RefreshViewChrome(state, world, player);
         }
 
         private void RefreshHoveredTooltip(CampaignState state, CongiaWorldBlueprint world, LordState player)
@@ -239,41 +238,96 @@ namespace WarGame.Campaign
                 ? ParseHexColor(ownerK.colorHex, BloodlinesUIHelper.MainRed)
                 : BloodlinesUIHelper.MutedGrey;
 
+            CampaignMapView view = _manager != null ? _manager.ActiveView : CampaignMapView.Campaign;
             string fiefTitle = !string.IsNullOrEmpty(fDef.fullName) ? fDef.fullName : fDef.name;
-            _tooltipHeaderText.text = $"{fiefTitle}  <size=12><color=#C8C2B8>[{fState.tier}]</color></size>";
+            _tooltipHeaderText.text = $"{fiefTitle}  <size=12><color=#C8C2B8>[{fState.tier} • {view}]</color></size>";
 
             var sb = new StringBuilder(256);
-            sb.Append($"<b>Seat:</b> {fDef.DisplayName}  |  <b>Biome:</b> {fDef.biomeName}\n");
-
             string kName = ownerK != null ? ownerK.name : "Independent";
             string lName = ownerL != null ? (ownerL.isPlayer ? $"<color=#E8C257>{ownerL.name} (You)</color>" : $"{ownerL.name} ({ownerL.houseName})") : "Unclaimed";
-            sb.Append($"<b>Realm:</b> {kName}  |  <b>Lord:</b> {lName}\n");
 
-            if (fState.IsOccupied)
+            if (view == CampaignMapView.Campaign)
             {
-                KingdomState occK = state.GetKingdom(fState.occupierKingdomId);
-                sb.Append($"<color=#F05A4A><b>OCCUPIED by {(occK != null ? occK.name : "Hostile Force")}</b></color>\n");
-            }
-            else if (fState.siege != null && fState.siege.active)
-            {
-                sb.Append($"<color=#F08844><b>UNDER SIEGE</b> — {fState.siege.siegeProgress:0}% (Walls {fState.siege.wallIntegrity:0}%)</color>\n");
-            }
-
-            // Local goods
-            if (fDef.localGoodIds != null && fDef.localGoodIds.Length > 0)
-            {
-                sb.Append("<b>Goods:</b> ");
-                for (int i = 0; i < fDef.localGoodIds.Length; i++)
+                sb.Append($"<b>Seat:</b> {fDef.DisplayName}  |  <b>Biome:</b> {fDef.biomeName}\n");
+                sb.Append($"<b>Realm:</b> {kName}  |  <b>Garrison:</b> {fState.garrisonStrength}/{fState.maxGarrison}\n");
+                if (fState.IsOccupied)
                 {
-                    CongiaGoodDef g = world.GetGood(fDef.localGoodIds[i]);
-                    if (g == null) continue;
-                    if (i > 0) sb.Append(", ");
-                    sb.Append(g.name);
+                    KingdomState occK = state.GetKingdom(fState.occupierKingdomId);
+                    sb.Append($"<color=#F05A4A><b>OCCUPIED by {(occK != null ? occK.name : "Hostile Force")}</b></color>\n");
                 }
-                sb.Append('\n');
+                else if (fState.siege != null && fState.siege.active)
+                {
+                    sb.Append($"<color=#F08844><b>UNDER SIEGE</b> — {fState.siege.siegeProgress:0}% (Walls {fState.siege.wallIntegrity:0}%)</color>\n");
+                }
+                if (player != null && ownerK != null && ownerK.id != player.kingdomId)
+                {
+                    DiplomaticStance st = DiplomacyTradeSystem.GetRelation(state, player.kingdomId, ownerK.id);
+                    sb.Append($"<b>Status:</b> {(st == DiplomaticStance.War ? "<color=#F05A4A>AT WAR</color>" : st.ToString())}  |  ");
+                }
+                sb.Append($"<b>Fort Lv:</b> {fState.GetBuildingLevel(BuildingType.Fortifications)}");
+            }
+            else if (view == CampaignMapView.Politics)
+            {
+                sb.Append($"<b>Realm:</b> {kName} ({(ownerK != null ? CampaignEnumHelpers.GetPoliticalSystemLabel(ownerK.politicalSystem) : "Independent")})\n");
+                sb.Append($"<b>Lord:</b> {lName}  |  <b>Loyalty:</b> {fState.loyalty:0}%\n");
+                if (ownerL != null && ownerL.factionId > 0 && ownerK?.factions != null)
+                {
+                    for (int fi = 0; fi < ownerK.factions.Count; fi++)
+                    {
+                        PoliticalFaction pf = ownerK.factions[fi];
+                        if (pf != null && pf.factionId == ownerL.factionId)
+                        {
+                            sb.Append($"<b>Faction:</b> <color=#D68AF0>{pf.name} ({pf.factionType})</color>\n");
+                            break;
+                        }
+                    }
+                }
+                if (player != null && ownerK != null && ownerK.id != player.kingdomId)
+                {
+                    DiplomaticStance st = DiplomacyTradeSystem.GetRelation(state, player.kingdomId, ownerK.id);
+                    sb.Append($"<b>Diplomacy vs You:</b> {st}");
+                }
+                else
+                {
+                    sb.Append($"<b>Capital:</b> {(ownerK != null && ownerK.capitalFiefId == hoveredId ? "Yes" : "No")}");
+                }
+            }
+            else
+            {
+                MarketState ms = state.economy != null ? state.economy.GetMarket(fDef.marketId) : null;
+                FiefEconomyState fe = state.economy != null ? state.economy.GetFiefEconomy(hoveredId) : null;
+                sb.Append($"<b>Market:</b> {(ms != null ? ms.name : "None")}  |  <b>Prosperity:</b> {fState.prosperity:0}  |  <b>Dev:</b> {fState.development:0}\n");
+                if (ms != null)
+                    sb.Append($"<b>Turnover:</b> {ms.totalTurnoverMonthly:0}u/mo  |  <b>Food Sec:</b> {(fe != null ? Mathf.RoundToInt(fe.foodSecurity * 100f) : 80)}%\n");
+
+                int gid = _manager != null ? _manager.SelectedEconomyGoodId : -1;
+                if (gid > 0 && ms != null)
+                {
+                    CongiaGoodDef gDef = world.GetGood(gid);
+                    MarketGoodState gs = ms.GetGood(gid);
+                    if (gDef != null && gs != null)
+                    {
+                        sb.Append($"<b>{gDef.name}:</b> {gs.price:0.0}u ({gs.PriceVsBasePct * 100f:+0;-0;0}% vs base)  |  Stock {gs.StockRatio * 100f:0}%\n");
+                    }
+                    else if (gDef != null)
+                    {
+                        sb.Append($"<b>{gDef.name}:</b> <color=#999>Not traded here</color>\n");
+                    }
+                }
+
+                if (fDef.localGoodIds != null && fDef.localGoodIds.Length > 0)
+                {
+                    sb.Append("<b>Goods:</b> ");
+                    for (int i = 0; i < fDef.localGoodIds.Length; i++)
+                    {
+                        CongiaGoodDef g = world.GetGood(fDef.localGoodIds[i]);
+                        if (g == null) continue;
+                        if (i > 0) sb.Append(", ");
+                        sb.Append(g.name);
+                    }
+                }
             }
 
-            sb.Append($"<b>Garrison:</b> {fState.garrisonStrength}/{fState.maxGarrison}  |  <b>Prosperity:</b> {fState.prosperity:0}  |  <b>Loyalty:</b> {fState.loyalty:0}");
             _tooltipBodyText.text = sb.ToString();
         }
 
@@ -283,13 +337,13 @@ namespace WarGame.Campaign
             if (fiefPanelOpen)
             {
                 // Shift cleanly to the left of the 442px FiefInspectorPanel so they never overlap
-                _tooltipRt.offsetMin = new Vector2(-890f, 64f);
-                _tooltipRt.offsetMax = new Vector2(-460f, 244f);
+                _tooltipRt.offsetMin = new Vector2(-1048f, 172f);
+                _tooltipRt.offsetMax = new Vector2(-618f, 348f);
             }
             else
             {
-                _tooltipRt.offsetMin = new Vector2(-438f, 64f);
-                _tooltipRt.offsetMax = new Vector2(-8f, 244f);
+                _tooltipRt.offsetMin = new Vector2(-438f, 172f);
+                _tooltipRt.offsetMax = new Vector2(-8f, 348f);
             }
         }
 

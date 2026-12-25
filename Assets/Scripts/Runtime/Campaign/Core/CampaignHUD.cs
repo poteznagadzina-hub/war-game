@@ -513,7 +513,7 @@ namespace WarGame.Campaign
             // Bottom-Right Map Mode Bar (8 crisp buttons)
             RectTransform modeBar = BloodlinesUIHelper.CreatePanel(parent, "MapModeBar", _theme, _white,
                 new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-848f, 8f), new Vector2(-8f, 56f), useMainMenuFrame: false, redOutline: false);
+                new Vector2(-600f, 8f), new Vector2(-8f, 52f), useMainMenuFrame: false, redOutline: false);
 
             GameObject row = new GameObject("Buttons");
             row.transform.SetParent(modeBar, false);
@@ -534,18 +534,22 @@ namespace WarGame.Campaign
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
 
             AddMapModeButton(rowRt, MapMode.Political, "Political", b1);
-            AddMapModeButton(rowRt, MapMode.FiefOwnership, "Lords/Fiefs", b1);
-            AddMapModeButton(rowRt, MapMode.Diplomacy, "Diplomacy", b1);
-            AddMapModeButton(rowRt, MapMode.TradeProsperity, "Trade", b1);
+            AddMapModeButton(rowRt, MapMode.WarFronts, "War Fronts", b1);
             AddMapModeButton(rowRt, MapMode.Terrain, "Terrain", b1);
+            AddMapModeButton(rowRt, MapMode.Diplomacy, "Diplomacy", b1);
+            AddMapModeButton(rowRt, MapMode.FiefOwnership, "Lords/Fiefs", b1);
+            AddMapModeButton(rowRt, MapMode.LoyaltyAndFactions, "Loyalty", b1);
+            AddMapModeButton(rowRt, MapMode.TradeProsperity, "Trade", b1);
             AddMapModeButton(rowRt, MapMode.PriceHeatmap, "Prices", b1);
             AddMapModeButton(rowRt, MapMode.SupplyDeficit, "Deficits", b1);
             AddMapModeButton(rowRt, MapMode.TradeFlow, "Flows", b1);
 
-            // Hovered Fief Tooltip Card right above the Map Mode Bar (non-blocking raycasts!)
+            BuildViewSwitcherAndContextStrip(parent);
+
+            // Hovered Fief Tooltip Card right above the View Strip & Legend (non-blocking raycasts!)
             _tooltipRt = BloodlinesUIHelper.CreatePanel(parent, "HoveredFiefTooltip", _theme, _white,
                 new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-438f, 64f), new Vector2(-8f, 244f), useMainMenuFrame: false, redOutline: true);
+                new Vector2(-438f, 172f), new Vector2(-8f, 348f), useMainMenuFrame: false, redOutline: true);
             _tooltipObj = _tooltipRt.gameObject;
 
             CanvasGroup cg = _tooltipObj.AddComponent<CanvasGroup>();

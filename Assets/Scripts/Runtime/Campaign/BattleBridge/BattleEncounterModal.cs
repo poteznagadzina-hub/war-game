@@ -32,6 +32,7 @@ namespace WarGame.Campaign
         private Text _enemyColHeader;
         private RectTransform _playerListContent;
         private RectTransform _enemyListContent;
+        private StyledButton _fightLiveBtn;
         private StyledButton _withdrawBtn;
 
         // Post-Auto-Resolve Summary Card
@@ -253,7 +254,7 @@ namespace WarGame.Campaign
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
 
-            BloodlinesUIHelper.CreateButton(card, "FightTacticalBtn", "Fight Tactical Battle", 24,
+            _fightLiveBtn = BloodlinesUIHelper.CreateButton(card, "FightTacticalBtn", "Fight Tactical Battle", 24,
                 _displayFont, b3, _white, true,
                 new Vector2(0.025f, 0f), new Vector2(0.455f, 0f), new Vector2(0f, 22f), new Vector2(0f, 78f),
                 () => _manager?.LaunchTacticalBattleForActiveEncounter());
@@ -409,6 +410,14 @@ namespace WarGame.Campaign
             PopulateForceColumn(_enemyListContent, ctx.enemyPreset, ctx.enemySquadHpRatios, ctx.enemyCommanderHpRatio,
                 isPlayer: false, garrisonStartIdx: garStart);
 
+            if (_fightLiveBtn != null)
+            {
+                bool locked = _manager?.State != null && PregnancyEngine.IsFemalePlayerLateTrimester(_manager.State);
+                _fightLiveBtn.button.interactable = !locked;
+                if (_fightLiveBtn.label != null)
+                    _fightLiveBtn.label.text = locked ? "Late Trimester — Use Auto-Resolve" : "Fight Tactical Battle";
+            }
+
             if (_withdrawBtn.label != null)
             {
                 _withdrawBtn.label.text = ctx.kind == EncounterKind.ClanDuel ? "Withdraw (Yield)" : "Withdraw";
@@ -547,6 +556,21 @@ namespace WarGame.Campaign
             csb.Append($"\n<b>Opposing Force:</b> {eSurv}/{eTotal} squads intact");
             if (eLost > 0) csb.Append($" <color=#8CD97A>({eLost} destroyed)</color>");
             csb.Append($"  |  Commander: {Mathf.RoundToInt(Mathf.Clamp01(result.survivingEnemyCommanderHpRatio) * 100f)}% HP");
+
+            if (result.companionOutcomes != null && result.companionOutcomes.Count > 0 && _manager?.State?.dynasty != null)
+            {
+                csb.Append("\n<b>War Companions:</b> ");
+                for (int i = 0; i < result.companionOutcomes.Count; i++)
+                {
+                    CampaignCompanionOutcome co = result.companionOutcomes[i];
+                    DynastyCharacter ch = _manager.State.dynasty.GetCharacter(co.charId);
+                    if (i > 0) csb.Append("  •  ");
+                    string name = ch != null ? ch.firstName : $"Child #{co.charId}";
+                    csb.Append(co.diedInBattle
+                        ? $"<color=#F05A4A>{name} [FALLEN]</color>"
+                        : $"{name} <color=#8CD97A>{Mathf.RoundToInt(co.survivingHpRatio * 100f)}%</color>");
+                }
+            }
 
             _resultCasualtiesText.text = csb.ToString();
         }

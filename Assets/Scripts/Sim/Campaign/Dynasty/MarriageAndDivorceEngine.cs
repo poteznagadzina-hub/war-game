@@ -185,9 +185,156 @@ namespace WarGame.Campaign
                 }
             }
 
+            // Beauty, Education & Renown quality adjustments
+            float beautyMod = ((a.beauty + b.beauty) * 0.5f - 50f) * 0.20f;
+            float eduMod = ((a.education + b.education) * 0.5f - 35f) * 0.16f;
+            float manorAcc = ManorAndCouncilCatalog.GetBanquetMarriageAcceptanceBonus(HouseCouncilAndManorEngine.GetActiveBanquetHallLevel(state, proposerLordId))
+                + HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, proposerLordId).marriageAcceptanceBonus;
+            if (Math.Abs(beautyMod) > 0.5f) { score += beautyMod; notes.Add($"Beauty {FormatSigned(beautyMod)}"); }
+            if (Math.Abs(eduMod) > 0.5f) { score += eduMod; notes.Add($"Edu {FormatSigned(eduMod)}"); }
+            if (manorAcc > 0.1f) { score += manorAcc; notes.Add($"Manor/Council +{manorAcc:0.#}"); }
+
             float clamped = Math.Max(0f, Math.Min(100f, score));
             breakdown = string.Join(" | ", notes);
             return clamped;
+        }
+
+        public static bool CheckRankEligibility(
+            CampaignState state,
+            DynastyCharacter candidate,
+            DynastyCharacter target,
+            float dowry,
+            out float missingScore,
+            out string explanation)
+        {
+            missingScore = 0f;
+            explanation = "Eligible match.";
+            if (state == null || candidate == null || target == null)
+            {
+                explanation = "Invalid candidates.";
+                return false;
+            }
+
+            NobleRank targetRank = target.lordId > 0
+                ? (state.GetLord(target.lordId)?.rank ?? target.nobleRank)
+                : target.nobleRank;
+
+            if (targetRank <= NobleRank.Baron)
+            {
+                return true;
+            }
+
+            float reqBeauty = 0f, reqEdu = 0f, reqRenown = 0f;
+            switch (targetRank)
+            {
+                case NobleRank.Count: reqBeauty = 45f; reqEdu = 25f; reqRenown = 10f; break;
+                case NobleRank.Duke: reqBeauty = 60f; reqEdu = 45f; reqRenown = 28f; break;
+                case NobleRank.GrandDuke: reqBeauty = 70f; reqEdu = 60f; reqRenown = 50f; break;
+                case NobleRank.Sovereign: reqBeauty = 78f; reqEdu = 70f; reqRenown = 75f; break;
+            }
+
+            CharacterBond bond = state.dynasty?.FindBond(candidate.charId, target.charId);
+            float courtshipOffset = bond != null ? Math.Max(0f, bond.affection * 0.25f) : 0f;
+            float dowryOffset = Math.Min(28f, Math.Max(0f, dowry) / 30f);
+            float totalOffset = courtshipOffset + dowryOffset;
+
+            float shortB = Math.Max(0f, reqBeauty - candidate.beauty);
+            float shortE = Math.Max(0f, reqEdu - candidate.education);
+            float shortR = Math.Max(0f, reqRenown - candidate.renown);
+            float rawGap = shortB + shortE + shortR;
+
+            missingScore = Math.Max(0f, rawGap - totalOffset);
+            if (missingScore > 0.01f)
+            {
+                explanation = $"Rank {targetRank} requires Beauty {reqBeauty:0} ({candidate.beauty:0}), Edu {reqEdu:0} ({candidate.education:0}), Renown {reqRenown:0} ({candidate.renown:0}). Short by {missingScore:0} pts (after +{totalOffset:0} dowry/courtship offset).";
+                return false;
+            }
+            explanation = totalOffset > 0.5f && rawGap > 0f
+                ? $"Eligible via dowry/courtship offset (+{totalOffset:0} pts)."
+                : $"Meets {targetRank} house standing.";
+            return true;
+        }
+
+        public static void ComputeMarriageSettlement(
+            CampaignState state,
+            DynastyCharacter a,
+            DynastyCharacter b,
+            int proposerLordId,
+            out float goldReward,
+            out float renownReward,
+            out float influenceReward)
+        {
+            goldReward = 0f;
+            renownReward = 0f;
+            influenceReward = 0f;
+            if (state == null || a == null || b == null) return;
+
+            int houseA = a.originHouseLordId > 0 ? a.originHouseLordId : a.lordId;
+            DynastyCharacter ownChar = houseA == proposerLordId ? a : b;
+            DynastyCharacter spouse = ownChar == a ? b : a;
+
+            NobleRank spRank = spouse.lordId > 0
+                ? (state.GetLord(spouse.lordId)?.rank ?? spouse.nobleRank)
+                : spouse.nobleRank;
+
+            int rankMult = (int)spRank + 1; // 1..5
+            float qualityFactor = 0.6f + (ownChar.beauty * 0.005f) + (ownChar.education * 0.005f) + (int)ownChar.degree * 0.1f;
+
+            renownReward = (float)Math.Round(6f * rankMult * qualityFactor, 1);
+            influenceReward = (float)Math.Round(4f * rankMult * qualityFactor, 1);
+            if (spRank >= NobleRank.Count)
+            {
+                goldReward = (float)Math.Round(85f * rankMult * qualityFactor, 0);
+            }
+        }
+
+        public static bool CourtOrWoo(
+            CampaignState state,
+            int actorCharId,
+            int targetCharId,
+            Random rng,
+            SkillTreeStore skills,
+            out string reason)
+        {
+            const int CooldownDays = 21;
+            reason = null;
+            if (state?.dynasty == null)
+            {
+                reason = "Dynasty state unavailable.";
+                return false;
+            }
+            DynastyCharacter actor = state.dynasty.GetCharacter(actorCharId);
+            DynastyCharacter target = state.dynasty.GetCharacter(targetCharId);
+            if (actor == null || target == null || !actor.isAlive || !target.isAlive || actor.charId == target.charId)
+            {
+                reason = "Invalid courtship target.";
+                return false;
+            }
+            int cdLeft = (actor.lastCourtedDay + CooldownDays) - state.totalDays;
+            if (cdLeft > 0)
+            {
+                reason = $"{actor.firstName} can court again in {cdLeft} days.";
+                return false;
+            }
+            if (rng == null) rng = new Random(state.seed + state.totalDays * 41 + actor.charId);
+            actor.lastCourtedDay = state.totalDays;
+
+            float charm = (actor.beauty - 45f) * 0.004f + (actor.education - 30f) * 0.002f
+                + (actor.HasTrait(CharacterTrait.Charismatic) ? 0.12f : 0f)
+                + (skills != null && actor.lordId == state.playerLordId ? skills.GetCharismaAcceptanceBonus() * 0.4f : 0f);
+            float banquetCharm = ManorAndCouncilCatalog.GetBanquetCourtshipCharmMult(HouseCouncilAndManorEngine.GetActiveBanquetHallLevel(state, actor.originHouseLordId));
+            bool success = rng.NextDouble() <= Math.Max(0.20f, Math.Min(0.95f, (0.58f + charm) * banquetCharm));
+            if (success)
+            {
+                BondAndTraitEngine.AdjustBond(state, actor.charId, target.charId, dAffection: 16, dTrust: 10, dRespect: 8, dRivalry: -6, skills: skills, syncLordRelation: false);
+                reason = $"Courtship succeeded! {target.firstName} grew fond of {actor.firstName} (+Affection, +Marriage Acceptance).";
+            }
+            else
+            {
+                BondAndTraitEngine.AdjustBond(state, actor.charId, target.charId, dAffection: 3, dRespect: -2, syncLordRelation: false);
+                reason = $"{target.firstName} remained reserved after {actor.firstName}'s courtship attempt.";
+            }
+            return true;
         }
 
         public static bool ProposeMarriage(
@@ -241,6 +388,16 @@ namespace WarGame.Campaign
             {
                 reason = $"Requires {safeDowry:0} uncia dowry (have {proposer.gold:0}).";
                 return false;
+            }
+
+            // Strict Beauty/Education/Renown rank gating (with dowry/courtship offset) unless forced
+            if (!forceAccept)
+            {
+                if (!CheckRankEligibility(state, a, b, safeDowry, out _, out string gateMsg))
+                {
+                    reason = gateMsg;
+                    return false;
+                }
             }
 
             bool mustBetroth = isBetrothal || a.age < 18 || b.age < 18;
@@ -359,10 +516,28 @@ namespace WarGame.Campaign
                 }
             }
 
+            // Award one-time Marriage Settlement bonus scaled by spouse rank & child stats
+            string settlementNote = string.Empty;
+            int awardLordId = contract.houseALordId > 0 ? contract.houseALordId : contract.houseBLordId;
+            if (awardLordId > 0)
+            {
+                ComputeMarriageSettlement(state, a, b, awardLordId, out float sGold, out float sRenown, out float sInf);
+                LordState awardLord = state.GetLord(awardLordId);
+                if (awardLord != null)
+                {
+                    awardLord.gold += sGold;
+                    awardLord.renown += sRenown;
+                    awardLord.influence += sInf;
+                    settlementNote = $" Settlement: +{sRenown:0.#} Renown, +{sInf:0.#} Influence" + (sGold > 0f ? $", +{sGold:0} uncia bride-price." : ".");
+                }
+            }
+
             state.dynasty.AddDrama(state, "Marriage", 2,
                 $"Grand Wedding: {a.FullName} married {b.FullName}!",
-                contract.formedAlliance ? "A royal alliance now binds their two realms." : "Two noble houses are now united in marriage.",
+                (contract.formedAlliance ? "A royal alliance now binds their two realms." : "Two noble houses are now united in marriage.") + settlementNote,
                 a.charId, b.charId, contract.houseALordId);
+            if (contract.houseALordId > 0) HouseCouncilAndManorEngine.ValidateAndPruneCouncil(state, contract.houseALordId);
+            if (contract.houseBLordId > 0 && contract.houseBLordId != contract.houseALordId) HouseCouncilAndManorEngine.ValidateAndPruneCouncil(state, contract.houseBLordId);
         }
 
         public static bool BreakBetrothal(CampaignState state, int actorLordId, int contractId, out string reason)

@@ -91,24 +91,40 @@ namespace WarGame.Campaign
                                  $"<b>Dowry:</b> <color=#E8C257>{_proposalDowry:0}u</color>   |   " +
                                  $"<b>Acceptance:</b> <color={(acceptPct >= 55f ? "#78D872" : "#F0885A")}>{acceptPct:0}%</color>   " +
                                  $"<size=10>({breakdown})</size>";
-            BloodlinesUIHelper.CreateText(comp, "Preview", previewText, 12, TextAnchor.UpperLeft,
-                BloodlinesUIHelper.MainWhite, new Vector2(0f, 0.48f), new Vector2(1f, 1f),
-                new Vector2(10f, 0f), new Vector2(-10f, -8f), _bodyFont, FontStyle.Normal);
+            if (cA != null && cB != null)
+            {
+                bool elig = MarriageAndDivorceEngine.CheckRankEligibility(state, cA, cB, _proposalDowry, out _, out string gateMsg);
+                MarriageAndDivorceEngine.ComputeMarriageSettlement(state, cA, cB, state.playerLordId, out float sGold, out float sRen, out float sInf);
+                previewText += $"\n<size=10><color={(elig ? "#8CD97A" : "#F05A4A")}>{gateMsg}</color>  |  " +
+                               $"Settlement: +{sRen:0.#} Ren, +{sInf:0.#} Inf" + (sGold > 0f ? $", +{sGold:0}u</size>" : "</size>");
+            }
+            BloodlinesUIHelper.CreateText(comp, "Preview", previewText, 11, TextAnchor.UpperLeft,
+                BloodlinesUIHelper.MainWhite, new Vector2(0f, 0.44f), new Vector2(1f, 1f),
+                new Vector2(10f, 0f), new Vector2(-10f, -6f), _bodyFont, FontStyle.Normal);
 
-            BloodlinesUIHelper.CreateButton(comp, "DowryMinus", "-50u Dowry", 11, _bodyFont, b1, _white, false,
-                new Vector2(0.01f, 0.10f), new Vector2(0.20f, 0.42f), Vector2.zero, Vector2.zero,
+            BloodlinesUIHelper.CreateButton(comp, "DowryMinus", "-50u", 10, _bodyFont, b1, _white, false,
+                new Vector2(0.01f, 0.08f), new Vector2(0.13f, 0.39f), Vector2.zero, Vector2.zero,
                 () => { _proposalDowry = Mathf.Max(0f, _proposalDowry - 50f); RefreshNow(); });
 
-            BloodlinesUIHelper.CreateButton(comp, "DowryPlus", "+50u Dowry", 11, _bodyFont, b1, _white, false,
-                new Vector2(0.21f, 0.10f), new Vector2(0.40f, 0.42f), Vector2.zero, Vector2.zero,
+            BloodlinesUIHelper.CreateButton(comp, "DowryPlus", "+50u", 10, _bodyFont, b1, _white, false,
+                new Vector2(0.14f, 0.08f), new Vector2(0.26f, 0.39f), Vector2.zero, Vector2.zero,
                 () => { _proposalDowry += 50f; RefreshNow(); });
 
-            BloodlinesUIHelper.CreateButton(comp, "BetrothToggle", _proposalIsBetrothal ? "Mode: Betrothal" : "Mode: Wedding", 11, _bodyFont, b1, _white, _proposalIsBetrothal,
-                new Vector2(0.41f, 0.10f), new Vector2(0.65f, 0.42f), Vector2.zero, Vector2.zero,
+            BloodlinesUIHelper.CreateButton(comp, "BetrothToggle", _proposalIsBetrothal ? "Betrothal" : "Wedding", 10, _bodyFont, b1, _white, _proposalIsBetrothal,
+                new Vector2(0.27f, 0.08f), new Vector2(0.45f, 0.39f), Vector2.zero, Vector2.zero,
                 () => { _proposalIsBetrothal = !_proposalIsBetrothal; RefreshNow(); });
 
-            BloodlinesUIHelper.CreateButton(comp, "SendProposal", "Send Proposal", 12, _bodyFont, b3, _white, true,
-                new Vector2(0.67f, 0.10f), new Vector2(0.99f, 0.42f), Vector2.zero, Vector2.zero,
+            BloodlinesUIHelper.CreateButton(comp, "CourtBtn", "Court / Woo", 10, _bodyFont, b1, _white, false,
+                new Vector2(0.46f, 0.08f), new Vector2(0.66f, 0.39f), Vector2.zero, Vector2.zero,
+                () =>
+                {
+                    if (cA == null || cB == null) { SetFeedback("Select a match first."); return; }
+                    MarriageAndDivorceEngine.CourtOrWoo(state, cA.charId, cB.charId, _manager.Sim?.Rng, BattleManager.Instance?.Skills, out string msg);
+                    SetFeedback(msg);
+                });
+
+            BloodlinesUIHelper.CreateButton(comp, "SendProposal", "Send Proposal", 11, _bodyFont, b3, _white, true,
+                new Vector2(0.67f, 0.08f), new Vector2(0.99f, 0.39f), Vector2.zero, Vector2.zero,
                 () =>
                 {
                     if (cA == null || cB == null) { SetFeedback("Select a match from Court & Bonds first."); return; }
@@ -151,19 +167,53 @@ namespace WarGame.Campaign
             }
             else
             {
-                RectTransform hostCard = CreateBox(content, "HostBallCard", 54f, new Color(0.12f, 0.10f, 0.10f, 0.92f));
-                BloodlinesUIHelper.CreateText(hostCard, "Txt",
-                    "Invite 6 Great Houses to a lavish evening of flirtation, toasts, slander, duels, and secrets. (Cost: ~300u)",
-                    12, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
-                    new Vector2(0f, 0f), new Vector2(0.72f, 1f), new Vector2(10f, 0f), Vector2.zero, _bodyFont, FontStyle.Normal);
-                BloodlinesUIHelper.CreateButton(hostCard, "HostBallBtn", "Host Ball", 13, _bodyFont, b3, _white, true,
-                    new Vector2(0.74f, 0.16f), new Vector2(0.98f, 0.84f), Vector2.zero, Vector2.zero,
-                    () =>
-                    {
-                        BallAndEventEngine.HostBall(state, state.playerLordId, new List<int>(), "Grand Court Ball",
-                            _manager.Sim?.Rng, out _, out string msg);
-                        SetFeedback(msg);
-                    });
+                int banquetLv = HouseCouncilAndManorEngine.GetActiveBanquetHallLevel(state, state.playerLordId);
+                bool manorActive = HouseCouncilAndManorEngine.IsManorActive(state, state.playerLordId, out string manorMsg);
+                if (!manorActive || banquetLv < 1)
+                {
+                    RectTransform gateCard = CreateBox(content, "BallGateCard", 56f, new Color(0.14f, 0.09f, 0.09f, 0.92f));
+                    string gateTxt = !manorActive
+                        ? $"<color=#F05A4A>House Manor paused:</color> {manorMsg}."
+                        : "<b>Banquet Hall Lv 1 Required</b> — Build a Banquet Hall in your House Manor to host Court Balls & unlock Ballets.";
+                    BloodlinesUIHelper.CreateText(gateCard, "Txt", gateTxt, 11, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
+                        new Vector2(0f, 0f), new Vector2(0.72f, 1f), new Vector2(10f, 0f), Vector2.zero, _bodyFont, FontStyle.Normal);
+                    BloodlinesUIHelper.CreateButton(gateCard, "OpenManorBtn", "Open Manor", 12, _bodyFont, b3, _white, true,
+                        new Vector2(0.74f, 0.16f), new Vector2(0.98f, 0.84f), Vector2.zero, Vector2.zero,
+                        () => { _activeTab = DynastyTab.ManorAndCouncil; RefreshNow(); });
+                }
+                else
+                {
+                    List<BallThemeDef> themes = ManorAndCouncilCatalog.GetUnlockedBallThemes(banquetLv);
+                    if (_selectedBallThemeIndex < 0 || _selectedBallThemeIndex >= themes.Count) _selectedBallThemeIndex = 0;
+                    BallThemeDef chosen = themes[_selectedBallThemeIndex];
+                    int maxHouses = ManorAndCouncilCatalog.GetBallMaxInvitedHouses(banquetLv);
+                    float impBonusPct = (ManorAndCouncilCatalog.GetBallImpressionMult(banquetLv) + chosen.bonusImpressionPct - 1f) * 100f;
+                    float estCost = System.Math.Max(BallAndEventEngine.BaseBallCost, chosen.costGold) + maxHouses * BallAndEventEngine.CostPerHouse;
+
+                    RectTransform hostCard = CreateBox(content, "HostBallCard", 70f, new Color(0.12f, 0.10f, 0.12f, 0.92f));
+                    BloodlinesUIHelper.CreateText(hostCard, "Txt",
+                        $"<b>{chosen.name}</b>  <color=#8CD97A>(+{impBonusPct:0}% impressions)</color>\n" +
+                        $"<size=10>Banquet Hall Lv {banquetLv}  •  Up to {maxHouses} houses  •  Est. Cost: ~{estCost:0}u  •  Theme {_selectedBallThemeIndex + 1}/{themes.Count}</size>",
+                        11, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
+                        new Vector2(0f, 0f), new Vector2(0.58f, 1f), new Vector2(10f, 0f), Vector2.zero, _bodyFont, FontStyle.Normal);
+
+                    BloodlinesUIHelper.CreateButton(hostCard, "CycleThemeBtn", "Theme ↻", 11, _bodyFont, b1, _white, false,
+                        new Vector2(0.60f, 0.18f), new Vector2(0.76f, 0.82f), Vector2.zero, Vector2.zero,
+                        () =>
+                        {
+                            _selectedBallThemeIndex = (_selectedBallThemeIndex + 1) % themes.Count;
+                            RefreshNow();
+                        });
+
+                    BloodlinesUIHelper.CreateButton(hostCard, "HostBallBtn", "Host Event", 12, _bodyFont, b3, _white, true,
+                        new Vector2(0.78f, 0.18f), new Vector2(0.98f, 0.82f), Vector2.zero, Vector2.zero,
+                        () =>
+                        {
+                            BallAndEventEngine.HostBall(state, state.playerLordId, new List<int>(), chosen.name,
+                                _manager.Sim?.Rng, out _, out string msg);
+                            SetFeedback(msg);
+                        });
+                }
             }
         }
 

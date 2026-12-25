@@ -176,6 +176,23 @@ namespace WarGame
             SpawnCampaignPlayerColumn(pRng, pRect, pRect.xMin + 11.5f, pRect.yMin + 12f, pRect.yMax - 12f, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses);
             SpawnCampaignPlayerColumn(pCav, pRect, pRect.xMax - 7.5f, pRect.yMin + 4.5f, pRect.yMax - 4.5f, ctx.playerSquadHpRatios, ctx.playerSquadOriginBonuses);
 
+            // 1b. Spawn War Companion children as named subordinate guard units near the commander
+            if (ctx.playerCompanions != null)
+            {
+                for (int i = 0; i < ctx.playerCompanions.Count; i++)
+                {
+                    Campaign.CampaignCompanionUnit cu = ctx.playerCompanions[i];
+                    if (cu == null || cu.loadout == null) continue;
+                    float yOff = (i - (ctx.playerCompanions.Count - 1) * 0.5f) * 4.5f;
+                    Vector2 cPos = SafeSpawn(new Vector2(pCmdX + 3.2f, pRect.center.y + yOff), pRect);
+                    Squad cSquad = SpawnSquadFromLoadout(cu.loadout, Faction.Player, cPos, 0f);
+                    if (cSquad != null)
+                    {
+                        cSquad.CompanionChildCharId = cu.charId;
+                    }
+                }
+            }
+
             // 2. Spawn Enemy army (East) adapted to tactical terrain with slot tracking and starting HP ratios
             Rect eRect = BattlefieldMap.EnemyDeployRect;
             TacticalMapAnalysis analysis = EnemyAI != null && EnemyAI.Analysis != null

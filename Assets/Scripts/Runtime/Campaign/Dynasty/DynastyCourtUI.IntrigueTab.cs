@@ -127,9 +127,12 @@ namespace WarGame.Campaign
 
                 if (s.kind == SecretKind.BastardParentage)
                 {
-                    BloodlinesUIHelper.CreateButton(row, "Legitimize", "Legit.", 10, _bodyFont, b1, _white, true,
-                        new Vector2(0.90f, 0.22f), new Vector2(0.99f, 0.78f), Vector2.zero, Vector2.zero,
+                    BloodlinesUIHelper.CreateButton(row, "Legitimize", "Legit.", 9, _bodyFont, b1, _white, true,
+                        new Vector2(0.90f, 0.52f), new Vector2(0.99f, 0.90f), Vector2.zero, Vector2.zero,
                         () => { IntrigueAndSecretsEngine.HandleSecretAction(state, _manager.World, state.playerLordId, sid, "Legitimize", _manager.Sim?.Rng, out string msg); SetFeedback(msg); });
+                    BloodlinesUIHelper.CreateButton(row, "Disown", "Disown", 9, _bodyFont, b3, _white, false,
+                        new Vector2(0.90f, 0.10f), new Vector2(0.99f, 0.48f), Vector2.zero, Vector2.zero,
+                        () => { IntrigueAndSecretsEngine.HandleSecretAction(state, _manager.World, state.playerLordId, sid, "Disown", _manager.Sim?.Rng, out string msg); SetFeedback(msg); });
                 }
             }
         }

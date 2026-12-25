@@ -482,6 +482,8 @@ namespace WarGame.Campaign
                 disBtn.button.interactable = canDismiss;
             }
 
+            RefreshWarCompanionRows(state, player, b1);
+
             // 3. Reinforce All Wounded Button
             bool canReinforce = selFief != null && CanRecruitAtFief(state, player, selFief);
             int reinforceCost = selFief != null

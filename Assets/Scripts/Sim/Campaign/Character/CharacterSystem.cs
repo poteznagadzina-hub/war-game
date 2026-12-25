@@ -540,6 +540,29 @@ namespace WarGame.Campaign
             return successor;
         }
 
+        public static void SyncDynastyStatsToProfile(CampaignState state, DynastyCharacter heir, LordState lord)
+        {
+            if (state == null || heir == null || lord == null) return;
+            if (lord.profile == null)
+            {
+                lord.profile = new CharacterProfile();
+            }
+            if (lord.profile.attributes == null)
+            {
+                lord.profile.attributes = new CharacterAttributes();
+            }
+
+            lord.profile.gender = heir.gender == Gender.Female ? CharacterGender.Female : CharacterGender.Male;
+            lord.profile.birthYear = heir.birthYear;
+            lord.profile.isAlive = heir.isAlive;
+            lord.profile.attributes.martial = Math.Max(1, Math.Min(15, heir.martial));
+            lord.profile.attributes.stewardship = Math.Max(1, Math.Min(15, heir.stewardship));
+            lord.profile.attributes.diplomacy = Math.Max(1, Math.Min(15, heir.diplomacy));
+            lord.profile.attributes.intrigue = Math.Max(1, Math.Min(15, heir.intrigue));
+            lord.profile.attributes.valor = Math.Max(1, Math.Min(15, heir.valor));
+            lord.renown = Math.Max(lord.renown, heir.renown);
+        }
+
         private static LordState BuildSuccessorLord(CampaignState state, LordState predecessor, bool isPlayer, Random rng)
         {
             Calendar cal = state.GetCalendar();
@@ -708,6 +731,7 @@ namespace WarGame.Campaign
                 }
             }
 
+            HouseCouncilAndManorEngine.TransferHouseLordId(state, oldId, newId);
             state.InvalidateLookupCaches();
         }
     }

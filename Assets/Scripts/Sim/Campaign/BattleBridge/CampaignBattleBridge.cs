@@ -79,6 +79,27 @@ namespace WarGame.Campaign
         public float playerValorRenownMult = 1f;
         public float playerValorCommanderBonusPct;
         public float enemyValorCommanderBonusPct;
+
+        // War-companion children brought to battle (age 14+, max 3)
+        public List<CampaignCompanionUnit> playerCompanions = new List<CampaignCompanionUnit>();
+    }
+
+    [Serializable]
+    public class CampaignCompanionUnit
+    {
+        public int charId = -1;
+        public string name;
+        public int martial = 3;
+        public int valor = 3;
+        public SquadLoadout loadout;
+    }
+
+    [Serializable]
+    public class CampaignCompanionOutcome
+    {
+        public int charId = -1;
+        public float survivingHpRatio = 1f;
+        public bool diedInBattle;
     }
 
     /// <summary>
@@ -91,12 +112,14 @@ namespace WarGame.Campaign
         public int encounterId;
         public bool playerWon;
         public bool retreated;
+        public bool isLiveBattle;
         public float battleDurationSec;
         public int skillPointsAwarded;
         public List<float> survivingPlayerSquadHpRatios = new List<float>();
         public float survivingPlayerCommanderHpRatio;
         public List<float> survivingEnemySquadHpRatios = new List<float>();
         public float survivingEnemyCommanderHpRatio;
+        public List<CampaignCompanionOutcome> companionOutcomes = new List<CampaignCompanionOutcome>();
         public int lootGold;
         public float renownGained;
         public float influenceGained;

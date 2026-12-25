@@ -229,6 +229,23 @@ namespace WarGame.Campaign
 
                 case MapMode.PriceHeatmap:
                 {
+                    if (_lastEconomyGoodId > 0)
+                    {
+                        MarketGoodState gs = FindMarketGood(state, fief.fiefId, _lastEconomyGoodId);
+                        if (gs == null)
+                        {
+                            fillColor = new Color(0.45f, 0.45f, 0.48f, 1f);
+                            fillAlpha = 140;
+                            return;
+                        }
+                        float gt = Mathf.InverseLerp(-0.35f, 0.85f, gs.PriceVsBasePct);
+                        fillColor = gt < 0.5f
+                            ? Color.Lerp(new Color(0.20f, 0.72f, 0.42f, 1f), new Color(0.92f, 0.80f, 0.28f, 1f), gt * 2f)
+                            : Color.Lerp(new Color(0.92f, 0.80f, 0.28f, 1f), new Color(0.86f, 0.22f, 0.18f, 1f), (gt - 0.5f) * 2f);
+                        fillAlpha = 236;
+                        return;
+                    }
+
                     float pIdx = 1f;
                     if (state?.economy != null && _world != null)
                     {
@@ -246,6 +263,23 @@ namespace WarGame.Campaign
 
                 case MapMode.SupplyDeficit:
                 {
+                    if (_lastEconomyGoodId > 0)
+                    {
+                        MarketGoodState gs = FindMarketGood(state, fief.fiefId, _lastEconomyGoodId);
+                        if (gs == null)
+                        {
+                            fillColor = new Color(0.45f, 0.45f, 0.48f, 1f);
+                            fillAlpha = 140;
+                            return;
+                        }
+                        float ratio = Mathf.Clamp01(gs.StockRatio);
+                        fillColor = ratio < 0.5f
+                            ? Color.Lerp(new Color(0.82f, 0.18f, 0.18f, 1f), new Color(0.92f, 0.72f, 0.24f, 1f), ratio * 2f)
+                            : Color.Lerp(new Color(0.92f, 0.72f, 0.24f, 1f), new Color(0.18f, 0.68f, 0.42f, 1f), (ratio - 0.5f) * 2f);
+                        fillAlpha = 236;
+                        return;
+                    }
+
                     float sec = 0.8f;
                     if (state?.economy != null)
                     {
@@ -273,6 +307,90 @@ namespace WarGame.Campaign
                     return;
                 }
 
+                case MapMode.WarFronts:
+                {
+                    if (fief.siege != null && fief.siege.active)
+                    {
+                        fillColor = new Color(0.94f, 0.54f, 0.16f, 1f);
+                        fillAlpha = 248;
+                        return;
+                    }
+                    if (fief.IsOccupied)
+                    {
+                        fillColor = new Color(0.88f, 0.27f, 0.19f, 1f);
+                        fillAlpha = 244;
+                        return;
+                    }
+                    int fk = fief.ownerKingdomId;
+                    bool playerAtWar = diplomacyRefKingdomId > 0 && fk > 0 && fk != diplomacyRefKingdomId &&
+                        DiplomacyTradeSystem.AreAtWar(state, diplomacyRefKingdomId, fk);
+                    if (playerAtWar)
+                    {
+                        fillColor = new Color(0.66f, 0.20f, 0.18f, 1f);
+                        fillAlpha = 232;
+                        return;
+                    }
+                    bool anyWar = false;
+                    if (state.wars != null)
+                    {
+                        for (int w = 0; w < state.wars.Count; w++)
+                        {
+                            WarState ws = state.wars[w];
+                            if (ws != null && ws.isActive && (ws.IsAttacker(fk) || ws.IsDefender(fk)))
+                            {
+                                anyWar = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (anyWar && fk == diplomacyRefKingdomId)
+                    {
+                        fillColor = new Color(0.23f, 0.45f, 0.66f, 1f);
+                        fillAlpha = 228;
+                    }
+                    else if (anyWar)
+                    {
+                        fillColor = new Color(0.72f, 0.46f, 0.26f, 1f);
+                        fillAlpha = 210;
+                    }
+                    else
+                    {
+                        fillColor = new Color(0.66f, 0.62f, 0.55f, 1f);
+                        fillAlpha = 148;
+                    }
+                    return;
+                }
+
+                case MapMode.LoyaltyAndFactions:
+                {
+                    float loy = Mathf.Clamp01(fief.loyalty / 100f);
+                    Color baseLoy = loy < 0.5f
+                        ? Color.Lerp(new Color(0.82f, 0.20f, 0.18f, 1f), new Color(0.90f, 0.72f, 0.22f, 1f), loy * 2f)
+                        : Color.Lerp(new Color(0.90f, 0.72f, 0.22f, 1f), new Color(0.22f, 0.68f, 0.40f, 1f), (loy - 0.5f) * 2f);
+
+                    LordState owner = state.GetLord(fief.ownerLordId);
+                    if (owner != null && owner.factionId > 0)
+                    {
+                        KingdomState k = state.GetKingdom(fief.ownerKingdomId);
+                        if (k?.factions != null)
+                        {
+                            for (int fi = 0; fi < k.factions.Count; fi++)
+                            {
+                                PoliticalFaction pf = k.factions[fi];
+                                if (pf != null && pf.factionId == owner.factionId &&
+                                    (pf.factionType == FactionType.IndependenceLeague || pf.factionType == FactionType.ClaimantFaction))
+                                {
+                                    baseLoy = Color.Lerp(baseLoy, new Color(0.63f, 0.25f, 0.69f, 1f), 0.62f);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    fillColor = baseLoy;
+                    fillAlpha = 232;
+                    return;
+                }
+
                 case MapMode.Terrain:
                 default:
                 {
@@ -281,6 +399,14 @@ namespace WarGame.Campaign
                     return;
                 }
             }
+        }
+
+        private MarketGoodState FindMarketGood(CampaignState state, int fiefId, int goodId)
+        {
+            if (state?.economy == null || _world == null || goodId <= 0) return null;
+            CongiaFiefDef fd = _world.GetFief(fiefId);
+            MarketState ms = fd != null ? state.economy.GetMarket(fd.marketId) : null;
+            return ms?.GetGood(goodId);
         }
 
         private void ComputeBlueprintFiefFill(

@@ -24,7 +24,7 @@ namespace WarGame.Campaign
         private RectTransform _inspectorBody;
         private Text _headerSubText;
         private Text _statusBannerText;
-        private readonly StyledButton[] _tabButtons = new StyledButton[5];
+        private readonly StyledButton[] _tabButtons = new StyledButton[8];
 
         private DynastyTab _activeTab = DynastyTab.FamilyTree;
         private int _selectedCharId = -1;
@@ -37,6 +37,8 @@ namespace WarGame.Campaign
         private bool _proposalIsBetrothal;
         private PlotKind _composePlotKind = PlotKind.Slander;
         private int _composePlotTargetId = -1;
+        private TrainingTrack _selectedTrainingTrack = TrainingTrack.Martial;
+        private int _selectedBallThemeIndex;
         private string _lastFeedback = string.Empty;
 
         private static readonly string[] TabTitles =
@@ -45,7 +47,10 @@ namespace WarGame.Campaign
             "Court & Bonds",
             "Marriages & Ball",
             "Intrigue & Secrets",
-            "Drama Log"
+            "Drama Log",
+            "Education",
+            "Careers",
+            "Manor & Council"
         };
 
         private static readonly Color ColGreen = new Color(0.42f, 0.84f, 0.48f, 1f);
@@ -129,6 +134,9 @@ namespace WarGame.Campaign
                 case DynastyTab.MarriagesAndBall: BuildMarriagesAndBallTab(state, _contentArea); break;
                 case DynastyTab.Intrigue: BuildIntrigueTab(state, _contentArea); break;
                 case DynastyTab.DramaLog: BuildDramaLogTab(state, _contentArea); break;
+                case DynastyTab.Education: BuildEducationTab(state, _contentArea); break;
+                case DynastyTab.Careers: BuildCareersTab(state, _contentArea); break;
+                case DynastyTab.ManorAndCouncil: BuildManorAndCouncilTab(state, _contentArea); break;
             }
 
             RebuildInspectorDrawer(state);
@@ -164,18 +172,18 @@ namespace WarGame.Campaign
 
             BloodlinesUIHelper.CreateCloseButton(card, _theme, _white, Close);
 
-            // 5 Tab Buttons
+            // 8 Tab Buttons
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            float tabW = 216f;
-            float startX = 24f;
+            float tabW = 138f;
+            float startX = 22f;
             for (int i = 0; i < TabTitles.Length; i++)
             {
                 int idx = i;
-                _tabButtons[i] = BloodlinesUIHelper.CreateButton(card, $"Tab_{i}", TabTitles[i], 14, _bodyFont,
+                _tabButtons[i] = BloodlinesUIHelper.CreateButton(card, $"Tab_{i}", TabTitles[i], 12, _bodyFont,
                     b1, _white, i == 0,
                     new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(startX + i * (tabW + 6f), -126f),
-                    new Vector2(startX + i * (tabW + 6f) + tabW, -88f),
+                    new Vector2(startX + i * (tabW + 5f), -126f),
+                    new Vector2(startX + i * (tabW + 5f) + tabW, -88f),
                     () =>
                     {
                         _activeTab = (DynastyTab)idx;
@@ -242,8 +250,23 @@ namespace WarGame.Campaign
             AddInspectorLine($"{c.gender}  •  {lifeTag}  •  <color=#8CD97A>{status}</color>", BloodlinesUIHelper.MainWhite, 12, 20f);
 
             KingdomState k = state.GetKingdom(c.kingdomId);
-            AddInspectorLine($"<b>Realm:</b> {k?.name ?? "Independent"}", BloodlinesUIHelper.MainWhite, 12, 20f);
-            AddInspectorLine($"<b>Fertility:</b> {Mathf.RoundToInt(c.fertility * 100f)}%", BloodlinesUIHelper.MainWhite, 12, 20f);
+            AddInspectorLine($"<b>Realm:</b> {k?.name ?? "Independent"}  •  <b>Rank:</b> {c.nobleRank}", BloodlinesUIHelper.MainWhite, 12, 20f);
+            AddInspectorLine($"<b>Beauty:</b> {c.beauty:0}  •  <b>Edu:</b> {c.education:0} ({UniversityCatalog.GetDegreeLabel(c.degree)})", ColGold, 11, 20f);
+            AddInspectorLine($"<b>Renown:</b> {c.renown:0.#}  •  <b>Fertility:</b> {Mathf.RoundToInt(c.fertility * 100f)}%", BloodlinesUIHelper.MainWhite, 11, 20f);
+            AddInspectorLine($"<b>Stats:</b> M:{c.martial} S:{c.stewardship} D:{c.diplomacy} I:{c.intrigue} V:{c.valor}", ColGreen, 11, 20f);
+            if (c.career != ChildCareer.None)
+                AddInspectorLine($"<b>Career:</b> {c.career} (XP {c.careerXp:0})", ColPurple, 11, 20f);
+            if (c.isWounded)
+                AddInspectorLine($"<color=#F05A4A><b>Wounded</b> until day {c.woundedUntilDay}</color>", ColRed, 11, 18f);
+
+            PregnancyRecord activePreg = PregnancyEngine.GetActivePregnancy(state, c.charId);
+            if (activePreg != null && (activePreg.revealed || c.lordId == state.playerLordId || c.spouseCharId == state.dynasty.GetHouseHead(state.playerLordId)?.charId))
+            {
+                int left = Mathf.Max(0, activePreg.gestationDays - activePreg.daysElapsed);
+                string stage = activePreg.status == PregnancyStatus.LateTrimester ? "Late Trimester (Confinement)" : (activePreg.revealed ? "Expecting" : "Early Pregnancy");
+                AddInspectorLine($"<color=#EB75A3><b>{stage}</b> (~{left}d left)</color>", ColPink, 11, 20f);
+            }
+
             AddInspectorLine($"<b>Traits:</b> {BondAndTraitEngine.GetTraitSummary(c)}", ColBlue, 12, 34f);
 
             DynastyCharacter playerHead = state.dynasty.GetHouseHead(state.playerLordId);
@@ -262,6 +285,48 @@ namespace WarGame.Campaign
                 if (c.isAlive)
                 {
                     BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
+                    BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
+                    bool isPlayerChild = (playerHead.childCharIds != null && playerHead.childCharIds.Contains(c.charId))
+                                         || c.originHouseLordId == state.playerLordId;
+                    if (isPlayerChild && !c.isHeir)
+                    {
+                        AddInspectorButton("Designate Heir", b3, () =>
+                        {
+                            LifecycleAndSuccessionEngine.DesignateHeir(state, state.playerLordId, c.charId, out string msg);
+                            SetFeedback(msg);
+                        });
+                    }
+                    if (c.isCouncilMember && c.councilHouseLordId == state.playerLordId)
+                    {
+                        AddInspectorButton("Remove from Council", b3, () =>
+                        {
+                            HouseCouncilAndManorEngine.DismissCouncilMember(state, state.playerLordId, c.charId);
+                            SetFeedback($"Dismissed {c.FullName} from your House Council.");
+                        });
+                    }
+                    else if (HouseCouncilAndManorEngine.CanSitOnCouncil(state, state.playerLordId, c, out _))
+                    {
+                        AddInspectorButton("Appoint to Council", b3, () =>
+                        {
+                            bool ok = HouseCouncilAndManorEngine.AppointFamilyToCouncil(state, state.playerLordId, c.charId, out string msg);
+                            SetFeedback(ok ? $"Appointed {c.FullName} to your House Council." : msg);
+                        });
+                    }
+                    bool isSpouseOrLover = (playerHead.spouseCharId == c.charId) || (bond != null && bond.HasBond(BondType.Lover));
+                    if (isSpouseOrLover)
+                    {
+                        AddInspectorButton("Spend Time / Try for Child", b3, () =>
+                        {
+                            PregnancyEngine.TrySpendTimeForChild(state, state.playerLordId, c.charId, _manager.Sim?.Rng, out _, out string msg);
+                            SetFeedback(msg);
+                        });
+                    }
+                    AddInspectorButton("Court / Woo (Cooldown)", b1, () =>
+                    {
+                        SkillTreeStore skills = BattleManager.Instance != null ? BattleManager.Instance.Skills : null;
+                        MarriageAndDivorceEngine.CourtOrWoo(state, playerHead.charId, c.charId, _manager.Sim?.Rng, skills, out string msg);
+                        SetFeedback(msg);
+                    });
                     AddInspectorButton("Flirt", b1, () => RunQuickCourtAction(c.charId, "Flirt"));
                     AddInspectorButton("Befriend", b1, () => RunQuickCourtAction(c.charId, "Befriend"));
                     AddInspectorButton("Insult", b1, () => RunQuickCourtAction(c.charId, "Insult"));

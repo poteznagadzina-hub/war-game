@@ -20,6 +20,7 @@ namespace WarGame.Campaign
             else
             {
                 state.dynasty.RebuildCaches();
+                HouseCouncilAndManorEngine.EnsureManorsInitialized(state, rng);
             }
         }
 
@@ -27,6 +28,10 @@ namespace WarGame.Campaign
         {
             if (state == null) return;
             EnsureInitialized(state, rng);
+            PregnancyEngine.DailyTick(state, world, rng);
+            UniversityAndTrainingEngine.DailyTick(state, rng);
+            CareerAndWorksEngine.DailyTick(state, rng);
+            HouseCouncilAndManorEngine.DailyTick(state, rng);
             LifecycleAndSuccessionEngine.DailyTick(state, world, rng);
             IntrigueAndSecretsEngine.DailyTick(state, world, rng);
         }

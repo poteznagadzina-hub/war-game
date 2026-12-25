@@ -23,10 +23,19 @@ namespace WarGame.Campaign
         public WorldMapCameraController MapCamera { get; private set; }
         public BloodlinesUITheme Theme { get; private set; }
 
+        public CampaignMapView ActiveView { get; private set; } = CampaignMapView.Campaign;
         public MapMode ActiveMapMode { get; private set; } = MapMode.Political;
+        public int SelectedEconomyGoodId { get; private set; } = -1;
         public int SelectedFiefId { get; private set; } = -1;
         public int HoveredFiefId { get; private set; } = -1;
         public CampaignBattleResult LastAutoResolveResult { get; private set; }
+
+        private readonly Dictionary<CampaignMapView, MapMode> _lastModeByView = new Dictionary<CampaignMapView, MapMode>
+        {
+            { CampaignMapView.Campaign, MapMode.Political },
+            { CampaignMapView.Politics, MapMode.Diplomacy },
+            { CampaignMapView.Economy, MapMode.TradeProsperity }
+        };
 
         public CampaignSetupUI SetupUI { get; private set; }
         public CampaignHUD HudUI { get; private set; }
@@ -93,6 +102,7 @@ namespace WarGame.Campaign
                 MapCamera.OnPauseToggleRequested -= HandlePauseToggleRequested;
                 MapCamera.OnSpeedRequested -= HandleSpeedRequested;
                 MapCamera.OnMapModeRequested -= SetMapMode;
+                MapCamera.OnViewRequested -= SetMapView;
                 MapCamera.OnFocusPlayerArmyRequested -= FocusOnPlayerArmy;
             }
         }
@@ -152,6 +162,7 @@ namespace WarGame.Campaign
             MapCamera.OnPauseToggleRequested += HandlePauseToggleRequested;
             MapCamera.OnSpeedRequested += HandleSpeedRequested;
             MapCamera.OnMapModeRequested += SetMapMode;
+            MapCamera.OnViewRequested += SetMapView;
             MapCamera.OnFocusPlayerArmyRequested += FocusOnPlayerArmy;
 
             // 4. Build all Bloodlines Campaign UI screens on the shared BattleCanvas (layered back-to-front)
@@ -477,9 +488,33 @@ namespace WarGame.Campaign
         // Map Modes, Selection, Camera Focus & Army Commands
         // ----------------------------------------------------------------
 
+        public void SetMapView(CampaignMapView view)
+        {
+            ActiveView = view;
+            if (!_lastModeByView.TryGetValue(view, out MapMode mode))
+            {
+                mode = CampaignEnumHelpers.GetDefaultMapModeForView(view);
+                _lastModeByView[view] = mode;
+            }
+            ActiveMapMode = mode;
+            _mapRefreshNeeded = true;
+            RefreshCampaignMapVisuals();
+            HudUI?.RefreshNow();
+        }
+
         public void SetMapMode(MapMode mode)
         {
             ActiveMapMode = mode;
+            ActiveView = CampaignEnumHelpers.GetViewForMapMode(mode);
+            _lastModeByView[ActiveView] = mode;
+            _mapRefreshNeeded = true;
+            RefreshCampaignMapVisuals();
+            HudUI?.RefreshNow();
+        }
+
+        public void SetSelectedEconomyGood(int goodId)
+        {
+            SelectedEconomyGoodId = goodId;
             _mapRefreshNeeded = true;
             RefreshCampaignMapVisuals();
             HudUI?.RefreshNow();

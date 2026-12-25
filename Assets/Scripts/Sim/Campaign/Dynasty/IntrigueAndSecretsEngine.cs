@@ -79,7 +79,8 @@ namespace WarGame.Campaign
             DynastyCharacter trueFather,
             Random rng,
             out DynastyCharacter child,
-            out SecretRecord bastardSecret)
+            out SecretRecord bastardSecret,
+            bool hideAsLegitimateToSpouse = false)
         {
             child = null;
             bastardSecret = null;
@@ -89,6 +90,7 @@ namespace WarGame.Campaign
             Gender cg = rng.Next(2) == 0 ? Gender.Male : Gender.Female;
             int officialFatherId = mother.spouseCharId > 0 ? mother.spouseCharId : -1;
             int houseLordId = mother.originHouseLordId > 0 ? mother.originHouseLordId : trueFather.originHouseLordId;
+            float avgBeauty = (mother.beauty + trueFather.beauty) * 0.5f;
 
             child = new DynastyCharacter
             {
@@ -103,13 +105,16 @@ namespace WarGame.Campaign
                 age = 0,
                 birthYear = state.year,
                 isAlive = true,
-                isBastard = true,
+                isBastard = !hideAsLegitimateToSpouse,
                 isLegitimized = false,
                 fertility = (float)Math.Round(0.45 + rng.NextDouble() * 0.45, 2),
+                beauty = Math.Max(15f, Math.Min(95f, avgBeauty + rng.Next(-14, 15))),
+                education = 5f,
                 motherCharId = mother.charId,
                 fatherCharId = officialFatherId,
                 trueFatherCharId = trueFather.charId
             };
+            child.ClampStats();
             mother.childCharIds.Add(child.charId);
             if (officialFatherId > 0)
             {
@@ -134,10 +139,14 @@ namespace WarGame.Campaign
             };
             state.dynasty.secrets.Add(bastardSecret);
 
-            state.dynasty.AddDrama(state, "Affair", 2,
-                $"Illegitimate Birth: {child.firstName} born to {mother.firstName}.",
-                "Whispered parentage could ignite a succession scandal if exposed.",
-                mother.charId, trueFather.charId, houseLordId);
+            state.dynasty.AddDrama(state, hideAsLegitimateToSpouse ? "Succession" : "Affair", hideAsLegitimateToSpouse ? 1 : 2,
+                hideAsLegitimateToSpouse
+                    ? $"Birth in {mother.houseName}: {child.firstName} was born!"
+                    : $"Illegitimate Birth: {child.firstName} born to {mother.firstName}.",
+                hideAsLegitimateToSpouse
+                    ? "The household celebrates the newborn (true parentage remains a whispered secret)."
+                    : "Whispered parentage could ignite a succession scandal if exposed.",
+                mother.charId, hideAsLegitimateToSpouse ? officialFatherId : trueFather.charId, houseLordId);
             return true;
         }
 
@@ -168,6 +177,11 @@ namespace WarGame.Campaign
                 case "Expose":
                     s.isDiscovered = true;
                     s.isExposed = true;
+                    if (s.kind == SecretKind.BastardParentage && s.relatedChildCharId > 0)
+                    {
+                        DynastyCharacter bast = state.dynasty.GetCharacter(s.relatedChildCharId);
+                        if (bast != null && !bast.isLegitimized) bast.isBastard = true;
+                    }
                     if (subj != null && subj.spouseCharId > 0)
                     {
                         BondAndTraitEngine.AddBondTag(state, subj.charId, subj.spouseCharId, BondType.Betrayer);
@@ -264,6 +278,46 @@ namespace WarGame.Campaign
                     reason = $"{child.firstName} has been legitimized into the noble line!";
                     return true;
 
+                case "Disown":
+                    if (s.kind != SecretKind.BastardParentage || s.relatedChildCharId <= 0)
+                    {
+                        reason = "Only illegitimate birth secrets can be disowned.";
+                        return false;
+                    }
+                    DynastyCharacter disowned = state.dynasty.GetCharacter(s.relatedChildCharId);
+                    if (disowned == null)
+                    {
+                        reason = "Child record missing.";
+                        return false;
+                    }
+                    disowned.isBastard = true;
+                    disowned.isLegitimized = false;
+                    disowned.isHeir = false;
+                    s.isDiscovered = true;
+                    s.isExposed = true;
+                    if (subj != null && subj.spouseCharId > 0)
+                    {
+                        BondAndTraitEngine.AddBondTag(state, subj.charId, subj.spouseCharId, BondType.Betrayer);
+                        BondAndTraitEngine.AdjustBond(state, subj.charId, subj.spouseCharId, dAffection: -50, dTrust: -60, dRespect: -35, dRivalry: 55);
+                    }
+                    if (part != null && actor != null && part.charId != actor.charId)
+                    {
+                        BondAndTraitEngine.AddBondTag(state, actor.charId, part.charId, BondType.Nemesis);
+                        BondAndTraitEngine.AdjustBond(state, actor.charId, part.charId, dAffection: -40, dTrust: -50, dRivalry: 60);
+                        LordState rivalLord = state.GetLord(part.originHouseLordId);
+                        if (rivalLord != null && actorLord != null && rivalLord.id != actorLord.id)
+                        {
+                            actorLord.AdjustRelation(rivalLord.id, -35);
+                            rivalLord.AdjustRelation(actorLord.id, -35);
+                        }
+                    }
+                    state.dynasty.AddDrama(state, "Affair", 3,
+                        $"{disowned.firstName} publicly disowned!",
+                        $"Parentage scandal rocked the house and sparked a bitter feud.",
+                        disowned.charId, s.partnerCharId, actorLordId);
+                    reason = $"{disowned.firstName} disowned. House feud erupted over the betrayal.";
+                    return true;
+
                 default:
                     reason = "Unknown secret action.";
                     return false;
@@ -300,8 +354,12 @@ namespace WarGame.Campaign
                 return false;
             }
 
+            HouseCouncilBonuses plotterBonus = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, plotterLordId);
+            HouseCouncilBonuses targetBonus = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, target.originHouseLordId);
             float initSecrecy = 82f + (plotter.HasTrait(CharacterTrait.Deceitful) ? 10f : 0f)
-                - (target.HasTrait(CharacterTrait.Paranoid) ? 15f : 0f);
+                + plotterBonus.plotInitialSecrecyBonus
+                - (target.HasTrait(CharacterTrait.Paranoid) ? 15f : 0f)
+                - targetBonus.intriguePts * 0.4f;
 
             plot = new IntriguePlot
             {
@@ -347,7 +405,8 @@ namespace WarGame.Campaign
             LordState plotterLord = state.GetLord(p.plotterHouseLordId);
             LordState targetLord = target != null ? state.GetLord(target.originHouseLordId) : null;
 
-            float chance = Math.Max(0.20f, Math.Min(0.95f, (p.progress * 0.65f + p.secrecy * 0.35f) / 100f));
+            float execBonus = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, p.plotterHouseLordId).plotExecuteChanceBonus;
+            float chance = Math.Max(0.20f, Math.Min(0.95f, (p.progress * 0.65f + p.secrecy * 0.35f) / 100f + execBonus));
             bool success = forceSuccess || rng.NextDouble() <= chance;
 
             p.isActive = false;
@@ -510,7 +569,10 @@ namespace WarGame.Campaign
                 {
                     SecretRecord s = state.dynasty.secrets[i];
                     if (s == null || s.isDiscovered || s.isHushed) continue;
-                    if (rng.NextDouble() < s.discoveryRisk * 0.15)
+                    float leakMult = s.ownerHouseLordId > 0
+                        ? HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, s.ownerHouseLordId).spyDefenseLeakMult
+                        : 1f;
+                    if (rng.NextDouble() < s.discoveryRisk * 0.15 * leakMult)
                     {
                         s.isDiscovered = true;
                         DynastyCharacter subj = state.dynasty.GetCharacter(s.subjectCharId);
@@ -534,8 +596,12 @@ namespace WarGame.Campaign
                     if (p == null || !p.isActive) continue;
                     DynastyCharacter plotter = state.dynasty.GetCharacter(p.plotterCharId);
                     DynastyCharacter target = state.dynasty.GetCharacter(p.targetCharId);
-                    float progGain = 1.4f + (plotter != null && plotter.HasTrait(CharacterTrait.Ambitious) ? 0.5f : 0f);
-                    float secLoss = 0.25f + (target != null && target.HasTrait(CharacterTrait.Paranoid) ? 0.45f : 0f);
+                    float progMult = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, p.plotterHouseLordId).plotProgressSpeedMult;
+                    float targetIntrigue = p.targetHouseLordId > 0
+                        ? HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, p.targetHouseLordId).intriguePts
+                        : 0f;
+                    float progGain = (1.4f + (plotter != null && plotter.HasTrait(CharacterTrait.Ambitious) ? 0.5f : 0f)) * progMult;
+                    float secLoss = 0.25f + (target != null && target.HasTrait(CharacterTrait.Paranoid) ? 0.45f : 0f) + targetIntrigue * 0.03f;
                     p.progress = Math.Min(100f, p.progress + progGain);
                     p.secrecy = Math.Max(0f, p.secrecy - secLoss);
 

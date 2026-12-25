@@ -93,12 +93,19 @@ namespace CampaignSimTests
 
                 // Dynasty, Family Tree, Bonds, Marriages/Divorce, Spouse Fiefs, Balls, Intrigue & Succession
                 DynastyTests.Register(Run, () => _world);
+                DynastyExpansionTests.Register(Run, () => _world);
 
                 // Nation Troop Specialties & Recruitment Deals
                 NationSpecialtyTests.Register(Run, () => _world);
 
                 // In-Depth Character Creation, Birthday Aging, Life Stages & Natural Death
                 CharacterCreationTests.Register(Run, () => _world);
+
+                // Campaign Map Views (Campaign / Politics / Economy), new MapModes & per-good filters
+                MapViewsTests.Register(Run, () => _world);
+
+                // House Council & Manor Improvements
+                HouseCouncilManorTests.Register(Run, () => _world);
 
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");

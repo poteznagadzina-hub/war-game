@@ -196,6 +196,7 @@ namespace CampaignSimTests
             CampaignState state = CreateFreshState(world);
             LordState player = state.GetPlayerLord();
             player.gold = 1500f;
+            HouseCouncilAndManorEngine.GetOrCreateManor(state, player.id).banquetHallLevel = 1;
 
             bool hosted = BallAndEventEngine.HostBall(state, player.id, new List<int>(), "Spring Gala", new Random(5), out BallSession session, out string msg);
             TestAssert.True(hosted, $"Ball should host: {msg}");

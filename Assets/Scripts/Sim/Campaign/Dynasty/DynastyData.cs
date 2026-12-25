@@ -33,6 +33,50 @@ namespace WarGame.Campaign
         public List<int> childCharIds = new List<int>();
         public List<int> siblingCharIds = new List<int>();
 
+        // --- Personal Stats & Attributes (synced to CharacterProfile on succession) ---
+        public float beauty = 50f;              // 0..100 attractiveness
+        public float education = 15f;           // 0..100 schooling/academic level
+        public float renown;                    // Personal renown (war, works, degrees)
+        public EducationDegree degree = EducationDegree.None;
+        public int universityKingdomId = -1;    // Kingdom whose capital university granted/hosts degree
+        public int martial = 3;                 // 1..15
+        public int stewardship = 3;             // 1..15
+        public int diplomacy = 3;               // 1..15
+        public int intrigue = 3;                // 1..15
+        public int valor = 3;                   // 1..15
+        public float attrXpMartial;
+        public float attrXpStewardship;
+        public float attrXpDiplomacy;
+        public float attrXpIntrigue;
+        public float attrXpValor;
+
+        // --- Training & Tutoring (stackable with University) ---
+        public TrainingTrack activeTrainingTrack = TrainingTrack.None;
+        public TutorTier tutorTier = TutorTier.None;
+        public bool isSelfTrained;
+        public int lastSelfTrainDay = -999;
+
+        // --- Careers (adults 16+) ---
+        public ChildCareer career = ChildCareer.None;
+        public float careerXp;
+        public int lastWorkDay = -999;
+
+        // --- Courtship & Matchmaking ---
+        public int lastCourtedDay = -999;
+        public bool isMinorSuitor;
+        public NobleRank nobleRank = NobleRank.Baron;
+
+        // --- War Companion & Wounds ---
+        public bool isWarCompanion;
+        public bool isWounded;
+        public int woundedUntilDay = -1;
+
+        // --- House Council & Local Notables ---
+        public bool isCouncilMember;
+        public int councilHouseLordId = -1;
+        public bool isLocalNotable;
+        public float monthlyStipend;
+
         public string FullName => string.IsNullOrEmpty(houseName) ? firstName : $"{firstName} of {houseName}";
 
         public bool HasTrait(CharacterTrait t)
@@ -49,6 +93,63 @@ namespace WarGame.Campaign
         {
             if (traits == null) traits = new List<CharacterTrait>();
             if (!HasTrait(t)) traits.Add(t);
+        }
+
+        public int GetAttribute(TrainingTrack track)
+        {
+            switch (track)
+            {
+                case TrainingTrack.Martial: return martial;
+                case TrainingTrack.Stewardship: return stewardship;
+                case TrainingTrack.Diplomacy: return diplomacy;
+                case TrainingTrack.Intrigue: return intrigue;
+                case TrainingTrack.Valor: return valor;
+                default: return 3;
+            }
+        }
+
+        public void ClampStats()
+        {
+            beauty = beauty < 0f ? 0f : (beauty > 100f ? 100f : beauty);
+            education = education < 0f ? 0f : (education > 100f ? 100f : education);
+            renown = renown < 0f ? 0f : renown;
+            martial = Math.Max(1, Math.Min(15, martial));
+            stewardship = Math.Max(1, Math.Min(15, stewardship));
+            diplomacy = Math.Max(1, Math.Min(15, diplomacy));
+            intrigue = Math.Max(1, Math.Min(15, intrigue));
+            valor = Math.Max(1, Math.Min(15, valor));
+        }
+
+        public void AddAttributeXp(TrainingTrack track, float amount)
+        {
+            if (amount <= 0f) return;
+            switch (track)
+            {
+                case TrainingTrack.Martial:
+                    attrXpMartial += amount;
+                    while (attrXpMartial >= 100f && martial < 15) { attrXpMartial -= 100f; martial++; }
+                    break;
+                case TrainingTrack.Stewardship:
+                    attrXpStewardship += amount;
+                    while (attrXpStewardship >= 100f && stewardship < 15) { attrXpStewardship -= 100f; stewardship++; }
+                    break;
+                case TrainingTrack.Diplomacy:
+                    attrXpDiplomacy += amount;
+                    while (attrXpDiplomacy >= 100f && diplomacy < 15) { attrXpDiplomacy -= 100f; diplomacy++; }
+                    break;
+                case TrainingTrack.Intrigue:
+                    attrXpIntrigue += amount;
+                    while (attrXpIntrigue >= 100f && intrigue < 15) { attrXpIntrigue -= 100f; intrigue++; }
+                    break;
+                case TrainingTrack.Valor:
+                    attrXpValor += amount;
+                    while (attrXpValor >= 100f && valor < 15) { attrXpValor -= 100f; valor++; }
+                    break;
+                case TrainingTrack.Scholarship:
+                    education = Math.Min(100f, education + amount * 0.25f);
+                    break;
+            }
+            ClampStats();
         }
     }
 
@@ -220,6 +321,120 @@ namespace WarGame.Campaign
         public string details;
     }
 
+    [Serializable]
+    public class PregnancyRecord
+    {
+        public int pregnancyId;
+        public int motherCharId = -1;
+        public int officialFatherCharId = -1;
+        public int trueFatherCharId = -1;
+        public bool isAffair;
+        public int conceivedDay;
+        public int daysElapsed;
+        public int gestationDays = 270;
+        public PregnancyStatus status = PregnancyStatus.Conceived;
+        public bool revealed;
+        public bool trimesterEventFired;
+        public bool lateEventFired;
+        public int newbornCharId = -1;
+        public int secretId = -1;
+    }
+
+    [Serializable]
+    public class UniversityEnrollment
+    {
+        public int enrollmentId;
+        public int studentCharId = -1;
+        public int universityKingdomId = -1;
+        public UniversityField field;
+        public int startDay;
+        public int daysCompleted;
+        public int durationDays = 360;
+        public float tuitionPaid;
+        public bool isActive = true;
+        public bool isGraduated;
+    }
+
+    [Serializable]
+    public class PublishedWorkRecord
+    {
+        public int workId;
+        public int authorCharId = -1;
+        public int houseLordId = -1;
+        public ChildCareer career;
+        public string title;
+        public string qualityLabel; // Minor, Notable, Masterpiece
+        public float qualityScore;  // 0..100
+        public float renownAwarded;
+        public float goldAwarded;
+        public string kingdomBuff;
+        public int publishedDay;
+        public string dateString;
+    }
+
+    [Serializable]
+    public class LocalNotableCandidate
+    {
+        public int candidateId;
+        public string firstName;
+        public string epithet;
+        public Gender gender;
+        public int age = 32;
+        public int martial = 4;
+        public int stewardship = 4;
+        public int diplomacy = 4;
+        public int intrigue = 4;
+        public int valor = 4;
+        public float education = 34f;
+        public float beauty = 48f;
+        public float monthlyStipend = 16f;
+        public CharacterTrait traitA;
+        public bool hasTraitB;
+        public CharacterTrait traitB;
+    }
+
+    [Serializable]
+    public class HouseManorState
+    {
+        public int houseLordId = -1;
+        public int seatFiefId = -1;
+        public int councilRoomLevel = 1;
+        public int libraryLevel;
+        public int banquetHallLevel;
+
+        public bool hasActiveUpgrade;
+        public ManorWingType upgradingWing;
+        public int upgradeTargetLevel;
+        public int upgradeDaysRemaining;
+        public int upgradeTotalDays;
+
+        public int lastNotableRefreshYear = -1;
+        public List<int> councilMemberCharIds = new List<int>();
+        public List<LocalNotableCandidate> notablePool = new List<LocalNotableCandidate>();
+
+        public int GetWingLevel(ManorWingType wing)
+        {
+            switch (wing)
+            {
+                case ManorWingType.CouncilRoom: return councilRoomLevel;
+                case ManorWingType.Library: return libraryLevel;
+                case ManorWingType.BanquetHall: return banquetHallLevel;
+                default: return 0;
+            }
+        }
+
+        public void SetWingLevel(ManorWingType wing, int level)
+        {
+            int clamped = Math.Max(wing == ManorWingType.CouncilRoom ? 1 : 0, Math.Min(ManorAndCouncilCatalog.MaxWingLevel, level));
+            switch (wing)
+            {
+                case ManorWingType.CouncilRoom: councilRoomLevel = clamped; break;
+                case ManorWingType.Library: libraryLevel = clamped; break;
+                case ManorWingType.BanquetHall: banquetHallLevel = clamped; break;
+            }
+        }
+    }
+
     /// <summary>
     /// Root serializable state for the Dynasty, Family Tree, Relationships & Court Drama system.
     /// 100% flat JsonUtility-compatible (no Dictionaries or jagged arrays in serialized fields).
@@ -240,10 +455,17 @@ namespace WarGame.Campaign
         public bool hasActiveBall;
         public BallSession activeBall = new BallSession();
         public List<DramaEventEntry> dramaLog = new List<DramaEventEntry>();
+        public List<PregnancyRecord> pregnancies = new List<PregnancyRecord>();
+        public List<UniversityEnrollment> enrollments = new List<UniversityEnrollment>();
+        public List<PublishedWorkRecord> publishedWorks = new List<PublishedWorkRecord>();
+        public List<HouseManorState> manors = new List<HouseManorState>();
+        public int lastSpendTimeDay = -999;
 
         [NonSerialized] private Dictionary<int, DynastyCharacter> _charById;
         [NonSerialized] private Dictionary<int, DynastyCharacter> _headByLordId;
+        [NonSerialized] private Dictionary<int, HouseManorState> _manorByLordId;
         [NonSerialized] private int _cachedCharCount = -1;
+        [NonSerialized] private int _cachedManorCount = -1;
 
         public void RebuildCaches()
         {
@@ -254,9 +476,14 @@ namespace WarGame.Campaign
             if (plots == null) plots = new List<IntriguePlot>();
             if (activeBall == null) activeBall = new BallSession();
             if (dramaLog == null) dramaLog = new List<DramaEventEntry>();
+            if (pregnancies == null) pregnancies = new List<PregnancyRecord>();
+            if (enrollments == null) enrollments = new List<UniversityEnrollment>();
+            if (publishedWorks == null) publishedWorks = new List<PublishedWorkRecord>();
+            if (manors == null) manors = new List<HouseManorState>();
 
             _charById = new Dictionary<int, DynastyCharacter>(characters.Count + 8);
             _headByLordId = new Dictionary<int, DynastyCharacter>(64);
+            _manorByLordId = new Dictionary<int, HouseManorState>(manors.Count + 8);
 
             for (int i = 0; i < characters.Count; i++)
             {
@@ -268,14 +495,46 @@ namespace WarGame.Campaign
                     _headByLordId[c.lordId] = c;
                 }
             }
+
+            for (int i = 0; i < manors.Count; i++)
+            {
+                HouseManorState m = manors[i];
+                if (m == null) continue;
+                if (m.councilMemberCharIds == null) m.councilMemberCharIds = new List<int>();
+                if (m.notablePool == null) m.notablePool = new List<LocalNotableCandidate>();
+                if (m.houseLordId > 0) _manorByLordId[m.houseLordId] = m;
+            }
+
             _cachedCharCount = characters.Count;
+            _cachedManorCount = manors.Count;
         }
 
         public void InvalidateCaches()
         {
             _charById = null;
             _headByLordId = null;
+            _manorByLordId = null;
             _cachedCharCount = -1;
+            _cachedManorCount = -1;
+        }
+
+        public HouseManorState GetManor(int houseLordId)
+        {
+            if (houseLordId <= 0 || manors == null) return null;
+            if (_manorByLordId == null || _cachedManorCount != manors.Count)
+                RebuildCaches();
+            if (_manorByLordId.TryGetValue(houseLordId, out HouseManorState m) && m != null && m.houseLordId == houseLordId)
+                return m;
+
+            for (int i = 0; i < manors.Count; i++)
+            {
+                if (manors[i] != null && manors[i].houseLordId == houseLordId)
+                {
+                    _manorByLordId[houseLordId] = manors[i];
+                    return manors[i];
+                }
+            }
+            return null;
         }
 
         public DynastyCharacter GetCharacter(int charId)

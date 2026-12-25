@@ -459,6 +459,7 @@ namespace WarGame.Campaign
             fief.loyalty = Math.Max(0f, fief.loyalty - PlunderLoyaltyPenalty);
             fief.prosperity = Math.Max(0f, fief.prosperity - PlunderProsperityPenalty);
             fief.AddWarContribution(lord.id, 10f);
+            HouseCouncilAndManorEngine.ApplyManorSackDamage(state, fiefId);
 
             CongiaFiefDef fDef = world != null ? world.GetFief(fiefId) : null;
             string fName = fDef != null ? fDef.DisplayName : $"Fief #{fiefId}";

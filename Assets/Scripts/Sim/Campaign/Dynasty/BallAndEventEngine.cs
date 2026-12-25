@@ -42,11 +42,28 @@ namespace WarGame.Campaign
                 return false;
             }
 
+            if (!HouseCouncilAndManorEngine.IsManorActive(state, hostLordId, out string manorStatus))
+            {
+                reason = $"Cannot host a court ball: {manorStatus}.";
+                return false;
+            }
+
+            int banquetLv = HouseCouncilAndManorEngine.GetActiveBanquetHallLevel(state, hostLordId);
+            if (banquetLv < 1)
+            {
+                reason = "Build Banquet Hall Lv 1 in your House Manor to host Court Balls & Ballets.";
+                return false;
+            }
+
+            BallThemeDef themeDef = ManorAndCouncilCatalog.ResolveBallTheme(banquetLv, theme);
+            int maxInvited = ManorAndCouncilCatalog.GetBallMaxInvitedHouses(banquetLv);
+            float impMult = ManorAndCouncilCatalog.GetBallImpressionMult(banquetLv) + themeDef.bonusImpressionPct;
+
             var invitedHouses = new List<int>();
             var invitedChars = new List<int>();
             if (invitedHouseLordIds != null)
             {
-                for (int i = 0; i < invitedHouseLordIds.Count; i++)
+                for (int i = 0; i < invitedHouseLordIds.Count && invitedHouses.Count < maxInvited; i++)
                 {
                     int hid = invitedHouseLordIds[i];
                     if (hid <= 0 || hid == hostLordId || invitedHouses.Contains(hid)) continue;
@@ -57,10 +74,10 @@ namespace WarGame.Campaign
                 }
             }
 
-            // If caller passed empty list, invite up to 6 fellow houses automatically
+            // If caller passed empty list, invite up to maxInvited fellow houses automatically
             if (invitedHouses.Count == 0 && state.lords != null)
             {
-                for (int i = 0; i < state.lords.Count && invitedHouses.Count < 6; i++)
+                for (int i = 0; i < state.lords.Count && invitedHouses.Count < maxInvited; i++)
                 {
                     LordState l = state.lords[i];
                     if (l == null || l.id == hostLordId) continue;
@@ -71,22 +88,22 @@ namespace WarGame.Campaign
                 }
             }
 
-            float cost = BaseBallCost + invitedHouses.Count * CostPerHouse;
+            float cost = Math.Max(BaseBallCost, themeDef.costGold) + invitedHouses.Count * CostPerHouse;
             if (hostLord.gold < cost)
             {
-                reason = $"Hosting this ball requires {cost:0} uncia (have {hostLord.gold:0}).";
+                reason = $"Hosting this {themeDef.name} requires {cost:0} uncia (have {hostLord.gold:0}).";
                 return false;
             }
 
             hostLord.gold -= cost;
-            hostLord.renown += 4f + invitedHouses.Count * 0.5f;
+            hostLord.renown += (4f + invitedHouses.Count * 0.5f + themeDef.bonusRenown) * impMult;
 
             session = new BallSession
             {
                 ballId = state.AllocateId(),
                 hostLordId = hostLordId,
                 hostCharId = hostChar.charId,
-                theme = string.IsNullOrWhiteSpace(theme) ? "Grand Court Ball" : theme.Trim(),
+                theme = themeDef.name,
                 dayHosted = state.totalDays,
                 round = 1,
                 maxRounds = 3,
@@ -94,16 +111,16 @@ namespace WarGame.Campaign
                 costGold = cost,
                 invitedHouseLordIds = invitedHouses,
                 invitedCharIds = invitedChars,
-                lastOutcome = "Music fills the grand hall. Choose how to shape the evening."
+                lastOutcome = $"Music fills the Banquet Hall (Lv {banquetLv}, +{Math.Round((impMult - 1f) * 100f)}% impressions). Choose how to shape the evening."
             };
 
             GenerateRoundChoices(state, session, rng ?? new Random(state.seed + state.totalDays + session.ballId));
 
             state.dynasty.activeBall = session;
             state.dynasty.hasActiveBall = true;
-            state.dynasty.AddDrama(state, "Ball", 1,
+            state.dynasty.AddDrama(state, "Ball", banquetLv >= 6 ? 2 : 1,
                 $"{hostChar.FullName} hosted the {session.theme}.",
-                $"{invitedHouses.Count} noble house(s) attended (cost {cost:0} uncia).",
+                $"{invitedHouses.Count} noble house(s) attended (cost {cost:0} uncia, +{Math.Round((impMult - 1f) * 100f)}% impressions).",
                 hostChar.charId, -1, hostLordId);
 
             reason = $"Hosted {session.theme} with {invitedHouses.Count} guest houses!";
@@ -232,6 +249,10 @@ namespace WarGame.Campaign
             }
 
             float charisma = skills != null ? skills.GetCharismaAcceptanceBonus() : 0f;
+            int hostBanquetLv = HouseCouncilAndManorEngine.GetActiveBanquetHallLevel(state, session.hostLordId);
+            BallThemeDef themeDef = ManorAndCouncilCatalog.ResolveBallTheme(hostBanquetLv, session.theme);
+            float impMult = ManorAndCouncilCatalog.GetBallImpressionMult(hostBanquetLv) + themeDef.bonusImpressionPct;
+            int ScalePos(int v) => Math.Max(v, (int)Math.Round(v * impMult));
             double roll = rng.NextDouble();
 
             switch (choice.action)
@@ -242,7 +263,9 @@ namespace WarGame.Campaign
                         - (target.HasTrait(CharacterTrait.Chaste) ? 0.25f : 0f) + charisma * 0.4f;
                     if (roll <= 0.55f + flirtMod)
                     {
-                        BondAndTraitEngine.AdjustBond(state, actor.charId, target.charId, dAffection: 22, dTrust: 6, dRivalry: -8, skills: skills);
+                        int aff = ScalePos(22);
+                        int tru = ScalePos(6);
+                        BondAndTraitEngine.AdjustBond(state, actor.charId, target.charId, dAffection: aff, dTrust: tru, dRivalry: -8, skills: skills);
                         if ((actor.spouseCharId > 0 || target.spouseCharId > 0) && roll < 0.35f)
                         {
                             IntrigueAndSecretsEngine.StartAffair(state, actor.charId, target.charId, rng, out _, out string affMsg);
@@ -250,7 +273,7 @@ namespace WarGame.Campaign
                         }
                         else
                         {
-                            outcomeText = $"Your dance with {target.FullName} captivated the court (+22 Affection).";
+                            outcomeText = $"Your dance with {target.FullName} captivated the court (+{aff} Affection).";
                         }
                     }
                     else
@@ -261,9 +284,10 @@ namespace WarGame.Campaign
                     break;
 
                 case BallChoiceAction.Toast:
-                    BondAndTraitEngine.AdjustBond(state, actor.charId, target.charId, dAffection: 12, dTrust: 16, dRespect: 14, dRivalry: -10, skills: skills);
-                    if (actorLord != null) actorLord.influence += 4f;
-                    outcomeText = $"Your eloquent toast honored {target.houseName} (+Trust, +Respect, +4 Influence).";
+                    float infGain = (float)Math.Round(4f * impMult, 1);
+                    BondAndTraitEngine.AdjustBond(state, actor.charId, target.charId, dAffection: ScalePos(12), dTrust: ScalePos(16), dRespect: ScalePos(14), dRivalry: -10, skills: skills);
+                    if (actorLord != null) actorLord.influence += infGain;
+                    outcomeText = $"Your eloquent toast honored {target.houseName} (+Trust, +Respect, +{infGain:0.#} Influence).";
                     break;
 
                 case BallChoiceAction.Slander:
@@ -283,9 +307,10 @@ namespace WarGame.Campaign
                     break;
 
                 case BallChoiceAction.BrokerBetrothal:
-                    BondAndTraitEngine.AdjustBond(state, actor.charId, target.charId, dAffection: 10, dTrust: 14, dRespect: 12, skills: skills);
-                    if (actorLord != null) actorLord.influence += 3f;
-                    outcomeText = $"{target.houseName} welcomed talks of future kinship (+Trust, +Respect, ready for Marriage proposal).";
+                    float bInf = (float)Math.Round(3f * impMult, 1);
+                    BondAndTraitEngine.AdjustBond(state, actor.charId, target.charId, dAffection: ScalePos(10), dTrust: ScalePos(14), dRespect: ScalePos(12), skills: skills);
+                    if (actorLord != null) actorLord.influence += bInf;
+                    outcomeText = $"{target.houseName} welcomed talks of future kinship (+Trust, +Respect, +{bInf:0.#} Inf, ready for Marriage proposal).";
                     break;
 
                 case BallChoiceAction.UncoverRumor:
@@ -316,9 +341,10 @@ namespace WarGame.Campaign
                 case BallChoiceAction.ChallengeDuel:
                     if (roll <= 0.55f + (actor.HasTrait(CharacterTrait.Honorable) ? 0.12f : 0f))
                     {
-                        BondAndTraitEngine.AdjustBond(state, actor.charId, target.charId, dRespect: 20, dFear: 22, dRivalry: 18, skills: skills);
-                        if (actorLord != null) actorLord.renown += 6f;
-                        outcomeText = $"You bested {target.FullName} in the courtyard duel! (+Respect, +Fear, +6 Renown).";
+                        float dRen = (float)Math.Round(6f * impMult, 1);
+                        BondAndTraitEngine.AdjustBond(state, actor.charId, target.charId, dRespect: ScalePos(20), dFear: 22, dRivalry: 18, skills: skills);
+                        if (actorLord != null) actorLord.renown += dRen;
+                        outcomeText = $"You bested {target.FullName} in the courtyard duel! (+Respect, +Fear, +{dRen:0.#} Renown).";
                     }
                     else
                     {

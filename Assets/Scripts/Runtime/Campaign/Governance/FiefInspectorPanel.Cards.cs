@@ -711,5 +711,46 @@ namespace WarGame.Campaign
                 _bodyFont, FontStyle.Normal);
         }
 
+        private void BuildCapitalUniversityCard(CampaignState state, FiefState fief, LordState player)
+        {
+            if (state == null || fief == null) return;
+            if (!UniversityCatalog.IsUniversityCapital(state, fief.fiefId, out CapitalUniversityDef uni)) return;
+
+            bool accessible = UniversityAndTrainingEngine.CanAccessUniversity(
+                state, player != null ? player.kingdomId : 0, uni.kingdomId, out float tuition, out string accMsg);
+
+            int enrolledCount = 0;
+            if (state.dynasty?.enrollments != null)
+            {
+                for (int i = 0; i < state.dynasty.enrollments.Count; i++)
+                {
+                    UniversityEnrollment e = state.dynasty.enrollments[i];
+                    if (e != null && e.isActive && !e.isGraduated && e.universityKingdomId == uni.kingdomId)
+                        enrolledCount++;
+                }
+            }
+
+            RectTransform card = CreateSectionCard("CapitalUniversityCard", 88f);
+            BloodlinesUIHelper.CreateText(card, "Hdr", uni.universityName, 14,
+                TextAnchor.MiddleLeft, BloodlinesUIHelper.GoldAccent,
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, -24f), new Vector2(-10f, -4f),
+                _bodyFont, FontStyle.Bold);
+
+            string col = accessible ? "#8CD97A" : "#F05A4A";
+            string info = $"<b>Specialty:</b> {uni.specialtyTitle}\n" +
+                          $"<size=11><color={col}>{accMsg}</color>" +
+                          (accessible ? $"  •  Tuition: {tuition:0}u" : "") +
+                          $"  •  Enrolled: {enrolledCount}</size>";
+            BloodlinesUIHelper.CreateText(card, "Body", info, 11, TextAnchor.UpperLeft,
+                BloodlinesUIHelper.MainWhite,
+                new Vector2(0f, 0f), new Vector2(0.70f, 1f), new Vector2(10f, 8f), new Vector2(-4f, -26f),
+                _bodyFont, FontStyle.Normal);
+
+            BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
+            BloodlinesUIHelper.CreateButton(card, "OpenUniBtn", "Education Tab", 11, _bodyFont, b1, _white, accessible,
+                new Vector2(0.72f, 0.16f), new Vector2(0.97f, 0.66f), Vector2.zero, Vector2.zero,
+                () => _manager?.OpenDynastyModal((int)DynastyTab.Education));
+        }
+
     }
 }

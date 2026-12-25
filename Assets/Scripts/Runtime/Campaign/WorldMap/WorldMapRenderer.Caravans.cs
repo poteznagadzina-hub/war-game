@@ -16,7 +16,7 @@ namespace WarGame.Campaign
             }
 
             EconomyState econ = state?.economy;
-            if (econ == null || econ.caravans == null)
+            if (_lastActiveView != CampaignMapView.Economy || econ == null || econ.caravans == null)
             {
                 for (int i = 0; i < _caravanPool.Count; i++)
                     if (_caravanPool[i] != null) _caravanPool[i].gameObject.SetActive(false);

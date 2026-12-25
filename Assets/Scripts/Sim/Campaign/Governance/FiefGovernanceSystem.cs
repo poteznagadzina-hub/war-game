@@ -160,7 +160,8 @@ namespace WarGame.Campaign
             float siegePenalty = isBesieged ? 0.45f : 1.0f;
 
             float stewardTaxMult = CharacterSystem.GetStewardshipTaxMultiplier(owner);
-            econ.taxIncome = (baseEconomic + b.taxBonusFlat) * (1f + b.taxBonusPct) * taxRateMult * loyaltyEff * siegePenalty * stewardTaxMult;
+            float councilStewMult = owner != null ? HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, owner.id).taxAndTradeIncomeMult : 1f;
+            econ.taxIncome = (baseEconomic + b.taxBonusFlat) * (1f + b.taxBonusPct) * taxRateMult * loyaltyEff * siegePenalty * stewardTaxMult * councilStewMult;
 
             // 2. Trade Income (scales with local goods, roads, water access, MarketHall/HarborWharf, and realm trade openness)
             int localGoodsCount = (fDef != null && fDef.localGoodIds != null) ? fDef.localGoodIds.Length : 0;
@@ -176,7 +177,7 @@ namespace WarGame.Campaign
             float navalMult = (hasNaval && fief.HasBuilding(BuildingType.HarborWharf)) ? 0.20f : 0f;
             float republicMult = isMerchantRepublic ? 1.20f : 1.0f;
 
-            econ.tradeIncome = baseTrade * (1f + b.tradeBonusPct + navalMult) * tradeOpenness * republicMult * siegePenalty;
+            econ.tradeIncome = baseTrade * (1f + b.tradeBonusPct + navalMult) * tradeOpenness * republicMult * siegePenalty * councilStewMult;
 
             // 3. Charter Income (active charters sourced from this fief, net of effective tariff/embargo)
             float charterSum = 0f;
@@ -294,6 +295,7 @@ namespace WarGame.Campaign
                         float dailyGain = Math.Max(2f, f.maxGarrison / 60f);
                         if (foodLords.Contains(f.ownerLordId))
                             dailyGain *= 1.25f;
+                        dailyGain *= HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, f.ownerLordId).garrisonRegenMult;
                         int add = Math.Max(1, (int)Math.Round(dailyGain));
                         f.garrisonStrength = Math.Min(f.maxGarrison, f.garrisonStrength + add);
                     }
@@ -340,7 +342,8 @@ namespace WarGame.Campaign
 
                     if (lord.army.morale < 100)
                     {
-                        int moraleGain = Math.Max(1, (int)Math.Round(2f * CharacterSystem.GetMartialMoraleMultiplier(lord)));
+                        float councilMorale = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, lord.id).stationedMoraleRecoveryBonus;
+                        int moraleGain = Math.Max(1, (int)Math.Round(2f * CharacterSystem.GetMartialMoraleMultiplier(lord) + councilMorale));
                         lord.army.morale = Math.Min(100, lord.army.morale + moraleGain);
                     }
 

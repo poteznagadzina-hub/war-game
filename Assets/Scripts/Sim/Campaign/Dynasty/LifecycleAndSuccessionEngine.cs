@@ -64,7 +64,7 @@ namespace WarGame.Campaign
                 }
             }
 
-            // 3. Married births (snapshot count so new children don't mutate iteration)
+            // 3. Married conceptions (9-month pregnancy via PregnancyEngine)
             if (state.dynasty.marriages != null)
             {
                 for (int i = 0; i < state.dynasty.marriages.Count; i++)
@@ -78,22 +78,18 @@ namespace WarGame.Campaign
                     DynastyCharacter mother = a.gender == Gender.Female ? a : (b.gender == Gender.Female ? b : null);
                     DynastyCharacter father = a.gender == Gender.Male ? a : (b.gender == Gender.Male ? b : null);
                     if (mother == null || father == null) continue;
-                    if (mother.age < 18 || mother.age > 42 || father.age < 18 || mother.childCharIds.Count >= 6) continue;
+                    if (mother.age < 18 || mother.age > 45 || father.age < 18) continue;
+                    if (PregnancyEngine.GetActivePregnancy(state, mother.charId) != null) continue;
 
-                    float chance = (mother.fertility + father.fertility) * 0.14f;
-                    if (mother.HasTrait(CharacterTrait.Fertile) || father.HasTrait(CharacterTrait.Fertile)) chance += 0.10f;
-                    if (mother.HasTrait(CharacterTrait.Lustful) || father.HasTrait(CharacterTrait.Lustful)) chance += 0.05f;
-                    if (mother.HasTrait(CharacterTrait.Chaste) && father.HasTrait(CharacterTrait.Chaste)) chance *= 0.6f;
-                    if (mother.HasTrait(CharacterTrait.Barren) || father.HasTrait(CharacterTrait.Barren)) chance = 0.01f;
-
+                    float chance = PregnancyEngine.ComputeConceptionChance(mother, father, isActiveAttempt: false);
                     if (rng.NextDouble() < chance)
                     {
-                        SpawnLegitimateChild(state, mother, father, rng);
+                        PregnancyEngine.StartPregnancy(state, mother, father, isAffair: false, rng, out _, out _);
                     }
                 }
             }
 
-            // 4. Affair illegitimate births
+            // 4. Affair illegitimate conceptions (hidden paternity until discovered)
             if (state.dynasty.bonds != null)
             {
                 for (int i = 0; i < state.dynasty.bonds.Count; i++)
@@ -107,10 +103,11 @@ namespace WarGame.Campaign
 
                     DynastyCharacter mother = ca.gender == Gender.Female ? ca : cb;
                     DynastyCharacter father = ca.gender == Gender.Male ? ca : cb;
-                    if (mother.age < 18 || mother.age > 42 || mother.childCharIds.Count >= 6) continue;
+                    if (mother.age < 18 || mother.age > 45) continue;
+                    if (PregnancyEngine.GetActivePregnancy(state, mother.charId) != null) continue;
                     if (rng.NextDouble() < 0.09f)
                     {
-                        IntrigueAndSecretsEngine.SpawnAffairChild(state, mother, father, rng, out _, out _);
+                        PregnancyEngine.StartPregnancy(state, mother, father, isAffair: true, rng, out _, out _);
                     }
                 }
             }
@@ -120,6 +117,78 @@ namespace WarGame.Campaign
             {
                 KillCharacter(state, toDie[i], "passed away of natural causes", rng);
             }
+        }
+
+        public static bool DesignateHeir(
+            CampaignState state,
+            int houseLordId,
+            int childCharId,
+            out string reason)
+        {
+            reason = null;
+            if (state?.dynasty == null || houseLordId <= 0)
+            {
+                reason = "Dynasty state unavailable.";
+                return false;
+            }
+            DynastyCharacter head = state.dynasty.GetHouseHead(houseLordId);
+            DynastyCharacter chosen = state.dynasty.GetCharacter(childCharId);
+            if (head == null || chosen == null || !chosen.isAlive)
+            {
+                reason = "Invalid heir candidate.";
+                return false;
+            }
+            if (chosen.charId == head.charId)
+            {
+                reason = "The current head of house cannot be their own heir.";
+                return false;
+            }
+            bool isOwnChild = head.childCharIds != null && head.childCharIds.Contains(chosen.charId);
+            if (chosen.originHouseLordId != houseLordId && !isOwnChild)
+            {
+                reason = $"{chosen.FullName} does not belong to your house.";
+                return false;
+            }
+
+            // Find & disinherit previous heir
+            DynastyCharacter prevHeir = null;
+            for (int i = 0; i < state.dynasty.characters.Count; i++)
+            {
+                DynastyCharacter c = state.dynasty.characters[i];
+                if (c != null && c.isAlive && c.isHeir && c.originHouseLordId == houseLordId && c.charId != chosen.charId)
+                {
+                    prevHeir = c;
+                    c.isHeir = false;
+                }
+            }
+
+            if (prevHeir != null)
+            {
+                BondAndTraitEngine.AdjustBond(state, head.charId, prevHeir.charId, dAffection: -22, dTrust: -28, dRespect: -18, dRivalry: 28, syncLordRelation: false);
+            }
+
+            chosen.isHeir = true;
+            chosen.originHouseLordId = houseLordId;
+
+            string penaltyNote = string.Empty;
+            if (chosen.isBastard && !chosen.isLegitimized)
+            {
+                LordState houseLord = state.GetLord(houseLordId);
+                if (houseLord != null)
+                {
+                    houseLord.influence = Math.Max(0f, houseLord.influence - 15f);
+                    houseLord.renown = Math.Max(0f, houseLord.renown - 6f);
+                }
+                penaltyNote = " Unlegitimized bastard heir caused a court scandal (-15 Influence, -6 Renown).";
+            }
+
+            BondAndTraitEngine.AdjustBond(state, head.charId, chosen.charId, dAffection: 15, dTrust: 12, dRespect: 15, syncLordRelation: false);
+            state.dynasty.AddDrama(state, "Succession", chosen.isBastard && !chosen.isLegitimized ? 3 : 2,
+                $"{chosen.firstName} designated as heir of {head.houseName}.",
+                (prevHeir != null ? $"Disinherited {prevHeir.firstName}. " : "") + penaltyNote,
+                chosen.charId, prevHeir?.charId ?? -1, houseLordId);
+            reason = $"{chosen.firstName} named heir!" + penaltyNote;
+            return true;
         }
 
         public static DynastyCharacter SpawnLegitimateChild(
@@ -134,6 +203,7 @@ namespace WarGame.Campaign
             string houseName = father.lordId > 0 ? father.houseName : (mother.lordId > 0 ? mother.houseName : father.houseName);
             string bannerHex = father.lordId > 0 ? father.bannerColorHex : mother.bannerColorHex;
 
+            float avgBeauty = (mother.beauty + father.beauty) * 0.5f;
             var child = new DynastyCharacter
             {
                 charId = state.AllocateId(),
@@ -148,9 +218,17 @@ namespace WarGame.Campaign
                 birthYear = state.year,
                 isAlive = true,
                 fertility = (float)Math.Round(0.4 + rng.NextDouble() * 0.5, 2),
+                beauty = Math.Max(15f, Math.Min(95f, avgBeauty + rng.Next(-14, 15))),
+                education = 5f,
+                martial = Math.Max(1, Math.Min(6, (mother.martial + father.martial) / 4 + 1)),
+                stewardship = Math.Max(1, Math.Min(6, (mother.stewardship + father.stewardship) / 4 + 1)),
+                diplomacy = Math.Max(1, Math.Min(6, (mother.diplomacy + father.diplomacy) / 4 + 1)),
+                intrigue = Math.Max(1, Math.Min(6, (mother.intrigue + father.intrigue) / 4 + 1)),
+                valor = Math.Max(1, Math.Min(6, (mother.valor + father.valor) / 4 + 1)),
                 fatherCharId = father.charId,
                 motherCharId = mother.charId
             };
+            child.ClampStats();
 
             // Mark as heir if house currently has no living legitimate heir
             if (!HasLivingHeir(state, houseLordId))
@@ -193,6 +271,10 @@ namespace WarGame.Campaign
 
             int inheritedLordId = victim.lordId;
             victim.lordId = -1;
+            if (victim.isCouncilMember)
+            {
+                HouseCouncilAndManorEngine.DismissCouncilMember(state, victim.councilHouseLordId, victim.charId);
+            }
 
             state.dynasty.AddDrama(state, "Succession", inheritedLordId > 0 ? 3 : 1,
                 $"Death of {victim.FullName} (age {victim.age})",
@@ -220,6 +302,10 @@ namespace WarGame.Campaign
                 return null;
             }
 
+            if (heir.isCouncilMember)
+            {
+                HouseCouncilAndManorEngine.DismissCouncilMember(state, heir.councilHouseLordId, heir.charId);
+            }
             heir.lordId = lordId;
             heir.isHeir = false;
             heir.originHouseLordId = lordId;
@@ -227,6 +313,7 @@ namespace WarGame.Campaign
             {
                 lord.name = heir.firstName;
                 if (!string.IsNullOrEmpty(heir.houseName)) lord.houseName = heir.houseName;
+                CharacterSystem.SyncDynastyStatsToProfile(state, heir, lord);
             }
 
             // Pick next heir in line

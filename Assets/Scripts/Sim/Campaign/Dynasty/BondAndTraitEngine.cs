@@ -52,6 +52,15 @@ namespace WarGame.Campaign
 
             DynastyCharacter a = state.dynasty.GetCharacter(charAId);
             DynastyCharacter b = state.dynasty.GetCharacter(charBId);
+            if (dAffection > 0 || dTrust > 0 || dRespect > 0)
+            {
+                float councilDip = 1f;
+                if (a != null && a.originHouseLordId > 0)
+                    councilDip = Math.Max(councilDip, HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, a.originHouseLordId).bondAndLobbyGainMult);
+                if (b != null && b.originHouseLordId > 0 && (a == null || b.originHouseLordId != a.originHouseLordId))
+                    councilDip = Math.Max(councilDip, HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, b.originHouseLordId).bondAndLobbyGainMult);
+                posMult *= councilDip;
+            }
             if (a != null && b != null)
             {
                 if (dAffection > 0 && (a.HasTrait(CharacterTrait.Charismatic) || b.HasTrait(CharacterTrait.Charismatic)))

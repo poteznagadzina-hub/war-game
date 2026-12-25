@@ -48,7 +48,7 @@ namespace WarGame.Campaign
         private void UpdateSettlementTints(CampaignState state, MapMode mode)
         {
             int playerLordId = state != null ? state.playerLordId : -1;
-            bool showMarketRings = (mode == MapMode.TradeProsperity);
+            bool showMarketRings = (_lastActiveView == CampaignMapView.Economy || mode == MapMode.TradeProsperity);
 
             for (int i = 0; i < _settlementMarkers.Count; i++)
             {
@@ -79,7 +79,8 @@ namespace WarGame.Campaign
         private void UpdateSiegeBadges(CampaignState state)
         {
             int used = 0;
-            if (state != null && state.fiefs != null && _world != null)
+            bool hideSieges = (_lastActiveView == CampaignMapView.Economy);
+            if (!hideSieges && state != null && state.fiefs != null && _world != null)
             {
                 for (int i = 0; i < state.fiefs.Count && used < _siegePool.Count; i++)
                 {
@@ -100,6 +101,7 @@ namespace WarGame.Campaign
             {
                 float zRef = _lastLodZoom > 0f ? _lastLodZoom : (Camera.main != null ? Camera.main.orthographicSize : 28f);
                 float siegeScale = Mathf.Lerp(0.85f, 2.20f, Mathf.InverseLerp(6f, 56f, zRef));
+                if (_lastActiveView == CampaignMapView.Politics) siegeScale *= 0.72f;
                 for (int i = 0; i < used; i++)
                 {
                     _siegePool[i].tr.localScale = new Vector3(siegeScale, siegeScale, 1f);
@@ -195,13 +197,21 @@ namespace WarGame.Campaign
                 Color bannerColor = (mode == MapMode.FiefOwnership || lord.isPlayer)
                     ? GetCachedLordColor(lord.id, lord.kingdomId)
                     : GetCachedKingdomColor(lord.kingdomId);
+                float aiAlpha = 1f;
+                float viewScaleMult = 1f;
+                if (!lord.isPlayer)
+                {
+                    if (_lastActiveView == CampaignMapView.Politics) { aiAlpha = 0.42f; viewScaleMult = 0.85f; }
+                    else if (_lastActiveView == CampaignMapView.Economy) { aiAlpha = 0.25f; viewScaleMult = 0.75f; }
+                }
+                bannerColor.a = aiAlpha;
                 slot.shield.color = bannerColor;
 
-                bool showRim = lord.isPlayer || lord.isRuler;
+                bool showRim = (lord.isPlayer || lord.isRuler) && (_lastActiveView == CampaignMapView.Campaign || lord.isPlayer);
                 slot.rim.enabled = showRim;
                 if (showRim)
                 {
-                    slot.rim.color = lord.isPlayer ? GoldHighlight : new Color(0.92f, 0.85f, 0.65f, 0.85f);
+                    slot.rim.color = lord.isPlayer ? GoldHighlight : new Color(0.92f, 0.85f, 0.65f, 0.85f * aiAlpha);
                 }
 
                 int baseOrder = lord.isPlayer ? 24 : 18;
@@ -210,9 +220,9 @@ namespace WarGame.Campaign
                 slot.icon.sortingOrder = baseOrder + 2;
                 slot.countRenderer.sortingOrder = baseOrder + 3;
 
-                float s = lord.isPlayer ? playerScale : aiScale;
+                float s = (lord.isPlayer ? playerScale : aiScale) * viewScaleMult;
                 slot.tr.localScale = new Vector3(s, s, 1f);
-                slot.countRenderer.enabled = lord.isPlayer || showAiCount;
+                slot.countRenderer.enabled = lord.isPlayer || (showAiCount && _lastActiveView == CampaignMapView.Campaign);
 
                 // Switch seamlessly between heraldic land banner & sailing ship caravel
                 ApplyArmyTokenPose(slot, s, unscaledTime);

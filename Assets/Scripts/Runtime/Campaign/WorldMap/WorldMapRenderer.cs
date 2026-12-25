@@ -126,7 +126,9 @@ namespace WarGame.Campaign
 
         // Cached render arguments for MarkDirty() & LateUpdate LOD updates
         private CampaignState _lastState;
+        private CampaignMapView _lastActiveView = CampaignMapView.Campaign;
         private MapMode _lastMapMode = MapMode.Political;
+        private int _lastEconomyGoodId = -1;
         private int _lastSelectedFiefId = -1;
         private int _lastHoveredFiefId = -1;
         private int _lastPreviewKingdomId = -1;
@@ -520,19 +522,30 @@ namespace WarGame.Campaign
             UpdatePlayerMarchPath(state, zoom);
         }
 
-        public void RefreshVisuals(CampaignState state, MapMode mode, int selectedFiefId, int hoveredFiefId, int previewKingdomId = -1)
+        public void RefreshVisuals(
+            CampaignState state,
+            MapMode mode,
+            int selectedFiefId,
+            int hoveredFiefId,
+            int previewKingdomId = -1,
+            CampaignMapView activeView = CampaignMapView.Campaign,
+            int economyGoodId = -1)
         {
             if (!_isInitialized) return;
 
             bool focusOrModeChanged =
                 _lastState != state ||
+                _lastActiveView != activeView ||
                 _lastMapMode != mode ||
+                _lastEconomyGoodId != economyGoodId ||
                 _lastSelectedFiefId != selectedFiefId ||
                 _lastHoveredFiefId != hoveredFiefId ||
                 _lastPreviewKingdomId != previewKingdomId;
 
             _lastState = state;
+            _lastActiveView = activeView;
             _lastMapMode = mode;
+            _lastEconomyGoodId = economyGoodId;
             _lastSelectedFiefId = selectedFiefId;
             _lastHoveredFiefId = hoveredFiefId;
             _lastPreviewKingdomId = previewKingdomId;
@@ -555,6 +568,7 @@ namespace WarGame.Campaign
             UpdateArmyBannersInternal(state, mode, zoom, emitTrails: false);
             UpdatePlayerMarchPath(state, zoom);
             UpdateTradeArcs(state, mode);
+            UpdateCaravanOverlays(state, zoom);
             UpdateFocusLabel(state, selectedFiefId, hoveredFiefId);
 
             _isDirty = false;

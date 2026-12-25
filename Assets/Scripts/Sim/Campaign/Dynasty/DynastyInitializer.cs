@@ -59,6 +59,11 @@ namespace WarGame.Campaign
             state.dynasty.secrets.Clear();
             state.dynasty.plots.Clear();
             state.dynasty.dramaLog.Clear();
+            state.dynasty.pregnancies.Clear();
+            state.dynasty.enrollments.Clear();
+            state.dynasty.publishedWorks.Clear();
+            state.dynasty.manors.Clear();
+            state.dynasty.lastSpendTimeDay = -999;
             state.dynasty.hasActiveBall = false;
             state.dynasty.lastAgedYear = state.year;
 
@@ -70,8 +75,12 @@ namespace WarGame.Campaign
                 if (lord == null) continue;
 
                 bool isPlayer = lord.isPlayer;
-                Gender headGender = isPlayer ? Gender.Male : (rng.Next(100) < 75 ? Gender.Male : Gender.Female);
-                int headAge = isPlayer ? 27 : (lord.isRuler ? rng.Next(32, 56) : rng.Next(22, 54));
+                Gender headGender = isPlayer
+                    ? (lord.profile != null && lord.profile.gender == CharacterGender.Female ? Gender.Female : Gender.Male)
+                    : (rng.Next(100) < 75 ? Gender.Male : Gender.Female);
+                int headAge = isPlayer
+                    ? (lord.profile != null ? Math.Max(18, lord.profile.GetAge(state.GetCalendar())) : 27)
+                    : (lord.isRuler ? rng.Next(32, 56) : rng.Next(22, 54));
 
                 var head = CreateCharacter(
                     state, rng,
@@ -84,6 +93,17 @@ namespace WarGame.Campaign
                     gender: headGender,
                     age: headAge,
                     isAlive: true);
+                head.nobleRank = lord.isRuler ? NobleRank.Sovereign : lord.rank;
+                head.renown = Math.Max(head.renown, lord.renown);
+                if (lord.profile?.attributes != null)
+                {
+                    head.martial = lord.profile.attributes.martial;
+                    head.stewardship = lord.profile.attributes.stewardship;
+                    head.diplomacy = lord.profile.attributes.diplomacy;
+                    head.intrigue = lord.profile.attributes.intrigue;
+                    head.valor = lord.profile.attributes.valor;
+                    head.ClampStats();
+                }
 
                 // Seed trait leaning from lord personality
                 SeedPersonalityTrait(head, lord.personality);
@@ -248,12 +268,55 @@ namespace WarGame.Campaign
                 }
             }
 
+            SeedMinorNobleSuitors(state, rng);
+
             state.dynasty.initialized = true;
             state.dynasty.RebuildCaches();
+            HouseCouncilAndManorEngine.EnsureManorsInitialized(state, rng);
 
             state.dynasty.AddDrama(state, "Succession", 1,
                 "The Great Houses of Congia gather their courts for the new season.",
                 $"Seeded {state.lords.Count} Great Houses and {state.dynasty.characters.Count} noble characters across all 6 kingdoms.");
+        }
+
+        private static void SeedMinorNobleSuitors(CampaignState state, Random rng)
+        {
+            if (state.kingdoms == null || state.kingdoms.Count == 0) return;
+            NobleRank[] tiers = { NobleRank.Baron, NobleRank.Count, NobleRank.Duke, NobleRank.GrandDuke };
+            for (int ki = 0; ki < state.kingdoms.Count; ki++)
+            {
+                KingdomState k = state.kingdoms[ki];
+                if (k == null) continue;
+                for (int r = 0; r < tiers.Length; r++)
+                {
+                    NobleRank rank = tiers[r];
+                    for (int g = 0; g < 2; g++)
+                    {
+                        Gender gender = g == 0 ? Gender.Male : Gender.Female;
+                        int age = rng.Next(17, 30);
+                        var suitor = CreateCharacter(
+                            state, rng,
+                            firstName: PickName(gender, rng),
+                            houseName: PickSpouseHouse(rng),
+                            bannerHex: string.IsNullOrEmpty(k.colorHex) ? "#7A5B48" : k.colorHex,
+                            kingdomId: k.id,
+                            lordId: -1,
+                            originHouseLordId: -1,
+                            gender: gender,
+                            age: age,
+                            isAlive: true);
+                        suitor.isMinorSuitor = true;
+                        suitor.nobleRank = rank;
+                        suitor.beauty = 40f + r * 10f + rng.Next(-10, 22);
+                        suitor.education = 25f + r * 14f + rng.Next(-8, 18);
+                        suitor.renown = 10f + r * 20f + rng.Next(0, 18);
+                        if (r >= 2) suitor.degree = rng.Next(2) == 0 ? EducationDegree.Scholar : EducationDegree.Magister;
+                        suitor.universityKingdomId = k.id;
+                        suitor.ClampStats();
+                        state.dynasty.characters.Add(suitor);
+                    }
+                }
+            }
         }
 
         private static DynastyCharacter CreateCharacter(
@@ -283,8 +346,17 @@ namespace WarGame.Campaign
                 birthYear = state.year - Math.Max(0, age),
                 deathYear = isAlive ? -1 : state.year - rng.Next(1, 12),
                 isAlive = isAlive,
-                fertility = (float)Math.Round(0.35 + rng.NextDouble() * 0.55, 2)
+                fertility = (float)Math.Round(0.35 + rng.NextDouble() * 0.55, 2),
+                beauty = rng.Next(28, 86),
+                education = age >= 18 ? rng.Next(18, 62) : rng.Next(5, 28),
+                renown = lordId > 0 ? rng.Next(12, 42) : rng.Next(0, 16),
+                martial = rng.Next(2, 7),
+                stewardship = rng.Next(2, 7),
+                diplomacy = rng.Next(2, 7),
+                intrigue = rng.Next(2, 7),
+                valor = rng.Next(2, 7)
             };
+            c.ClampStats();
 
             AssignRandomTraits(c, rng);
             return c;

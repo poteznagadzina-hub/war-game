@@ -454,13 +454,55 @@ namespace WarGame.Campaign
 
             LordState pLord = playerIsAttacker ? attacker : defender;
             LordState eLord = playerIsAttacker ? defender : attacker;
-            ctx.playerMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(pLord);
-            ctx.enemyMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(eLord);
-            ctx.playerValorRenownMult = CharacterSystem.GetValorRenownMultiplier(pLord);
-            ctx.playerValorCommanderBonusPct = CharacterSystem.GetValorCommanderBonusPct(pLord);
-            ctx.enemyValorCommanderBonusPct = CharacterSystem.GetValorCommanderBonusPct(eLord);
+            HouseCouncilBonuses pCouncil = pLord != null ? HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, pLord.id) : HouseCouncilBonuses.Identity;
+            HouseCouncilBonuses eCouncil = eLord != null ? HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, eLord.id) : HouseCouncilBonuses.Identity;
+            ctx.playerMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(pLord) * pCouncil.warhostCombatPowerMult;
+            ctx.enemyMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(eLord) * eCouncil.warhostCombatPowerMult;
+            ctx.playerValorRenownMult = CharacterSystem.GetValorRenownMultiplier(pLord) * pCouncil.battleRenownMult;
+            ctx.playerValorCommanderBonusPct = CharacterSystem.GetValorCommanderBonusPct(pLord) + pCouncil.commanderCombatBonus;
+            ctx.enemyValorCommanderBonusPct = CharacterSystem.GetValorCommanderBonusPct(eLord) + eCouncil.commanderCombatBonus;
+
+            // Populate up to 3 living War Companion children (age 14+)
+            ctx.playerCompanions = CollectPlayerCompanions(state, pLord);
 
             return ctx;
+        }
+
+        public const int MinWarCompanionAge = 14;
+        public const int MaxWarCompanions = 3;
+
+        public static List<CampaignCompanionUnit> CollectPlayerCompanions(CampaignState state, LordState playerLord)
+        {
+            var list = new List<CampaignCompanionUnit>();
+            if (state?.dynasty?.characters == null || playerLord == null) return list;
+            DynastyCharacter pHead = state.dynasty.GetHouseHead(playerLord.id);
+            if (pHead == null) return list;
+
+            for (int i = 0; i < state.dynasty.characters.Count && list.Count < MaxWarCompanions; i++)
+            {
+                DynastyCharacter c = state.dynasty.characters[i];
+                if (c == null || !c.isAlive || !c.isWarCompanion || c.age < MinWarCompanionAge) continue;
+                bool isChild = (pHead.childCharIds != null && pHead.childCharIds.Contains(c.charId))
+                               || c.originHouseLordId == playerLord.id;
+                if (!isChild || c.charId == pHead.charId) continue;
+
+                SquadLoadout loadout = MakeLoadout(
+                    $"{c.firstName}'s Guard",
+                    c.valor >= 5 ? UnitType.Cavalry : UnitType.Infantry,
+                    c.valor >= 5 ? WeaponType.Lance : WeaponType.ArmingSword,
+                    c.martial >= 5 ? ArmorType.Heavy : ArmorType.Medium,
+                    c.valor >= 5 ? SecondaryType.Warhorse : SecondaryType.HeaterShield);
+
+                list.Add(new CampaignCompanionUnit
+                {
+                    charId = c.charId,
+                    name = c.firstName,
+                    martial = c.martial,
+                    valor = c.valor,
+                    loadout = loadout
+                });
+            }
+            return list;
         }
 
         /// <summary>

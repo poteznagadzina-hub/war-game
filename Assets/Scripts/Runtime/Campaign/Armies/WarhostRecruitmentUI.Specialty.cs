@@ -240,6 +240,73 @@ namespace WarGame.Campaign
             return string.Empty;
         }
 
+        private void RefreshWarCompanionRows(CampaignState state, LordState player, BloodlinesButtonSprites b1)
+        {
+            if (state?.dynasty?.characters == null || player == null || _rosterContent == null) return;
+            DynastyCharacter pHead = state.dynasty.GetHouseHead(player.id);
+            if (pHead == null) return;
+
+            var eligible = new System.Collections.Generic.List<DynastyCharacter>();
+            int activeCount = 0;
+            for (int i = 0; i < state.dynasty.characters.Count; i++)
+            {
+                DynastyCharacter c = state.dynasty.characters[i];
+                if (c == null || !c.isAlive || c.charId == pHead.charId) continue;
+                bool isChild = (pHead.childCharIds != null && pHead.childCharIds.Contains(c.charId))
+                               || c.originHouseLordId == player.id;
+                if (!isChild || c.age < CampaignBattleBridge.MinWarCompanionAge) continue;
+                eligible.Add(c);
+                if (c.isWarCompanion) activeCount++;
+            }
+
+            if (eligible.Count == 0) return;
+
+            if (PregnancyEngine.IsFemalePlayerLateTrimester(state))
+            {
+                RectTransform warn = CreateCardRow(_rosterContent, "PregLock", 42f, redOutline: true);
+                BloodlinesUIHelper.CreateText(warn, "Txt",
+                    $"<color=#F05A4A><b>Late Trimester:</b> {PregnancyEngine.GetFemalePlayerRestrictionReason(state)}</color>",
+                    11, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
+                    Vector2.zero, Vector2.one, new Vector2(10f, 2f), new Vector2(-10f, -2f), _bodyFont, FontStyle.Normal);
+            }
+
+            RectTransform hdr = CreateCardRow(_rosterContent, "CompHdr", 28f, redOutline: false);
+            BloodlinesUIHelper.CreateText(hdr, "Txt",
+                $"<b>War Companions ({activeCount}/{CampaignBattleBridge.MaxWarCompanions})</b> — Age 14+, named battle units (death risk at 0 HP)",
+                10, TextAnchor.MiddleLeft, BloodlinesUIHelper.GoldAccent,
+                Vector2.zero, Vector2.one, new Vector2(8f, 0f), new Vector2(-8f, 0f), _bodyFont, FontStyle.Bold);
+
+            for (int i = 0; i < eligible.Count; i++)
+            {
+                DynastyCharacter c = eligible[i];
+                bool on = c.isWarCompanion;
+                RectTransform row = CreateCardRow(_rosterContent, $"Comp_{c.charId}", 44f, redOutline: on);
+                BloodlinesUIHelper.CreateText(row, "Info",
+                    $"<b>{c.firstName}</b> ({c.age}y)  •  M:{c.martial} V:{c.valor}  •  Ren:{c.renown:0.#}",
+                    11, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
+                    new Vector2(0f, 0f), new Vector2(0.72f, 1f), new Vector2(10f, 0f), Vector2.zero, _bodyFont, FontStyle.Normal);
+
+                DynastyCharacter captured = c;
+                StyledButton btn = BloodlinesUIHelper.CreateButton(row, $"CompBtn_{c.charId}",
+                    on ? "Remove" : "Bring", 11, _bodyFont, b1, _white, on,
+                    new Vector2(0.74f, 0.16f), new Vector2(0.98f, 0.84f), Vector2.zero, Vector2.zero,
+                    () =>
+                    {
+                        if (!captured.isWarCompanion && activeCount >= CampaignBattleBridge.MaxWarCompanions)
+                        {
+                            SetStatus($"Max {CampaignBattleBridge.MaxWarCompanions} war companions allowed.");
+                            return;
+                        }
+                        captured.isWarCompanion = !captured.isWarCompanion;
+                        SetStatus(captured.isWarCompanion
+                            ? $"{captured.firstName} joins your warhost as a companion unit."
+                            : $"{captured.firstName} stays at court.");
+                        RefreshNow();
+                    });
+                btn.button.interactable = on || activeCount < CampaignBattleBridge.MaxWarCompanions;
+            }
+        }
+
         private static string GetDefaultNameForClass(UnitType cls)
         {
             switch (cls)

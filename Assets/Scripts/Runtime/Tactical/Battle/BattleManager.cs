@@ -323,13 +323,20 @@ namespace WarGame
             float survivingPlayerCmd = 0f;
             float survivingEnemyCmd = 0f;
 
+            var companionHpByChar = new Dictionary<int, float>();
             for (int i = 0; i < Squads.Count; i++)
             {
                 Squad s = Squads[i];
                 if (s == null || !s.IsAlive) continue;
 
                 float hpFrac = Mathf.Clamp01(s.CurrentHP / Mathf.Max(1f, s.Archetype.maxHP));
-                if (s.SquadId == _campaignPlayerCommanderId ||
+                if (s.CompanionChildCharId > 0)
+                {
+                    float weighted = hpFrac * Mathf.Clamp01(s.SizeScale);
+                    companionHpByChar.TryGetValue(s.CompanionChildCharId, out float prev);
+                    companionHpByChar[s.CompanionChildCharId] = Mathf.Clamp01(prev + weighted);
+                }
+                else if (s.SquadId == _campaignPlayerCommanderId ||
                     (s.Faction == Faction.Player && s.Archetype.unitType == UnitType.Commander))
                 {
                     survivingPlayerCmd = Mathf.Max(survivingPlayerCmd, hpFrac);
@@ -351,6 +358,23 @@ namespace WarGame
                 }
             }
 
+            var companionOutcomes = new List<Campaign.CampaignCompanionOutcome>();
+            if (ctx.playerCompanions != null)
+            {
+                for (int i = 0; i < ctx.playerCompanions.Count; i++)
+                {
+                    Campaign.CampaignCompanionUnit cu = ctx.playerCompanions[i];
+                    if (cu == null || cu.charId <= 0) continue;
+                    bool alive = companionHpByChar.TryGetValue(cu.charId, out float chp) && chp > 0.001f;
+                    companionOutcomes.Add(new Campaign.CampaignCompanionOutcome
+                    {
+                        charId = cu.charId,
+                        survivingHpRatio = alive ? chp : 0f,
+                        diedInBattle = !alive
+                    });
+                }
+            }
+
             Campaign.CampaignBattleResult result = Campaign.CampaignBattleBridge.BuildLiveBattleResult(
                 ctx,
                 playerWon,
@@ -360,7 +384,8 @@ namespace WarGame
                 survivingPlayer,
                 survivingPlayerCmd,
                 survivingEnemy,
-                survivingEnemyCmd);
+                survivingEnemyCmd,
+                companionOutcomes);
 
             ActiveCampaignBattle = null;
             _onCampaignBattleFinished = null;

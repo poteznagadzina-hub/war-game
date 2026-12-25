@@ -37,6 +37,7 @@ namespace WarGame.Campaign
         public event Action OnPauseToggleRequested;
         public event Action<int> OnSpeedRequested;
         public event Action<MapMode> OnMapModeRequested;
+        public event Action<CampaignMapView> OnViewRequested;
         public event Action OnFocusPlayerArmyRequested;
 
         private CongiaWorldBlueprint _world;
@@ -400,15 +401,11 @@ namespace WarGame.Campaign
                 OnSpeedRequested?.Invoke(4);
 
             if (Input.GetKeyDown(KeyCode.F1))
-                OnMapModeRequested?.Invoke(MapMode.Political);
+                OnViewRequested?.Invoke(CampaignMapView.Campaign);
             else if (Input.GetKeyDown(KeyCode.F2))
-                OnMapModeRequested?.Invoke(MapMode.FiefOwnership);
+                OnViewRequested?.Invoke(CampaignMapView.Politics);
             else if (Input.GetKeyDown(KeyCode.F3))
-                OnMapModeRequested?.Invoke(MapMode.Diplomacy);
-            else if (Input.GetKeyDown(KeyCode.F4))
-                OnMapModeRequested?.Invoke(MapMode.TradeProsperity);
-            else if (Input.GetKeyDown(KeyCode.F5))
-                OnMapModeRequested?.Invoke(MapMode.Terrain);
+                OnViewRequested?.Invoke(CampaignMapView.Economy);
 
             if (Input.GetKeyDown(KeyCode.Home))
             {

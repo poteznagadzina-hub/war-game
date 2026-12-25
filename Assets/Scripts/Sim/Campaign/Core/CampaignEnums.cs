@@ -10,6 +10,13 @@ namespace WarGame.Campaign
         NomadicClanMeritocracy
     }
 
+    public enum CampaignMapView
+    {
+        Campaign = 0,
+        Politics = 1,
+        Economy = 2
+    }
+
     public enum MapMode
     {
         Political,
@@ -19,7 +26,9 @@ namespace WarGame.Campaign
         Terrain,
         PriceHeatmap,
         SupplyDeficit,
-        TradeFlow
+        TradeFlow,
+        WarFronts,
+        LoyaltyAndFactions
     }
 
     public enum FiefTier
@@ -284,18 +293,77 @@ namespace WarGame.Campaign
             }
         }
 
+        public static string GetViewLabel(CampaignMapView view)
+        {
+            switch (view)
+            {
+                case CampaignMapView.Campaign: return "Campaign";
+                case CampaignMapView.Politics: return "Politics";
+                case CampaignMapView.Economy: return "Economy";
+                default: return view.ToString();
+            }
+        }
+
+        public static MapMode GetDefaultMapModeForView(CampaignMapView view)
+        {
+            switch (view)
+            {
+                case CampaignMapView.Politics: return MapMode.Diplomacy;
+                case CampaignMapView.Economy: return MapMode.TradeProsperity;
+                case CampaignMapView.Campaign:
+                default: return MapMode.Political;
+            }
+        }
+
+        public static CampaignMapView GetViewForMapMode(MapMode mode)
+        {
+            switch (mode)
+            {
+                case MapMode.Diplomacy:
+                case MapMode.FiefOwnership:
+                case MapMode.LoyaltyAndFactions:
+                    return CampaignMapView.Politics;
+                case MapMode.TradeProsperity:
+                case MapMode.PriceHeatmap:
+                case MapMode.SupplyDeficit:
+                case MapMode.TradeFlow:
+                    return CampaignMapView.Economy;
+                case MapMode.Political:
+                case MapMode.WarFronts:
+                case MapMode.Terrain:
+                default:
+                    return CampaignMapView.Campaign;
+            }
+        }
+
+        public static MapMode[] GetModesForView(CampaignMapView view)
+        {
+            switch (view)
+            {
+                case CampaignMapView.Politics:
+                    return new[] { MapMode.Diplomacy, MapMode.FiefOwnership, MapMode.LoyaltyAndFactions };
+                case CampaignMapView.Economy:
+                    return new[] { MapMode.TradeProsperity, MapMode.PriceHeatmap, MapMode.SupplyDeficit, MapMode.TradeFlow };
+                case CampaignMapView.Campaign:
+                default:
+                    return new[] { MapMode.Political, MapMode.WarFronts, MapMode.Terrain };
+            }
+        }
+
         public static string GetMapModeLabel(MapMode mode)
         {
             switch (mode)
             {
                 case MapMode.Political: return "Political";
-                case MapMode.FiefOwnership: return "Fief Ownership";
+                case MapMode.FiefOwnership: return "Lords/Fiefs";
                 case MapMode.Diplomacy: return "Diplomacy";
                 case MapMode.TradeProsperity: return "Trade & Prosperity";
                 case MapMode.Terrain: return "Terrain";
                 case MapMode.PriceHeatmap: return "Price Heatmap";
                 case MapMode.SupplyDeficit: return "Supply Deficit";
                 case MapMode.TradeFlow: return "Trade Flows";
+                case MapMode.WarFronts: return "War Fronts";
+                case MapMode.LoyaltyAndFactions: return "Loyalty & Factions";
                 default: return mode.ToString();
             }
         }

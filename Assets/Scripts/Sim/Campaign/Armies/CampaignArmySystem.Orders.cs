@@ -46,6 +46,11 @@ namespace WarGame.Campaign
                 reason = "Army has no able forces to march.";
                 return false;
             }
+            if (lordId == state.playerLordId && PregnancyEngine.IsFemalePlayerLateTrimester(state))
+            {
+                reason = PregnancyEngine.GetFemalePlayerRestrictionReason(state);
+                return false;
+            }
 
             EnsureArmyWorldPositionInitialized(world, army);
             if (army.waypoints == null) army.waypoints = new List<ArmyWaypoint>();
@@ -216,6 +221,7 @@ namespace WarGame.Campaign
                 ReleaseSiegeByLord(state, lordId);
 
             ApplyMovementOrder(army, waypoints, fiefPath, goalX, goalY, resolvedTargetFiefId, -1);
+            HouseCouncilAndManorEngine.ValidateAndPruneCouncil(state, lordId);
 
             CongiaFiefDef destDef = resolvedTargetFiefId > 0 ? world.GetFief(resolvedTargetFiefId) : null;
             string destName = destDef != null ? destDef.DisplayName : "the frontier";
