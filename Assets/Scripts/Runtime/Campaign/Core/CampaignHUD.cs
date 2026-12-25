@@ -107,6 +107,7 @@ namespace WarGame.Campaign
 
             RefreshTopBar(state, world, player, kingdom);
             RefreshUrgentAlert(state, world, player, kingdom);
+            _manager.AlertsUI?.RefreshNow();
             RefreshChronicle(state, world, player);
             RefreshMapModeBar();
             RefreshHoveredTooltip(state, world, player);
@@ -135,6 +136,7 @@ namespace WarGame.Campaign
             {
                 _hudRoot.SetActive(isCampaignMap);
             }
+            _manager?.AlertsUI?.SetVisible(isCampaignMap);
 
             if (!isCampaignMap)
             {
@@ -150,8 +152,9 @@ namespace WarGame.Campaign
                 RefreshNow();
             }
 
-            // Close Save Modal on Escape (unless typing in a text field)
-            if (_saveModalRoot != null && _saveModalRoot.activeSelf && !CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
+            // Close Save Modal on Escape (unless typing in a text field or Options is open above it)
+            bool optionsOpen = _manager.OptionsUI != null && _manager.OptionsUI.IsOpen;
+            if (_saveModalRoot != null && _saveModalRoot.activeSelf && !optionsOpen && !CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
             {
                 _saveModalRoot.SetActive(false);
             }
@@ -395,10 +398,14 @@ namespace WarGame.Campaign
             uBtn.targetGraphic = uBg;
             uBtn.onClick.AddListener(() =>
             {
-                if (_manager?.State != null && CaptivitySystem.IsPlayerImprisoned(_manager.State))
-                    _manager.OpenDynastyModal((int)DynastyTab.PrisonersAndHostages);
+                if (_manager == null || _manager.State == null) return;
+                CampaignActionRoute route = CaptivitySystem.IsPlayerImprisoned(_manager.State)
+                    ? CampaignActionRoute.OpenDynasty(DynastyTab.PrisonersAndHostages)
+                    : CampaignActionRoute.OpenPolitics(1);
+                if (_manager.ActionRouter != null)
+                    _manager.ActionRouter.Dispatch(route);
                 else
-                    _manager?.OpenPoliticsModal(1);
+                    CampaignActionRouter.Execute(route);
             });
             UIButtonSound sfx = _urgentBannerObj.AddComponent<UIButtonSound>();
             sfx.soundKind = UIButtonSoundKind.Confirm;
@@ -665,12 +672,16 @@ namespace WarGame.Campaign
                 _bodyFont, FontStyle.Italic);
 
             // Footer Buttons
-            BloodlinesUIHelper.CreateButton(card, "ResumeBtn", "Resume Campaign", 16, _bodyFont, b1, _white, false,
-                new Vector2(0f, 0f), new Vector2(0.48f, 0f), new Vector2(26f, 18f), new Vector2(-8f, 62f),
+            BloodlinesUIHelper.CreateButton(card, "ResumeBtn", "Resume Campaign", 15, _bodyFont, b1, _white, false,
+                new Vector2(0f, 0f), new Vector2(0.36f, 0f), new Vector2(26f, 18f), new Vector2(-6f, 62f),
                 () => _saveModalRoot.SetActive(false));
 
-            BloodlinesUIHelper.CreateButton(card, "ExitMenuBtn", "Return to Main Menu", 16, _bodyFont, b3, _white, true,
-                new Vector2(0.52f, 0f), new Vector2(1f, 0f), new Vector2(8f, 18f), new Vector2(-26f, 62f),
+            BloodlinesUIHelper.CreateButton(card, "OptionsBtn", "Options", 15, _bodyFont, b1, _white, false,
+                new Vector2(0.37f, 0f), new Vector2(0.60f, 0f), new Vector2(4f, 18f), new Vector2(-4f, 62f),
+                () => _manager?.OptionsUI?.Open());
+
+            BloodlinesUIHelper.CreateButton(card, "ExitMenuBtn", "Return to Main Menu", 15, _bodyFont, b3, _white, true,
+                new Vector2(0.61f, 0f), new Vector2(1f, 0f), new Vector2(6f, 18f), new Vector2(-26f, 62f),
                 () =>
                 {
                     _saveModalRoot.SetActive(false);

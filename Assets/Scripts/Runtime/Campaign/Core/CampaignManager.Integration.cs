@@ -269,6 +269,7 @@ namespace WarGame.Campaign
             if (TournamentMiniGame != null && TournamentMiniGame.IsOpen) TournamentMiniGame.Close();
             if (CharacterSheet != null && CharacterSheet.IsOpen) CharacterSheet.Close();
             if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.Hide();
+            if (AlertsUI != null && AlertsUI.IsOpen) AlertsUI.Close();
             SelectedFiefId = -1;
             _mapRefreshNeeded = true;
         }

@@ -131,6 +131,9 @@ namespace CampaignSimTests
                 // Campaign Map Scale, Pacing & Visual LOD Parity
                 MapScaleAndMovementTests.Register(Run, () => _world);
 
+                // Action Alerts ("Issues"), State-Signature Dismissal & Progressive Tab Unlocks
+                ActionAlertsTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

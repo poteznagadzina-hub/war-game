@@ -51,6 +51,9 @@ namespace WarGame.Campaign
         public CharacterCreationUI CharacterCreation { get; private set; }
         public CharacterSheetUI CharacterSheet { get; private set; }
         public LegacySummaryUI LegacySummary { get; private set; }
+        public CampaignActionRouter ActionRouter { get; private set; }
+        public ActionAlertsDropdownUI AlertsUI { get; private set; }
+        public OptionsMenuUI OptionsUI { get; private set; }
 
         private BattleHUD _battleHud;
         private CampaignBattleContext _activeTacticalBattleCtx;
@@ -207,6 +210,14 @@ namespace WarGame.Campaign
             LegacySummary = gameObject.AddComponent<LegacySummaryUI>();
             LegacySummary.Initialize(canvasRoot, theme, this);
 
+            ActionRouter = new CampaignActionRouter(this);
+
+            AlertsUI = gameObject.AddComponent<ActionAlertsDropdownUI>();
+            AlertsUI.Initialize(canvasRoot, theme, this);
+
+            OptionsUI = gameObject.AddComponent<OptionsMenuUI>();
+            OptionsUI.Initialize(canvasRoot, theme);
+
             _isInitialized = true;
         }
 
@@ -249,7 +260,15 @@ namespace WarGame.Campaign
             // Escape closes open campaign drawers/modals (unless typing in an InputField or EncounterModal demands decision)
             if (!CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
             {
-                if (EncounterModal == null || !EncounterModal.IsOpen)
+                if (OptionsUI != null && OptionsUI.IsOpen)
+                {
+                    OptionsUI.Close();
+                }
+                else if (AlertsUI != null && AlertsUI.IsOpen)
+                {
+                    AlertsUI.Close();
+                }
+                else if (EncounterModal == null || !EncounterModal.IsOpen)
                 {
                     if ((PoliticsUI != null && PoliticsUI.IsOpen) ||
                         (DiplomacyUI != null && DiplomacyUI.IsOpen) ||
