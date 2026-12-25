@@ -79,9 +79,9 @@ namespace WarGame.Campaign
             if (awaitingSmuggler && rEnc != null)
             {
                 int riskPct = Mathf.RoundToInt(Mathf.Clamp01(rEnc.smugglerBribeDiscoveryChance) * 100f);
-                if (_smugglerArrestBtn?.label != null)
+                if (_smugglerArrestBtn.label != null)
                     _smugglerArrestBtn.label.text = $"Arrest (+{rEnc.smugglerArrestRewardUncia} u, +{rEnc.smugglerArrestRelationGain} rel)";
-                if (_smugglerBribeBtn?.label != null)
+                if (_smugglerBribeBtn.label != null)
                     _smugglerBribeBtn.label.text = $"Take Bribe (+{rEnc.smugglerBribeUncia} u, {riskPct}% risk)";
 
                 string cargoDesc = FormatCargoPreview(band?.cargo);
@@ -135,7 +135,7 @@ namespace WarGame.Campaign
 
             bool showHire = rs?.deserterOffer != null && !rs.deserterOffer.claimed &&
                             rs.deserterOffer.offeredSquads != null && rs.deserterOffer.offeredSquads.Count > 0;
-            if (_hireDesertersBtn != null && _hireDesertersBtn.button != null)
+            if (_hireDesertersBtn.button != null)
             {
                 _hireDesertersBtn.button.gameObject.SetActive(showHire);
                 if (showHire && _hireDesertersBtn.label != null)
@@ -145,7 +145,7 @@ namespace WarGame.Campaign
                 }
             }
 
-            if (_resultContinueBtn != null && _resultContinueBtn.button != null)
+            if (_resultContinueBtn.button != null)
             {
                 RectTransform cRt = _resultContinueBtn.button.GetComponent<RectTransform>();
                 if (cRt != null)
@@ -161,9 +161,9 @@ namespace WarGame.Campaign
             if (_manager == null) return;
             if (_manager.HireDefeatedDeserters(out string msg))
             {
-                if (_hireDesertersBtn != null && _hireDesertersBtn.button != null)
+                if (_hireDesertersBtn.button != null)
                     _hireDesertersBtn.button.gameObject.SetActive(false);
-                if (_resultContinueBtn != null && _resultContinueBtn.button != null)
+                if (_resultContinueBtn.button != null)
                 {
                     RectTransform cRt = _resultContinueBtn.button.GetComponent<RectTransform>();
                     if (cRt != null)

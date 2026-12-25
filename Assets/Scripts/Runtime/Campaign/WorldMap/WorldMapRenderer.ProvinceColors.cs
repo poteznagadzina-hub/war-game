@@ -423,9 +423,9 @@ namespace WarGame.Campaign
                         {
                             for (int fi = 0; fi < k.factions.Count; fi++)
                             {
-                                PoliticalFaction pf = k.factions[fi];
-                                if (pf != null && pf.factionId == owner.factionId &&
-                                    (pf.factionType == FactionType.IndependenceLeague || pf.factionType == FactionType.ClaimantFaction))
+                                PoliticalFaction faction = k.factions[fi];
+                                if (faction != null && faction.factionId == owner.factionId &&
+                                    (faction.factionType == FactionType.IndependenceLeague || faction.factionType == FactionType.ClaimantFaction))
                                 {
                                     baseLoy = Color.Lerp(baseLoy, new Color(0.63f, 0.25f, 0.69f, 1f), 0.62f);
                                     break;

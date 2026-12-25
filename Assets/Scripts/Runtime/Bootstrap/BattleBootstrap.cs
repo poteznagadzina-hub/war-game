@@ -11,11 +11,11 @@ namespace WarGame
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void OnAfterSceneLoad()
         {
-            if (Object.FindObjectOfType<BattleManager>() != null)
+            if (Object.FindAnyObjectByType<BattleManager>() != null)
                 return;
 
             // Disable default 3D Directional Light from SampleScene if present so 2D sprites stay unlit
-            Light[] lights = Object.FindObjectsOfType<Light>();
+            Light[] lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
             for (int i = 0; i < lights.Length; i++)
             {
                 if (lights[i].type == LightType.Directional)
@@ -25,7 +25,7 @@ namespace WarGame
             }
 
             // Ensure EventSystem exists for uGUI interaction
-            if (Object.FindObjectOfType<EventSystem>() == null)
+            if (Object.FindAnyObjectByType<EventSystem>() == null)
             {
                 GameObject esGo = new GameObject("EventSystem");
                 esGo.AddComponent<EventSystem>();

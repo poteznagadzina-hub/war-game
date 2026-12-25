@@ -216,7 +216,7 @@ namespace WarGame.Campaign
                                 _manager.Sim?.Rng, out _, out string msg);
                             SetFeedback(msg);
                         });
-                    if (hostBtn?.button != null) hostBtn.button.interactable = !hostUnavailable;
+                    if (hostBtn.button != null) hostBtn.button.interactable = !hostUnavailable;
                 }
             }
         }

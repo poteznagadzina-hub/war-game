@@ -117,8 +117,8 @@ namespace WarGame.Campaign
         {
             if (_fiefSelectorText == null) return;
             bool multi = _eligibleRecruitFiefIds.Count > 1;
-            if (_fiefPrevBtn != null) _fiefPrevBtn.button.interactable = multi;
-            if (_fiefNextBtn != null) _fiefNextBtn.button.interactable = multi;
+            if (_fiefPrevBtn.button != null) _fiefPrevBtn.button.interactable = multi;
+            if (_fiefNextBtn.button != null) _fiefNextBtn.button.interactable = multi;
 
             FiefState sel = state.GetFief(_selectedRecruitFiefId);
             if (sel == null)

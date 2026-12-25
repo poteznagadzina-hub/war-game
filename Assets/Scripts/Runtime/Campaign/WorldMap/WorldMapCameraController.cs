@@ -36,7 +36,6 @@ namespace WarGame.Campaign
         public event Action<Vector2> OnMouseWorldMoved;
         public event Action OnPauseToggleRequested;
         public event Action<int> OnSpeedRequested;
-        public event Action<MapMode> OnMapModeRequested;
         public event Action<CampaignMapView> OnViewRequested;
         public event Action OnFocusPlayerArmyRequested;
 

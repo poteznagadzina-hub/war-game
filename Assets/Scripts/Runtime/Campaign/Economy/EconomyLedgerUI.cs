@@ -54,8 +54,8 @@ namespace WarGame.Campaign
             _rootObj = panel.gameObject;
 
             RectTransform hdr = BloodlinesUIHelper.CreateNoticeHeader(panel, "Header", "CONGIA ECONOMY LEDGER",
-                _theme, _white, _displayFont, 22, new Vector2(0f, 1f), new Vector2(1f, 1f),
-                new Vector2(14f, -54f), new Vector2(-56f, -10f));
+                _theme, _white, _displayFont, new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(14f, -54f), new Vector2(-56f, -10f), 22);
             hdr.anchorMin = new Vector2(0f, 1f);
 
             BloodlinesUIHelper.CreateCloseButton(panel, _theme, _white, Close);

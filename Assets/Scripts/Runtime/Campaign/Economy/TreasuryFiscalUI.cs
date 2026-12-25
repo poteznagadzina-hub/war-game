@@ -46,8 +46,8 @@ namespace WarGame.Campaign
             _rootObj = panel.gameObject;
 
             BloodlinesUIHelper.CreateNoticeHeader(panel, "Header", "TREASURY, MINT & BANKING",
-                _theme, _white, _displayFont, 21, new Vector2(0f, 1f), new Vector2(1f, 1f),
-                new Vector2(14f, -54f), new Vector2(-56f, -10f));
+                _theme, _white, _displayFont, new Vector2(0f, 1f), new Vector2(1f, 1f),
+                new Vector2(14f, -54f), new Vector2(-56f, -10f), 21);
             BloodlinesUIHelper.CreateCloseButton(panel, _theme, _white, Close);
 
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;

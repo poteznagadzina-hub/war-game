@@ -466,13 +466,12 @@ namespace WarGame.Campaign
 
             // 3. Reinforce All Wounded Button
             bool canReinforce = selFief != null && CanRecruitAtFief(state, player, selFief);
-            int reinforceCost = selFief != null
-                ? FiefGovernanceSystem.GetReinforcementCost(state, player.id, selFief.fiefId, out int reinforceRoyalty, out float missingRatio)
-                : 0;
-            if (selFief == null)
+            int reinforceCost = 0;
+            int reinforceRoyalty = 0;
+            float missingRatio = 0f;
+            if (selFief != null)
             {
-                reinforceRoyalty = 0;
-                missingRatio = 0f;
+                reinforceCost = FiefGovernanceSystem.GetReinforcementCost(state, player.id, selFief.fiefId, out reinforceRoyalty, out missingRatio);
             }
 
             if (missingRatio <= 0.005f)
