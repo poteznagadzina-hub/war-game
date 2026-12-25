@@ -33,6 +33,7 @@ namespace WarGame
             }
 
             GameObject root = new GameObject("WarGameRoot");
+            GameSettingsStore.Load();
 
             BloodlinesUITheme uiTheme = BloodlinesUITheme.LoadTheme();
 
@@ -62,6 +63,11 @@ namespace WarGame
             BattleHUD hud = root.AddComponent<BattleHUD>();
             hud.Initialize(input, camCtrl, uiTheme);
 
+            UiScaleController uiScale = root.AddComponent<UiScaleController>();
+
+            OptionsMenuUI optionsMenu = root.AddComponent<OptionsMenuUI>();
+            optionsMenu.Initialize(hud.CanvasTransform, uiTheme);
+
             MainMenuUI mainMenu = root.AddComponent<MainMenuUI>();
             mainMenu.Initialize(hud.CanvasTransform, uiTheme, hud);
 
@@ -73,6 +79,9 @@ namespace WarGame
 
             Campaign.CampaignManager campaignMgr = root.AddComponent<Campaign.CampaignManager>();
             campaignMgr.Initialize(hud.CanvasTransform, uiTheme, hud);
+
+            GameSettingsStore.ApplyAllOnStartup();
+            uiScale.ApplyNow();
         }
     }
 }

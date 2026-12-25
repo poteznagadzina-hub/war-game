@@ -93,6 +93,8 @@ namespace WarGame.Campaign
                 Sim.OnPlayerDiedNatural -= HandlePlayerDiedNatural;
             }
 
+            GameSettingsStore.OnSettingsChanged -= HandleGameSettingsChanged;
+
             if (MapCamera != null)
             {
                 MapCamera.ArmyPickerCallback = null;
@@ -209,6 +211,9 @@ namespace WarGame.Campaign
 
             InitializeQuestUI(canvasRoot, theme);
 
+            GameSettingsStore.OnSettingsChanged += HandleGameSettingsChanged;
+            ApplySettingsToCampaign(GameSettingsStore.Current, refreshVisuals: false);
+
             _isInitialized = true;
         }
 
@@ -248,34 +253,57 @@ namespace WarGame.Campaign
             if (!isMap || Sim == null || State == null)
                 return;
 
-            // Escape closes open campaign drawers/modals (unless typing in an InputField or EncounterModal demands decision)
+            // Escape precedence: InputField -> OptionsMenu -> EncounterModal -> TournamentMiniGame -> SaveModal -> PauseMenu -> Drawers -> Open PauseMenu
             if (!CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
             {
-                if (EncounterModal == null || !EncounterModal.IsOpen)
+                if (OptionsMenuUI.IsOpen)
                 {
-                    if ((PoliticsUI != null && PoliticsUI.IsOpen) ||
-                        (DiplomacyUI != null && DiplomacyUI.IsOpen) ||
-                        (WarhostUI != null && WarhostUI.IsOpen) ||
-                        (EconomyUI != null && EconomyUI.IsOpen) ||
-                        (TreasuryUI != null && TreasuryUI.IsOpen) ||
-                        (DynastyUI != null && DynastyUI.IsOpen) ||
-                        (TournamentMiniGame != null && TournamentMiniGame.IsOpen) ||
-                        (CharacterSheet != null && CharacterSheet.IsOpen) ||
-                        (QuestJournal != null && QuestJournal.IsOpen) ||
-                        (FiefPanel != null && FiefPanel.IsOpen))
-                    {
-                        CloseAllModals();
-                    }
+                    OptionsMenuUI.Instance.Close();
+                }
+                else if (EncounterModal != null && EncounterModal.IsOpen)
+                {
+                    // Decision required — ignore Escape
+                }
+                else if (TournamentMiniGame != null && TournamentMiniGame.IsOpen)
+                {
+                    TournamentMiniGame.Close();
+                }
+                else if (HudUI != null && HudUI.IsSaveModalOpen)
+                {
+                    HudUI.CloseSaveModal();
+                }
+                else if (HudUI != null && HudUI.IsPauseMenuOpen)
+                {
+                    HudUI.ClosePauseMenu();
+                }
+                else if ((PoliticsUI != null && PoliticsUI.IsOpen) ||
+                         (DiplomacyUI != null && DiplomacyUI.IsOpen) ||
+                         (WarhostUI != null && WarhostUI.IsOpen) ||
+                         (EconomyUI != null && EconomyUI.IsOpen) ||
+                         (TreasuryUI != null && TreasuryUI.IsOpen) ||
+                         (DynastyUI != null && DynastyUI.IsOpen) ||
+                         (CharacterSheet != null && CharacterSheet.IsOpen) ||
+                         (QuestJournal != null && QuestJournal.IsOpen) ||
+                         (FiefPanel != null && FiefPanel.IsOpen))
+                {
+                    CloseAllModals();
+                }
+                else
+                {
+                    HudUI?.OpenPauseMenu();
                 }
             }
 
             HandleQuestHotkeyInput();
             FlushQueuedPopupsIfReady();
 
-            // Advance real-time simulation clock when not blocked by an encounter modal
+            // Advance real-time simulation clock when not blocked by an encounter, pause menu, or options modal
             float dt = Time.unscaledDeltaTime;
-            bool encounterBlocking = (EncounterModal != null && EncounterModal.IsOpen) || State.hasActiveEncounter;
-            if (!encounterBlocking)
+            bool uiBlocking = (EncounterModal != null && EncounterModal.IsOpen) ||
+                              State.hasActiveEncounter ||
+                              OptionsMenuUI.IsOpen ||
+                              (HudUI != null && HudUI.IsPauseMenuOpen);
+            if (!uiBlocking)
             {
                 Sim.TickRealTime(dt);
             }
@@ -394,8 +422,9 @@ namespace WarGame.Campaign
             if (Sim == null) return;
 
             int seed = (Guid.NewGuid().GetHashCode() & 0x7FFFFFFF) % 8999999 + 100000;
-            bool questsOn = guidedQuestsEnabled.HasValue ? guidedQuestsEnabled.Value : GuidedQuestsEnabledForNewCampaign;
+            bool questsOn = guidedQuestsEnabled.HasValue ? guidedQuestsEnabled.Value : GameSettingsStore.Current.guidedQuestsEnabled;
             Sim.StartNewCampaign(kingdomId, startingFiefId, lordName, houseName, bannerHex, seed, playerCharacter, questsOn);
+            ApplySettingsToCampaign(GameSettingsStore.Current, refreshVisuals: false);
 
             SetupUI?.Close();
             CharacterCreation?.Close();
@@ -431,6 +460,9 @@ namespace WarGame.Campaign
 
             if (!Sim.LoadCampaignState(loaded))
                 return false;
+
+            ApplySettingsToCampaign(GameSettingsStore.Current, refreshVisuals: false, syncFeatureFlags: false);
+            GameSettingsStore.Current.CopyFeatureFlagsFrom(CampaignFeatureFlagsRegistry.Get(loaded));
 
             SetupUI?.Close();
             CharacterCreation?.Close();
@@ -678,5 +710,40 @@ namespace WarGame.Campaign
             }
         }
 
+        private void HandleGameSettingsChanged(GameSettingsData settings)
+        {
+            ApplySettingsToCampaign(settings, refreshVisuals: true, syncFeatureFlags: true);
+        }
+
+        private void ApplySettingsToCampaign(GameSettingsData settings, bool refreshVisuals, bool syncFeatureFlags = true)
+        {
+            if (settings == null) return;
+
+            if (Sim != null)
+            {
+                Sim.AutosaveIntervalDays = settings.GetAutosaveIntervalDays();
+                Sim.AutoPauseOnEncounter = settings.pauseOnMajorPopups;
+            }
+
+            if (syncFeatureFlags && State != null)
+            {
+                CampaignFeatureFlagsRegistry.Set(State, settings.ToFeatureFlags());
+            }
+
+            GuidedQuestsEnabledForNewCampaign = settings.guidedQuestsEnabled;
+            if (State != null)
+            {
+                QuestStateRegistry.GetOrCreate(State).guidedQuestsEnabled = settings.guidedQuestsEnabled;
+                if (refreshVisuals)
+                    RefreshQuestUI();
+            }
+
+            if (refreshVisuals && State != null)
+            {
+                _mapRefreshNeeded = true;
+                MapRenderer?.MarkDirty();
+                HudUI?.RefreshNow();
+            }
+        }
     }
 }

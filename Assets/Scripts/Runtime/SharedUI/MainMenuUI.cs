@@ -121,14 +121,14 @@ namespace WarGame
             GameObject btnStackGo = new GameObject("MainMenuButtons");
             btnStackGo.transform.SetParent(card, false);
             RectTransform stackRt = btnStackGo.AddComponent<RectTransform>();
-            stackRt.anchorMin = new Vector2(0.13f, 0.04f);
-            stackRt.anchorMax = new Vector2(0.87f, 0.71f);
+            stackRt.anchorMin = new Vector2(0.13f, 0.08f);
+            stackRt.anchorMax = new Vector2(0.87f, 0.69f);
             stackRt.offsetMin = Vector2.zero;
             stackRt.offsetMax = Vector2.zero;
 
             VerticalLayoutGroup vlg = btnStackGo.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 10f;
-            vlg.childAlignment = TextAnchor.UpperCenter;
+            vlg.spacing = 14f;
+            vlg.childAlignment = TextAnchor.MiddleCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
@@ -137,33 +137,34 @@ namespace WarGame
             StyledButton worldCampaignBtn = BloodlinesUIHelper.CreateButton(stackRt, "WorldCampaignBtn", "World Campaign (Congia)", 25, _displayFont, b3, _white, true,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => Campaign.CampaignManager.Instance?.OpenCampaignSetup(false));
-            AddMenuButtonHeight(worldCampaignBtn, 62f);
+            AddMenuButtonHeight(worldCampaignBtn, 66f);
 
             _continueCampaignBtn = BloodlinesUIHelper.CreateButton(stackRt, "ContinueCampaignBtn", "Continue Campaign", 23, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => Campaign.CampaignManager.Instance?.ContinueLatestCampaign());
-            AddMenuButtonHeight(_continueCampaignBtn, 54f);
+            AddMenuButtonHeight(_continueCampaignBtn, 58f);
             _continueCampaignBtn.button.gameObject.SetActive(false);
 
             StyledButton customBattleBtn = BloodlinesUIHelper.CreateButton(stackRt, "PlayCustomBtn", "Play Custom Battle", 23, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.OpenPresetSelect());
-            AddMenuButtonHeight(customBattleBtn, 56f);
+            AddMenuButtonHeight(customBattleBtn, 58f);
 
             StyledButton armyCreatorBtn = BloodlinesUIHelper.CreateButton(stackRt, "ArmyCreatorBtn", "Army Creator", 21, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.OpenArmyCreator(null));
-            AddMenuButtonHeight(armyCreatorBtn, 52f);
+            AddMenuButtonHeight(armyCreatorBtn, 56f);
 
-            StyledButton skillTreeBtn = BloodlinesUIHelper.CreateButton(stackRt, "SkillTreeBtn", "Skill Tree", 21, _displayFont, b1, _white, false,
+            StyledButton optionsBtn = BloodlinesUIHelper.CreateButton(stackRt, "OptionsBtn", "Options", 21, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-                () => BattleManager.Instance?.OpenSkillTree(BattlePhase.MainMenu));
-            AddMenuButtonHeight(skillTreeBtn, 52f);
-
-            StyledButton audioBtn = BloodlinesUIHelper.CreateButton(stackRt, "AudioBtn", "Audio Settings", 20, _displayFont, b1, _white, false,
-                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
-                () => _hud?.ToggleAudioSettings());
-            AddMenuButtonHeight(audioBtn, 50f);
+                () =>
+                {
+                    if (OptionsMenuUI.Instance != null)
+                        OptionsMenuUI.Instance.Open();
+                    else
+                        _hud?.ToggleAudioSettings();
+                });
+            AddMenuButtonHeight(optionsBtn, 54f);
 
             StyledButton exitBtn = BloodlinesUIHelper.CreateButton(stackRt, "ExitBtn", "Exit", 19, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
@@ -175,7 +176,7 @@ namespace WarGame
                     Application.Quit();
 #endif
                 });
-            AddMenuButtonHeight(exitBtn, 46f);
+            AddMenuButtonHeight(exitBtn, 50f);
         }
 
         private static void AddMenuButtonHeight(StyledButton btn, float height)

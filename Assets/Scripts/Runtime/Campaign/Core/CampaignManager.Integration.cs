@@ -408,6 +408,11 @@ namespace WarGame.Campaign
                      message.StartsWith("Great Work:", StringComparison.OrdinalIgnoreCase))
                 accent = new Color(0.76f, 0.56f, 0.96f, 1f);
 
+            if (GameSettingsStore.Current.pauseOnMajorPopups && IsMajorPopupMessage(message))
+            {
+                Sim?.SetPaused(true);
+            }
+
             if (IsBlockingOverlayActive)
             {
                 if (_queuedPopups.Count < 16)
@@ -415,6 +420,17 @@ namespace WarGame.Campaign
                 return;
             }
             HudUI?.ShowToast(message, accent);
+        }
+
+        private static bool IsMajorPopupMessage(string message)
+        {
+            if (string.IsNullOrEmpty(message)) return false;
+            return message.StartsWith("Council Motion:", StringComparison.OrdinalIgnoreCase) ||
+                   message.StartsWith("Clan Challenge:", StringComparison.OrdinalIgnoreCase) ||
+                   message.StartsWith("Independence Declared!", StringComparison.OrdinalIgnoreCase) ||
+                   message.StartsWith("Breakthrough:", StringComparison.OrdinalIgnoreCase) ||
+                   message.StartsWith("Great Work:", StringComparison.OrdinalIgnoreCase) ||
+                   message.StartsWith("Enemy forces occupied", StringComparison.OrdinalIgnoreCase);
         }
 
         private void HandleFiefHovered(int fiefId)

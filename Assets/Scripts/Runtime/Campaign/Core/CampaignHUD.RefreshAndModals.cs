@@ -333,12 +333,15 @@ namespace WarGame.Campaign
                 }
             }
 
-            TournamentState activeTourney = TournamentEngine.GetTournamentAtFief(state, hoveredId);
-            if (activeTourney != null)
+            if (CampaignFeatureFlagsRegistry.Get(state).enableTournaments)
             {
-                int daysLeft = Mathf.Max(0, activeTourney.closesDay - state.totalDays);
-                string fLabel = TournamentEngine.GetFlavorLabel(activeTourney.flavor);
-                sb.Append($"\n<color=#E8C257><b>Tournament:</b> {fLabel}</color> • {daysLeft}d left • Fee {activeTourney.entryFeeGold:0}u • Prize {activeTourney.prizePoolGold:0}u");
+                TournamentState activeTourney = TournamentEngine.GetTournamentAtFief(state, hoveredId);
+                if (activeTourney != null)
+                {
+                    int daysLeft = Mathf.Max(0, activeTourney.closesDay - state.totalDays);
+                    string fLabel = TournamentEngine.GetFlavorLabel(activeTourney.flavor);
+                    sb.Append($"\n<color=#E8C257><b>Tournament:</b> {fLabel}</color> • {daysLeft}d left • Fee {activeTourney.entryFeeGold:0}u • Prize {activeTourney.prizePoolGold:0}u");
+                }
             }
 
             _tooltipBodyText.text = sb.ToString();

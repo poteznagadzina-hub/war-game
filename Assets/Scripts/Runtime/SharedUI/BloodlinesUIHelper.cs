@@ -133,7 +133,7 @@ namespace WarGame
             sfx.soundKind = activeRed ? UIButtonSoundKind.Confirm : UIButtonSoundKind.Standard;
 
             Text txt = CreateText(rt, "Label", label, fontSize, TextAnchor.MiddleCenter, MainWhite,
-                Vector2.zero, Vector2.one, new Vector2(8f, 2f), new Vector2(-8f, -2f), font, FontStyle.Normal);
+                Vector2.zero, Vector2.one, new Vector2(8f, 2f), new Vector2(-8f, -2f), font, FontStyle.Normal, protectOverflow: true);
 
             StyledButton sb = new StyledButton
             {
@@ -600,7 +600,8 @@ namespace WarGame
         }
 
         public static Text CreateText(Transform parent, string name, string content, int size, TextAnchor align, Color color,
-            Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, Font font, FontStyle style)
+            Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, Font font, FontStyle style,
+            bool protectOverflow = false)
         {
             GameObject go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -620,6 +621,7 @@ namespace WarGame
             t.supportRichText = true;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Truncate;
+            FontSizeScaler.Attach(t, size, protectOverflow);
             return t;
         }
     }

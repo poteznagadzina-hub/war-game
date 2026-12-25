@@ -122,13 +122,25 @@ namespace WarGame.Campaign
             }
 
             float dt = Time.unscaledDeltaTime;
+            bool blockingModalOpen = OptionsMenuUI.IsOpen ||
+                (CampaignManager.Instance != null && CampaignManager.Instance.HudUI != null && CampaignManager.Instance.HudUI.IsPauseMenuOpen);
+            if (blockingModalOpen)
+            {
+                _isMiddleDragging = false;
+                _rightPressStartedOnMap = false;
+                _isRightDragging = false;
+                _leftPressStartedOnMap = false;
+                ApplySmoothCameraTransform(dt);
+                return;
+            }
+
             bool overUI = IsPointerOverUI();
             bool typingInInput = IsTypingInInputField();
 
-            // 1. Keyboard WASD / Arrow panning (disabled while typing into text fields)
+            // 1. Keyboard WASD / Arrow / Edge panning (disabled while typing into text fields)
             if (!typingInInput)
             {
-                HandleKeyboardPan(dt);
+                HandleKeyboardPan(dt, overUI);
             }
 
             // 2. Middle-mouse & Right-drag panning + Left/Right world & fief click tracking
@@ -193,18 +205,32 @@ namespace WarGame.Campaign
             }
         }
 
-        private void HandleKeyboardPan(float dt)
+        private void HandleKeyboardPan(float dt, bool overUI)
         {
+            GameSettingsData settings = GameSettingsStore.Current;
             Vector2 move = Vector2.zero;
             if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) move.y += 1f;
             if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) move.y -= 1f;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) move.x -= 1f;
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) move.x += 1f;
 
+            if (settings.edgeScrolling && Application.isFocused && !overUI && !IsDraggingPan)
+            {
+                const float margin = 16f;
+                Vector3 mp = Input.mousePosition;
+                if (mp.x >= 0f && mp.x <= Screen.width && mp.y >= 0f && mp.y <= Screen.height)
+                {
+                    if (mp.x <= margin) move.x -= 1f;
+                    else if (mp.x >= Screen.width - margin) move.x += 1f;
+                    if (mp.y <= margin) move.y -= 1f;
+                    else if (mp.y >= Screen.height - margin) move.y += 1f;
+                }
+            }
+
             if (move.sqrMagnitude > 0.01f)
             {
                 float speedBoost = (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) ? 1.75f : 1f;
-                float speed = _cam.orthographicSize * PanSpeedFactor * speedBoost;
+                float speed = _cam.orthographicSize * PanSpeedFactor * settings.cameraPanSpeed * speedBoost;
                 _targetPos = ClampPosition(_targetPos + move.normalized * (speed * dt), _targetZoom);
             }
         }
@@ -309,6 +335,9 @@ namespace WarGame.Campaign
             float scroll = Input.mouseScrollDelta.y;
             if (Mathf.Abs(scroll) <= 0.01f) return;
 
+            GameSettingsData settings = GameSettingsStore.Current;
+            float adjustedScroll = scroll * (settings.invertZoom ? -1f : 1f) * settings.cameraZoomSensitivity;
+
             float screenW = Mathf.Max(1f, Screen.width);
             float screenH = Mathf.Max(1f, Screen.height);
             Vector2 norm = new Vector2(
@@ -317,7 +346,7 @@ namespace WarGame.Campaign
 
             float aspect = _cam.aspect;
             float oldZoom = _targetZoom;
-            float newZoom = Mathf.Clamp(oldZoom * Mathf.Pow(0.84f, scroll), MinZoom, MaxZoom);
+            float newZoom = Mathf.Clamp(oldZoom * Mathf.Pow(0.84f, adjustedScroll), MinZoom, MaxZoom);
             if (Mathf.Abs(newZoom - oldZoom) < 0.0001f) return;
 
             // Anchor the world position directly beneath the cursor across the zoom step
