@@ -36,7 +36,8 @@ namespace WarGame.Campaign
                 }
             }
 
-            war.warscore = (float)Math.Round(ClampFloat(battleScore + occupationScore, -100f, 100f), 1);
+            float captiveScore = CaptivitySystem.ComputeCaptiveWarscoreForWar(state, war);
+            war.warscore = (float)Math.Round(ClampFloat(battleScore + occupationScore + captiveScore, -100f, 100f), 1);
             return war.warscore;
         }
 
@@ -93,6 +94,13 @@ namespace WarGame.Campaign
                         totalCost += 25f;
                     }
                 }
+            }
+
+            // Truce-guarantee hostage ward: +12 WS
+            PeaceTreatyCaptivityClause capClause = FindPendingCaptivityClause(state, draft.warId, draft.proposerKingdomId);
+            if (capClause != null && capClause.demandedHostageCharId > 0)
+            {
+                totalCost += 12f;
             }
 
             return (float)Math.Round(totalCost, 1);
@@ -386,6 +394,24 @@ namespace WarGame.Campaign
                 }
             }
 
+            // 6b. Apply pending hostage ward / prisoner exchange clauses
+            PeaceTreatyCaptivityClause capClause = FindPendingCaptivityClause(state, war.warId, victorKingdomId);
+            if (capClause != null)
+            {
+                if (capClause.exchangeAllWarPrisoners)
+                {
+                    CaptivitySystem.ExchangeWarPrisoners(state, victorKingdomId, loserKingdomId);
+                }
+                if (capClause.demandedHostageCharId > 0)
+                {
+                    CaptivitySystem.CaptureNoble(state, capClause.demandedHostageCharId, victor.rulerLordId,
+                        $"Peace of {war.name}", PrisonerCustodyMode.HonorableCustody,
+                        isHostageWard: true, trucePartnerKingdomId: loserKingdomId,
+                        truceExpiresOnDay: state.totalDays + truceDays, out _, out _);
+                }
+                ClearPendingCaptivityClause(state, war.warId, victorKingdomId);
+            }
+
             // 7. Log Peace Treaty to chronicle
             var clauses = new List<string>();
             if (annexedFiefIds.Count > 0)
@@ -396,6 +422,10 @@ namespace WarGame.Campaign
                 clauses.Add("0% tariff concession");
             if (liberatedNames.Count > 0)
                 clauses.Add($"liberation of {string.Join(", ", liberatedNames)}");
+            if (capClause != null && capClause.demandedHostageCharId > 0)
+                clauses.Add("truce-guarantee hostage ward");
+            if (capClause != null && capClause.exchangeAllWarPrisoners)
+                clauses.Add("prisoner exchange");
 
             string clauseSummary = clauses.Count > 0 ? string.Join("; ", clauses) : "White Peace";
             string logText = $"Peace Treaty signed ending the {war.name}: {clauseSummary}. ({truceMonths}-month truce.)";
@@ -412,5 +442,44 @@ namespace WarGame.Campaign
             return true;
         }
 
+        public static void SetPendingPeaceCaptivityClause(CampaignState state, int warId, int proposerKingdomId, int targetKingdomId, int demandedHostageCharId, bool exchangeAllWarPrisoners)
+        {
+            if (state?.dynasty == null || warId <= 0) return;
+            if (state.dynasty.pendingPeaceClauses == null)
+                state.dynasty.pendingPeaceClauses = new List<PeaceTreatyCaptivityClause>();
+            ClearPendingCaptivityClause(state, warId, proposerKingdomId);
+            if (demandedHostageCharId <= 0 && !exchangeAllWarPrisoners) return;
+            state.dynasty.pendingPeaceClauses.Add(new PeaceTreatyCaptivityClause
+            {
+                warId = warId,
+                proposerKingdomId = proposerKingdomId,
+                targetKingdomId = targetKingdomId,
+                demandedHostageCharId = demandedHostageCharId,
+                exchangeAllWarPrisoners = exchangeAllWarPrisoners
+            });
+        }
+
+        public static PeaceTreatyCaptivityClause FindPendingCaptivityClause(CampaignState state, int warId, int proposerKingdomId)
+        {
+            if (state?.dynasty?.pendingPeaceClauses == null || warId <= 0) return null;
+            for (int i = 0; i < state.dynasty.pendingPeaceClauses.Count; i++)
+            {
+                PeaceTreatyCaptivityClause c = state.dynasty.pendingPeaceClauses[i];
+                if (c != null && c.warId == warId && c.proposerKingdomId == proposerKingdomId)
+                    return c;
+            }
+            return null;
+        }
+
+        public static void ClearPendingCaptivityClause(CampaignState state, int warId, int proposerKingdomId)
+        {
+            if (state?.dynasty?.pendingPeaceClauses == null) return;
+            for (int i = state.dynasty.pendingPeaceClauses.Count - 1; i >= 0; i--)
+            {
+                PeaceTreatyCaptivityClause c = state.dynasty.pendingPeaceClauses[i];
+                if (c == null || (c.warId == warId && c.proposerKingdomId == proposerKingdomId))
+                    state.dynasty.pendingPeaceClauses.RemoveAt(i);
+            }
+        }
     }
 }

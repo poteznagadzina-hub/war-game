@@ -465,5 +465,51 @@ namespace WarGame.Campaign
             return true;
         }
 
+        public static bool BreakTruceAndDeclareWar(
+            CampaignState state,
+            CongiaWorldBlueprint world,
+            int attackerKingdomId,
+            int defenderKingdomId,
+            string customWarName,
+            Random rng,
+            out WarState createdWar,
+            out int hostagesExecuted,
+            out string reason)
+        {
+            createdWar = null;
+            hostagesExecuted = 0;
+            reason = null;
+
+            if (state == null || attackerKingdomId <= 0 || defenderKingdomId <= 0 || attackerKingdomId == defenderKingdomId)
+            {
+                reason = "Invalid kingdoms for truce break.";
+                return false;
+            }
+            if (!HasActiveTruce(state, attackerKingdomId, defenderKingdomId))
+            {
+                return DeclareWar(state, world, attackerKingdomId, defenderKingdomId, customWarName, out createdWar, out reason);
+            }
+
+            // Expire matching truce early
+            if (state.truces != null)
+            {
+                for (int i = state.truces.Count - 1; i >= 0; i--)
+                {
+                    if (state.truces[i] != null && state.truces[i].Matches(attackerKingdomId, defenderKingdomId))
+                        state.truces.RemoveAt(i);
+                }
+            }
+
+            hostagesExecuted = CaptivitySystem.HandleTruceBroken(state, attackerKingdomId, defenderKingdomId, rng);
+            bool ok = DeclareWar(state, world, attackerKingdomId, defenderKingdomId, customWarName, out createdWar, out reason);
+            if (ok)
+            {
+                reason = $"TRUCE BROKEN (-{CaptivitySystem.TruceBreakRenownPenalty:0} Renown)! " +
+                         (hostagesExecuted > 0 ? $"{hostagesExecuted} hostage(s) executed! " : "") + reason;
+                state.AddLog("Diplomacy", reason);
+            }
+            return ok;
+        }
+
     }
 }

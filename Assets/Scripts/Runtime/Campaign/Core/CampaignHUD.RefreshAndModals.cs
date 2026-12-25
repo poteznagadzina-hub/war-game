@@ -114,13 +114,18 @@ namespace WarGame.Campaign
                     _politicsBadgeText.text = totalBadge > 9 ? "9+" : totalBadge.ToString();
             }
 
-            bool showUrgent = openChallenges > 0 || urgentFiefGrants > 0;
+            bool imprisoned = CaptivitySystem.IsPlayerImprisoned(state);
+            bool showUrgent = imprisoned || openChallenges > 0 || urgentFiefGrants > 0;
             if (_urgentBannerObj != null)
             {
                 _urgentBannerObj.SetActive(showUrgent);
                 if (showUrgent && _urgentBannerText != null)
                 {
-                    if (firstChallenge != null)
+                    if (imprisoned)
+                    {
+                        _urgentBannerText.text = "IMPRISONED — REGENCY ACTIVE — Click for Ransom / Escape Options!";
+                    }
+                    else if (firstChallenge != null)
                     {
                         LordState chal = state.GetLord(firstChallenge.challengerLordId);
                         CongiaFiefDef fd = world != null ? world.GetFief(firstChallenge.disputedFiefId) : null;

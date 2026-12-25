@@ -319,7 +319,46 @@ namespace WarGame.Campaign
                     });
             }
 
+            // Section 6: Hostages & Prisoner Exchange
+            AddSectionHeader(_peaceBuilderContent, "6. Hostages & Prisoner Exchange");
+            string exMark = _peaceExchangePrisoners ? "<color=#66DD77>[X]</color>" : "<color=#888888>[ ]</color>";
+            StyledButton exBtn = BloodlinesUIHelper.CreateButton(_peaceBuilderContent, "ExPrisBtn",
+                $"{exMark} Exchange All War Prisoners (Mutual Release) — <color=#E8C257>0 WS</color>",
+                13, _bodyFont, b2, _white, _peaceExchangePrisoners,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+                () =>
+                {
+                    _peaceExchangePrisoners = !_peaceExchangePrisoners;
+                    DiplomacyTradeSystem.SetPendingPeaceCaptivityClause(state, war.warId, myKingdom.id, enemyLeaderId, _peaceDemandedHostageCharId, _peaceExchangePrisoners);
+                    RefreshNow();
+                });
+            exBtn.label.alignment = TextAnchor.MiddleLeft;
+            SetRowHeight(exBtn.button.gameObject, 40f);
+
+            int candidateChildId = FindEnemyHostageChildCandidate(state, enemyLeaderId);
+            if (_peaceDemandedHostageCharId > 0 && _peaceDemandedHostageCharId != candidateChildId)
+                _peaceDemandedHostageCharId = -1;
+            if (candidateChildId > 0)
+            {
+                DynastyCharacter hChild = state.dynasty.GetCharacter(candidateChildId);
+                bool hOn = _peaceDemandedHostageCharId == candidateChildId;
+                string hMark = hOn ? "<color=#66DD77>[X]</color>" : "<color=#888888>[ ]</color>";
+                StyledButton hBtn = BloodlinesUIHelper.CreateButton(_peaceBuilderContent, "DemandHostageBtn",
+                    $"{hMark} Demand Hostage Ward: <b>{hChild?.FullName ?? "Heir"}</b> (Truce Guarantee) — <color=#E8C257>12 WS</color>",
+                    13, _bodyFont, b2, _white, hOn,
+                    Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+                    () =>
+                    {
+                        _peaceDemandedHostageCharId = hOn ? -1 : candidateChildId;
+                        DiplomacyTradeSystem.SetPendingPeaceCaptivityClause(state, war.warId, myKingdom.id, enemyLeaderId, _peaceDemandedHostageCharId, _peaceExchangePrisoners);
+                        RefreshNow();
+                    });
+                hBtn.label.alignment = TextAnchor.MiddleLeft;
+                SetRowHeight(hBtn.button.gameObject, 40f);
+            }
+
             // Live Peace Acceptance Evaluation
+            DiplomacyTradeSystem.SetPendingPeaceCaptivityClause(state, war.warId, myKingdom.id, enemyLeaderId, _peaceDemandedHostageCharId, _peaceExchangePrisoners);
             PeaceTreatyDraft draft = BuildCurrentPeaceDraft(war, myKingdom.id, enemyLeaderId);
             bool accepted = DiplomacyTradeSystem.EvaluatePeaceAcceptance(state, world, draft, out float treatyCost, out float acceptanceScore);
 
@@ -452,6 +491,33 @@ namespace WarGame.Campaign
             _peaceForceTariff = false;
             _peaceLiberatedVassals.Clear();
             _peaceTruceMonths = 24;
+            _peaceDemandedHostageCharId = -1;
+            _peaceExchangePrisoners = false;
+        }
+
+        private static int FindEnemyHostageChildCandidate(CampaignState state, int enemyKingdomId)
+        {
+            if (state?.dynasty?.characters == null || enemyKingdomId <= 0) return -1;
+            KingdomState ek = state.GetKingdom(enemyKingdomId);
+            if (ek == null) return -1;
+            DynastyCharacter ruler = state.dynasty.GetHouseHead(ek.rulerLordId);
+            if (ruler?.childCharIds != null)
+            {
+                for (int i = 0; i < ruler.childCharIds.Count; i++)
+                {
+                    DynastyCharacter ch = state.dynasty.GetCharacter(ruler.childCharIds[i]);
+                    if (ch != null && ch.isAlive && ch.lordId <= 0 && !CaptivitySystem.IsCharacterImprisoned(state, ch.charId))
+                        return ch.charId;
+                }
+            }
+            for (int i = 0; i < state.dynasty.characters.Count; i++)
+            {
+                DynastyCharacter ch = state.dynasty.characters[i];
+                if (ch != null && ch.isAlive && ch.kingdomId == enemyKingdomId && ch.lordId <= 0 &&
+                    ch.isHeir && !CaptivitySystem.IsCharacterImprisoned(state, ch.charId))
+                    return ch.charId;
+            }
+            return -1;
         }
 
         private void TryAutoSelectWarWithKingdom(int otherKingdomId)

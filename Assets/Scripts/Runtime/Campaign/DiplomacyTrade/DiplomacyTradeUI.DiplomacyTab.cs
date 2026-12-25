@@ -254,9 +254,9 @@ namespace WarGame.Campaign
                 else
                 {
                     _warActionBtn.label.text = player.isRuler
-                        ? (truce ? "War Blocked (Truce)" : "Declare War")
+                        ? (truce ? "Break Truce & War!" : "Declare War")
                         : (truce ? "Truce Active" : $"Propose War ({PoliticsSystem.GetMotionProposalCost(MotionType.DeclareWar):0} Inf)");
-                    _warActionBtn.button.interactable = !truce;
+                    _warActionBtn.button.interactable = player.isRuler || !truce;
                 }
 
                 bool alreadyPact = deal != null && deal.isTradePact && !deal.isEmbargo;
@@ -324,7 +324,13 @@ namespace WarGame.Campaign
 
             if (player.isRuler)
             {
-                if (DiplomacyTradeSystem.DeclareWar(state, _manager.World, myK.id, targetK.id, null, out WarState war, out string reason))
+                bool truce = DiplomacyTradeSystem.HasActiveTruce(state, myK.id, targetK.id);
+                WarState war;
+                string reason;
+                bool ok = truce
+                    ? DiplomacyTradeSystem.BreakTruceAndDeclareWar(state, _manager.World, myK.id, targetK.id, null, _manager.Sim?.Rng, out war, out _, out reason)
+                    : DiplomacyTradeSystem.DeclareWar(state, _manager.World, myK.id, targetK.id, null, out war, out reason);
+                if (ok)
                 {
                     if (war != null) SelectWar(war.warId);
                     _manager.NotifyStateChanged(reason);

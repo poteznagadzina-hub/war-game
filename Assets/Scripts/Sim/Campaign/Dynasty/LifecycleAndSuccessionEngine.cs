@@ -255,6 +255,7 @@ namespace WarGame.Campaign
 
             victim.isAlive = false;
             victim.deathYear = state.year;
+            CaptivitySystem.CloseCaptivityForDeath(state, victim.charId);
 
             // End active marriage contract if any
             MarriageContract m = MarriageAndDivorceEngine.GetActiveMarriageForChar(state, victim.charId, includeBetrothal: true);

@@ -109,6 +109,11 @@ namespace WarGame.Campaign
                 reason = "Attacker army not found.";
                 return false;
             }
+            if (CaptivitySystem.IsLordImprisoned(state, attackerLordId))
+            {
+                reason = CaptivitySystem.GetImprisonmentBlockReason(state);
+                return false;
+            }
 
             FiefState fief = state.GetFief(fiefId);
             if (fief == null)

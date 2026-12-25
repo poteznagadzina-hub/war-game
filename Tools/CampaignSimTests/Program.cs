@@ -107,6 +107,9 @@ namespace CampaignSimTests
                 // House Council & Manor Improvements
                 HouseCouncilManorTests.Register(Run, () => _world);
 
+                // Battlefield Capture, Ransoms & Hostages
+                CaptivityTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

@@ -393,7 +393,13 @@ namespace WarGame.Campaign
 
             Button uBtn = _urgentBannerObj.AddComponent<Button>();
             uBtn.targetGraphic = uBg;
-            uBtn.onClick.AddListener(() => _manager?.OpenPoliticsModal(1));
+            uBtn.onClick.AddListener(() =>
+            {
+                if (_manager?.State != null && CaptivitySystem.IsPlayerImprisoned(_manager.State))
+                    _manager.OpenDynastyModal((int)DynastyTab.PrisonersAndHostages);
+                else
+                    _manager?.OpenPoliticsModal(1);
+            });
             UIButtonSound sfx = _urgentBannerObj.AddComponent<UIButtonSound>();
             sfx.soundKind = UIButtonSoundKind.Confirm;
 

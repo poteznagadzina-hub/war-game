@@ -34,6 +34,7 @@ namespace WarGame.Campaign
             HouseCouncilAndManorEngine.DailyTick(state, rng);
             LifecycleAndSuccessionEngine.DailyTick(state, world, rng);
             IntrigueAndSecretsEngine.DailyTick(state, world, rng);
+            CaptivitySystem.DailyTick(state, world, rng);
         }
 
         public static int GetSpouseLordId(CampaignState state, int lordId)

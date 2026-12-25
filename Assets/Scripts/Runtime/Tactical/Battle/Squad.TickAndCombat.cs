@@ -460,6 +460,30 @@ namespace WarGame
                 Position = map != null ? map.ClampToMapAndPassable(next, Position) : next;
             }
 
+            // Strict Kriegsspiel: reaching any map border while not encircled on 2+ sides guarantees escape
+            if (!HasEscapedBorder && NobleCharId > 0)
+            {
+                bool atBorder = Position.x <= 2.6f || Position.x >= BattlefieldMap.MapWidth - 2.6f ||
+                                Position.y <= 2.6f || Position.y >= BattlefieldMap.MapHeight - 2.6f;
+                if (atBorder)
+                {
+                    var hostilePos = new List<Vector2>();
+                    for (int i = 0; i < mgr.Squads.Count; i++)
+                    {
+                        Squad o = mgr.Squads[i];
+                        if (o != null && o.Faction != Faction && o.IsAlive)
+                            hostilePos.Add(o.Position);
+                    }
+                    int sides = Campaign.CampaignBattleBridge.CountEncircledSides(Position.x, Position.y, hostilePos);
+                    if (sides < 2)
+                    {
+                        HasEscapedBorder = true;
+                        Waypoints.Clear();
+                        return;
+                    }
+                }
+            }
+
             // Check distance to nearest enemy
             float nearestEnemyDist = 999f;
             for (int i = 0; i < mgr.Squads.Count; i++)

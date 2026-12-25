@@ -162,7 +162,8 @@ namespace WarGame.Campaign
             float survivingPlayerCommanderHpRatio,
             List<float> survivingEnemySquadHpRatios,
             float survivingEnemyCommanderHpRatio,
-            List<CampaignCompanionOutcome> companionOutcomes = null)
+            List<CampaignCompanionOutcome> companionOutcomes = null,
+            List<TacticalNobleCaptureTelemetry> nobleTelemetry = null)
         {
             if (ctx == null)
                 throw new ArgumentNullException(nameof(ctx));
@@ -196,6 +197,7 @@ namespace WarGame.Campaign
                 survivingEnemySquadHpRatios = eRatios,
                 survivingEnemyCommanderHpRatio = Clamp01(survivingEnemyCommanderHpRatio),
                 companionOutcomes = companionOutcomes ?? new List<CampaignCompanionOutcome>(),
+                nobleTelemetry = nobleTelemetry ?? new List<TacticalNobleCaptureTelemetry>(),
                 lootGold = lootGold,
                 renownGained = renown,
                 influenceGained = influence,
@@ -397,6 +399,16 @@ namespace WarGame.Campaign
                         if (!string.IsNullOrEmpty(defNote))
                             extraLog = string.IsNullOrEmpty(extraLog) ? defNote : $"{extraLog} {defNote}";
                     }
+                    if (attacker != null)
+                    {
+                        List<CapturedNobleOutcome> siegeCaps = RollSiegeFallCaptures(state, fief, attacker, fiefName, null);
+                        if (siegeCaps.Count > 0)
+                        {
+                            if (result.capturedNobles == null) result.capturedNobles = new List<CapturedNobleOutcome>();
+                            result.capturedNobles.AddRange(siegeCaps);
+                            extraLog += $" Captured {siegeCaps.Count} resident noble(s)!";
+                        }
+                    }
                 }
                 else
                 {
@@ -482,14 +494,21 @@ namespace WarGame.Campaign
                 }
             }
 
-            // 5. Clear active encounter and record chronicle entry
+            // 5. Evaluate Battlefield Capture (strict live Kriegsspiel or auto-resolve cavalry roll)
+            string battleName = string.IsNullOrEmpty(ctx.battleTitle) ? $"Battle of {fiefName}" : ctx.battleTitle;
+            var battleCaps = ApplyBattleCaptures(state, world, ctx, result, winnerLord, loserLord, battleName, null);
+            if (battleCaps != null && battleCaps.Count > 0)
+            {
+                extraLog += $" Captured: {string.Join(", ", battleCaps.ConvertAll(c => c.name))}.";
+            }
+
+            // 6. Clear active encounter and record chronicle entry
             state.hasActiveEncounter = false;
             if (state.activeEncounter != null)
             {
                 state.activeEncounter.resolved = true;
             }
 
-            string battleName = string.IsNullOrEmpty(ctx.battleTitle) ? $"Battle of {fiefName}" : ctx.battleTitle;
             string pOutcome = result.playerWon ? "Victory" : (result.retreated ? "Retreat" : "Defeat");
             string spoilsNote = result.playerWon
                 ? $" (+{result.lootGold} uncia, +{result.renownGained:0.#} Renown)"

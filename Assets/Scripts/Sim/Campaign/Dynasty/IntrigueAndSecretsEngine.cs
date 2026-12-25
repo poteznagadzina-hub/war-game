@@ -348,17 +348,31 @@ namespace WarGame.Campaign
                 reason = "Invalid plot target.";
                 return false;
             }
-            if (plotter.charId == target.charId)
+            if (plotter.charId == target.charId && kind != PlotKind.RescuePrisoner)
             {
                 reason = "Cannot plot against yourself.";
                 return false;
             }
 
+            int opposingHouseLordId = target.originHouseLordId;
+            string summaryText = $"{kind} plot against {target.FullName}";
+            if (kind == PlotKind.RescuePrisoner)
+            {
+                CaptivityRecord cap = CaptivitySystem.GetActiveCaptivityForChar(state, target.charId);
+                if (cap == null)
+                {
+                    reason = $"{target.FullName} is not currently imprisoned.";
+                    return false;
+                }
+                opposingHouseLordId = cap.captorHouseLordId;
+                summaryText = $"Rescue plot to free {target.FullName}";
+            }
+
             HouseCouncilBonuses plotterBonus = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, plotterLordId);
-            HouseCouncilBonuses targetBonus = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, target.originHouseLordId);
+            HouseCouncilBonuses targetBonus = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, opposingHouseLordId);
             float initSecrecy = 82f + (plotter.HasTrait(CharacterTrait.Deceitful) ? 10f : 0f)
                 + plotterBonus.plotInitialSecrecyBonus
-                - (target.HasTrait(CharacterTrait.Paranoid) ? 15f : 0f)
+                - (kind == PlotKind.RescuePrisoner ? 0f : (target.HasTrait(CharacterTrait.Paranoid) ? 15f : 0f))
                 - targetBonus.intriguePts * 0.4f;
 
             plot = new IntriguePlot
@@ -368,17 +382,19 @@ namespace WarGame.Campaign
                 plotterCharId = plotter.charId,
                 plotterHouseLordId = plotterLordId,
                 targetCharId = target.charId,
-                targetHouseLordId = target.originHouseLordId,
+                targetHouseLordId = opposingHouseLordId,
                 secondaryKingdomId = secondaryKingdomId,
                 progress = 15f,
                 secrecy = Math.Max(20f, Math.Min(98f, initSecrecy)),
                 isActive = true,
                 startedDay = state.totalDays,
-                summary = $"{kind} plot against {target.FullName}"
+                summary = summaryText
             };
 
             state.dynasty.plots.Add(plot);
-            reason = $"Initiated {kind} plot against {target.FullName}.";
+            reason = kind == PlotKind.RescuePrisoner
+                ? $"Initiated rescue plot for {target.FullName}."
+                : $"Initiated {kind} plot against {target.FullName}.";
             return true;
         }
 
@@ -406,6 +422,10 @@ namespace WarGame.Campaign
             LordState targetLord = target != null ? state.GetLord(target.originHouseLordId) : null;
 
             float execBonus = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, p.plotterHouseLordId).plotExecuteChanceBonus;
+            if (p.kind == PlotKind.RescuePrisoner && plotter != null)
+            {
+                execBonus += plotter.intrigue * 0.02f;
+            }
             float chance = Math.Max(0.20f, Math.Min(0.95f, (p.progress * 0.65f + p.secrecy * 0.35f) / 100f + execBonus));
             bool success = forceSuccess || rng.NextDouble() <= chance;
 
@@ -415,6 +435,28 @@ namespace WarGame.Campaign
             if (!success)
             {
                 p.isExposed = true;
+                if (p.kind == PlotKind.RescuePrisoner)
+                {
+                    CaptivityRecord rec = CaptivitySystem.GetActiveCaptivityForChar(state, p.targetCharId);
+                    if (rec != null)
+                    {
+                        rec.failedEscapeAttempts++;
+                        rec.custodyMode = PrisonerCustodyMode.Dungeon;
+                    }
+                    LordState captorLord = state.GetLord(p.targetHouseLordId);
+                    if (plotterLord != null && captorLord != null && plotterLord.id != captorLord.id)
+                    {
+                        captorLord.AdjustRelation(plotterLord.id, -20);
+                        plotterLord.AdjustRelation(captorLord.id, -20);
+                    }
+                    state.dynasty.AddDrama(state, "Intrigue", 2,
+                        $"Rescue Plot Foiled: {target?.FullName}",
+                        "The captor's guards intercepted the rescue agents and tightened security.",
+                        p.plotterCharId, p.targetCharId, actorLordId);
+                    reason = $"Rescue plot failed and was exposed! {target?.firstName} remains in the Dungeon.";
+                    return false;
+                }
+
                 if (plotter != null && target != null)
                 {
                     BondAndTraitEngine.AddBondTag(state, plotter.charId, target.charId, BondType.Betrayer);
@@ -496,6 +538,10 @@ namespace WarGame.Campaign
                     if (kA > 0 && kB > 0 && kA != kB)
                         DiplomacyTradeSystem.SetRelation(state, kA, kB, DiplomaticStance.Rival);
                     reason = "Shattered diplomatic alliance between rival realms.";
+                    break;
+
+                case PlotKind.RescuePrisoner:
+                    CaptivitySystem.FreeCaptiveByRescue(state, p.targetCharId, out reason);
                     break;
             }
 
@@ -601,6 +647,8 @@ namespace WarGame.Campaign
                         ? HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, p.targetHouseLordId).intriguePts
                         : 0f;
                     float progGain = (1.4f + (plotter != null && plotter.HasTrait(CharacterTrait.Ambitious) ? 0.5f : 0f)) * progMult;
+                    if (p.kind == PlotKind.RescuePrisoner && plotter != null)
+                        progGain += plotter.intrigue * 0.25f;
                     float secLoss = 0.25f + (target != null && target.HasTrait(CharacterTrait.Paranoid) ? 0.45f : 0f) + targetIntrigue * 0.03f;
                     p.progress = Math.Min(100f, p.progress + progGain);
                     p.secrecy = Math.Max(0f, p.secrecy - secLoss);

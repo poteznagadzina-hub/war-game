@@ -49,7 +49,8 @@ namespace WarGame.Campaign
         Assassination = 2,
         Defection = 3,
         Sabotage = 4,
-        BreakAlliance = 5
+        BreakAlliance = 5,
+        RescuePrisoner = 6
     }
 
     public enum DivorceReason
@@ -69,7 +70,8 @@ namespace WarGame.Campaign
         DramaLog = 4,
         Education = 5,
         Careers = 6,
-        ManorAndCouncil = 7
+        ManorAndCouncil = 7,
+        PrisonersAndHostages = 8
     }
 
     public enum ManorWingType
@@ -142,5 +144,20 @@ namespace WarGame.Campaign
         LateTrimester = 2,
         Delivered = 3,
         Miscarried = 4
+    }
+
+    public enum PrisonerCustodyMode
+    {
+        Dungeon = 0,
+        HonorableCustody = 1
+    }
+
+    public enum RansomCounterOfferKind
+    {
+        None = 0,
+        PrisonerSwap = 1,
+        DebtIOU = 2,
+        TariffWaiver = 3,
+        MinorFiefCession = 4
     }
 }

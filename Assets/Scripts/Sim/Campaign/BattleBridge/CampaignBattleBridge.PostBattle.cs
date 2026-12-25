@@ -528,6 +528,12 @@ namespace WarGame.Campaign
                 if (c == null || !c.isAlive) continue;
 
                 outcomeByChar.TryGetValue(cu.charId, out CampaignCompanionOutcome o);
+                if (o != null && o.captured)
+                {
+                    c.isWounded = true;
+                    c.woundedUntilDay = state.totalDays + 30;
+                    continue;
+                }
                 bool died = o != null && (o.diedInBattle || o.survivingHpRatio <= 0.001f);
                 if (died)
                 {

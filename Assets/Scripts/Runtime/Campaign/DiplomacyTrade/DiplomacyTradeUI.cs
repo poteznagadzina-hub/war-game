@@ -58,6 +58,8 @@ namespace WarGame.Campaign
         private bool _peaceForceTariff;
         private readonly HashSet<int> _peaceLiberatedVassals = new HashSet<int>();
         private int _peaceTruceMonths = 24;
+        private int _peaceDemandedHostageCharId = -1;
+        private bool _peaceExchangePrisoners;
 
         // Tab 2: Two-Tier Trade & Congia Markets
         private Text _strategicGoodsSummaryText;
