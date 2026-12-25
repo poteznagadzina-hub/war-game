@@ -16,14 +16,15 @@ namespace WarGame.Campaign
             }
 
             EconomyState econ = state?.economy;
-            if (_lastActiveView != CampaignMapView.Economy || econ == null || econ.caravans == null)
+            float fade = ComputeSmoothFadeIn(zoom, LodCloseMaxZoom, 11f);
+            if (_lastActiveView != CampaignMapView.Economy || econ == null || econ.caravans == null || fade <= 0.02f)
             {
                 for (int i = 0; i < _caravanPool.Count; i++)
                     if (_caravanPool[i] != null) _caravanPool[i].gameObject.SetActive(false);
                 return;
             }
 
-            float scale = Mathf.Clamp(zoom * 0.032f, 0.28f, 1.35f);
+            float scale = Mathf.Clamp(ComputeZoomCurve(zoom, 0.20f, 0.92f), 0.20f, 0.92f);
             int used = 0;
             for (int i = 0; i < econ.caravans.Count; i++)
             {
@@ -33,9 +34,11 @@ namespace WarGame.Campaign
                 sr.gameObject.SetActive(true);
                 sr.transform.localPosition = new Vector3(c.worldX, c.worldY, -1.6f);
                 sr.transform.localScale = new Vector3(scale, scale, 1f);
-                sr.color = c.ownerLordId == state.playerLordId
+                Color col = c.ownerLordId == state.playerLordId
                     ? new Color(0.98f, 0.84f, 0.30f, 0.95f)
                     : (c.isSea ? new Color(0.45f, 0.82f, 0.96f, 0.90f) : new Color(0.90f, 0.72f, 0.45f, 0.90f));
+                col.a *= fade;
+                sr.color = col;
                 used++;
             }
 

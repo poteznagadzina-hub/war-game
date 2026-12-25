@@ -16,8 +16,8 @@ namespace WarGame.Campaign
         public const int CavalrySoldiersPerSquad = 24;
 
         public const float DailySupplyPerSoldier = 0.05f;
-        public const float CapacityPerSoldier = 1.25f;
-        public const float MinMaxSupplies = 100f;
+        public const float CapacityPerSoldier = 1.69f;
+        public const float MinMaxSupplies = 135f;
 
         public const float BaseSupplyUnitPrice = 1.5f;
         public const float GranaryPriceDiscountPct = 0.10f;

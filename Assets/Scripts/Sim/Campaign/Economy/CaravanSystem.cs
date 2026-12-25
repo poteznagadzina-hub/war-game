@@ -10,6 +10,14 @@ namespace WarGame.Campaign
     public static class CaravanSystem
     {
         public const int MaxActiveCaravans = 36;
+        public const float CharterLandCaravanBaseSpeed = 2.04f;
+        public const float CharterSeaCaravanBaseSpeed = 2.88f;
+        public const float MerchantLandCaravanBaseSpeed = 1.92f;
+        public const float MerchantSeaCaravanBaseSpeed = 2.70f;
+        public const float MinCaravanSpeedPerDay = 0.024f;
+        public const float MaxCharterCaravanSpeedPerDay = 0.15f;
+        public const float MaxMerchantCaravanSpeedPerDay = 0.132f;
+        public const float DailyPiracyChanceFactor = 0.009f;
 
         public static void DailyTick(CampaignState state, CongiaWorldBlueprint world, System.Random rng)
         {
@@ -47,10 +55,10 @@ namespace WarGame.Campaign
                     continue;
                 }
 
-                // Random piracy/banditry check (reduced by escort power)
+                // Random piracy/banditry check (reduced by escort power; scaled by 0.60x to match longer transit days)
                 if (rng != null && c.progress > 0.15f && c.progress < 0.85f)
                 {
-                    float chance = c.riskLevel * 0.015f / Mathf.Max(0.5f, c.escortPower);
+                    float chance = c.riskLevel * DailyPiracyChanceFactor / Mathf.Max(0.5f, c.escortPower);
                     if (rng.NextDouble() < chance)
                     {
                         c.state = CaravanState.Lost;
@@ -244,7 +252,10 @@ namespace WarGame.Campaign
 
             float dist = Mathf.Max(4f, Vector2.Distance(new Vector2(origDef.worldX, origDef.worldY), new Vector2(destDef.worldX, destDef.worldY)));
             bool isSea = origDef.isCoastal && destDef.isCoastal;
-            float speed = Mathf.Clamp((isSea ? 4.8f : 3.4f) / dist, 0.04f, 0.25f);
+            float speed = Mathf.Clamp(
+                (isSea ? SeaCaravanSpeedOrCharter(true) : SeaCaravanSpeedOrCharter(false)) / dist,
+                MinCaravanSpeedPerDay,
+                MaxCharterCaravanSpeedPerDay);
             float p = MarketPricingEngine.GetLocalGoodPrice(state, world, ch.sourceFiefId, ch.goodId);
 
             econ.caravans.Add(new TradeCaravan
@@ -271,6 +282,9 @@ namespace WarGame.Campaign
             });
         }
 
+        private static float SeaCaravanSpeedOrCharter(bool isSea) =>
+            isSea ? CharterSeaCaravanBaseSpeed : CharterLandCaravanBaseSpeed;
+
         private static bool SpawnMerchantCaravan(CampaignState state, CongiaWorldBlueprint world, EconomyState econ, ArbitrageOpportunity op)
         {
             MarketState bm = econ.GetMarket(op.buyMarketId);
@@ -284,7 +298,10 @@ namespace WarGame.Campaign
 
             float qty = Mathf.Min(10f, bg.stock * 0.25f);
             bg.stock = Mathf.Max(0f, bg.stock - qty);
-            float speed = Mathf.Clamp((op.isSea ? 4.5f : 3.2f) / Mathf.Max(4f, op.distance), 0.04f, 0.22f);
+            float speed = Mathf.Clamp(
+                (op.isSea ? MerchantSeaCaravanBaseSpeed : MerchantLandCaravanBaseSpeed) / Mathf.Max(4f, op.distance),
+                MinCaravanSpeedPerDay,
+                MaxMerchantCaravanSpeedPerDay);
 
             econ.caravans.Add(new TradeCaravan
             {

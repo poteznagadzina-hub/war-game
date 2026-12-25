@@ -68,11 +68,13 @@ namespace WarGame.Campaign
             int used = 0;
             // Public Tournament announcements (criers) are intentionally exempt from Hard Shroud
             // and remain drawn above HardShroudOverlay (sortingOrder 22/23, TournamentMarkerZ = -0.32f).
-            bool show = state?.dynasty?.tournaments != null && _world != null && _lastActiveView != CampaignMapView.Economy;
+            float fade = ComputeSmoothFadeIn(zoom, LodFarMinZoom, 28f);
+            bool show = state?.dynasty?.tournaments != null && _world != null && fade > 0.02f;
             if (show)
             {
-                float scale = Mathf.Lerp(0.85f, 2.05f, Mathf.InverseLerp(6f, 56f, zoom));
-                float bob = Mathf.Sin(Time.unscaledTime * 2.2f) * 0.08f * scale;
+                float scale = ComputeZoomCurve(zoom, 0.58f, 1.44f);
+                float bob = Mathf.Sin(Time.unscaledTime * 2.2f) * 0.07f * scale;
+                float viewAlpha = _lastActiveView == CampaignMapView.Economy ? 0.65f : 1.0f;
 
                 for (int i = 0; i < state.dynasty.tournaments.Count && used < _tournamentPool.Count; i++)
                 {
@@ -83,9 +85,12 @@ namespace WarGame.Campaign
 
                     TournamentMarkerSlot slot = _tournamentPool[used++];
                     slot.boundFiefId = t.hostFiefId;
-                    slot.tr.position = new Vector3(def.worldX + 0.55f * scale, def.worldY + 0.95f * scale + bob, TournamentMarkerZ);
+                    slot.tr.position = new Vector3(def.worldX + 0.50f * scale, def.worldY + 0.85f * scale + bob, TournamentMarkerZ);
                     slot.tr.localScale = new Vector3(scale, scale, 1f);
-                    slot.banner.color = GetTournamentFlavorColor(t.flavor);
+                    Color bCol = GetTournamentFlavorColor(t.flavor);
+                    bCol.a *= fade * viewAlpha;
+                    slot.banner.color = bCol;
+                    slot.chalice.color = new Color(0.98f, 0.85f, 0.34f, fade * viewAlpha);
                     slot.root.SetActive(true);
                 }
             }

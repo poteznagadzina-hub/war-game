@@ -103,7 +103,7 @@ namespace WarGame.Campaign
             if (used > 0)
             {
                 float zRef = _lastLodZoom > 0f ? _lastLodZoom : (Camera.main != null ? Camera.main.orthographicSize : 28f);
-                float siegeScale = Mathf.Lerp(0.85f, 2.20f, Mathf.InverseLerp(6f, 56f, zRef));
+                float siegeScale = ComputeZoomCurve(zRef, 0.58f, 1.54f);
                 if (_lastActiveView == CampaignMapView.Politics) siegeScale *= 0.72f;
                 for (int i = 0; i < used; i++)
                 {
@@ -132,14 +132,18 @@ namespace WarGame.Campaign
             }
 
             int viewerKingdomId = GetPlayerKingdomId(state);
+            LordState playerRef = state.GetPlayerLord();
+            int playerPursuitId = playerRef?.army != null ? playerRef.army.pursuitTargetLordId : -1;
+            float aiZoomFade = ComputeSmoothFadeIn(zoom, LodFarMinZoom, 28f);
 
-            // First pass: count stationary land armies sharing a fief for clean radial fan-out
+            // First pass: count visible stationary land armies sharing a fief for clean radial fan-out
             for (int i = 0; i < state.lords.Count; i++)
             {
                 LordState lord = state.lords[i];
                 if (lord == null || lord.army == null) continue;
                 if (!lord.isPlayer && lord.army.GetActiveSquadCount() <= 0 && lord.army.commanderHpRatio <= 0.01f) continue;
                 if (!lord.isPlayer && viewerKingdomId > 0 && !CampaignIntelEngine.IsEnemyArmyVisible(state, viewerKingdomId, lord.id)) continue;
+                if (!lord.isPlayer && lord.id != playerPursuitId && aiZoomFade <= 0.02f) continue;
 
                 if (!lord.army.isMoving && !lord.army.isAtSea && lord.army.currentFiefId > 0)
                 {
@@ -150,11 +154,10 @@ namespace WarGame.Campaign
                 }
             }
 
-            float zNorm = Mathf.InverseLerp(6f, 56f, zoom);
-            float aiScale = Mathf.Lerp(0.95f, 2.55f, zNorm);
+            float aiScale = ComputeZoomCurve(zoom, 0.62f, 1.78f);
             float playerScale = aiScale * 1.24f;
-            float trailZoomScale = Mathf.Lerp(0.65f, 1.45f, zNorm);
-            bool showAiCount = zoom <= 32f;
+            float trailZoomScale = ComputeZoomCurve(zoom, 0.45f, 1.05f);
+            bool showAiCount = zoom <= 24f;
             float unscaledTime = Time.unscaledTime;
 
             int used = 0;
@@ -167,6 +170,9 @@ namespace WarGame.Campaign
                 if (!lord.isPlayer && squadCount <= 0 && lord.army.commanderHpRatio <= 0.01f)
                     continue;
                 if (!lord.isPlayer && viewerKingdomId > 0 && !CampaignIntelEngine.IsEnemyArmyVisible(state, viewerKingdomId, lord.id))
+                    continue;
+                // Far zoom (Continental): keep active player warhost + pursued target visible, hide ambient AI clutter
+                if (!lord.isPlayer && lord.id != playerPursuitId && aiZoomFade <= 0.02f)
                     continue;
 
                 ArmyBannerSlot slot = EnsureArmyPoolSlot(used++);
@@ -192,11 +198,11 @@ namespace WarGame.Campaign
                     _fiefArmyStackCursor.TryGetValue(lord.army.currentFiefId, out int idx);
                     _fiefArmyStackCursor[lord.army.currentFiefId] = idx + 1;
                     float angle = (idx / (float)totalAtFief) * Mathf.PI * 2f + 0.5f;
-                    renderPos += new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 1.15f;
+                    renderPos += new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 0.82f;
                 }
                 else
                 {
-                    renderPos += new Vector2(0f, lord.army.isAtSea ? 0.15f : 0.48f);
+                    renderPos += new Vector2(0f, lord.army.isAtSea ? 0.12f : 0.34f);
                 }
 
                 slot.basePos = renderPos;
@@ -209,8 +215,10 @@ namespace WarGame.Campaign
                 float viewScaleMult = 1f;
                 if (!lord.isPlayer)
                 {
-                    if (_lastActiveView == CampaignMapView.Politics) { aiAlpha = 0.42f; viewScaleMult = 0.85f; }
-                    else if (_lastActiveView == CampaignMapView.Economy) { aiAlpha = 0.25f; viewScaleMult = 0.75f; }
+                    float lodMult = (lord.id == playerPursuitId) ? 1f : aiZoomFade;
+                    if (_lastActiveView == CampaignMapView.Politics) { aiAlpha = 0.42f * lodMult; viewScaleMult = 0.85f; }
+                    else if (_lastActiveView == CampaignMapView.Economy) { aiAlpha = 0.25f * lodMult; viewScaleMult = 0.75f; }
+                    else { aiAlpha = lodMult; }
                 }
                 bannerColor.a = aiAlpha;
                 slot.shield.color = bannerColor;
@@ -230,7 +238,7 @@ namespace WarGame.Campaign
 
                 float s = (lord.isPlayer ? playerScale : aiScale) * viewScaleMult;
                 slot.tr.localScale = new Vector3(s, s, 1f);
-                slot.countRenderer.enabled = lord.isPlayer || (showAiCount && _lastActiveView == CampaignMapView.Campaign);
+                slot.countRenderer.enabled = lord.isPlayer || (showAiCount && _lastActiveView == CampaignMapView.Campaign && aiAlpha > 0.15f);
 
                 // Switch seamlessly between heraldic land banner & sailing ship caravel
                 ApplyArmyTokenPose(slot, s, unscaledTime);
@@ -371,8 +379,7 @@ namespace WarGame.Campaign
             }
             _playerIsPursuing = isPursuing;
 
-            float zNorm = Mathf.InverseLerp(6f, 56f, zoom);
-            float lineW = Mathf.Lerp(0.18f, 0.54f, zNorm);
+            float lineW = ComputeZoomCurve(zoom, 0.11f, 0.36f, 0.78f);
             Color landColor = isHostileTarget ? LandPathHostile : LandPathGold;
 
             Vector2 finalTargetPos = new Vector2(army.worldX, army.worldY);
@@ -439,7 +446,7 @@ namespace WarGame.Campaign
 
                     _playerTargetRing.transform.position = new Vector3(finalTargetPos.x, finalTargetPos.y, MarchPathZ - 0.02f);
                     _playerTargetRing.color = isPursuing ? LandPathHostile : LandPathGold;
-                    float rs = Mathf.Lerp(1.1f, 2.7f, zNorm) * (isPursuing ? 1.15f : 1.0f);
+                    float rs = ComputeZoomCurve(zoom, 0.75f, 1.85f) * (isPursuing ? 1.15f : 1.0f);
                     _playerTargetRing.transform.localScale = new Vector3(rs, rs, 1f);
                     if (!_playerTargetRing.gameObject.activeSelf)
                         _playerTargetRing.gameObject.SetActive(true);
@@ -491,8 +498,7 @@ namespace WarGame.Campaign
             }
 
             float zoom = _lastLodZoom > 0f ? _lastLodZoom : (Camera.main != null ? Camera.main.orthographicSize : 28f);
-            float zNorm = Mathf.InverseLerp(6f, 56f, zoom);
-            float lineW = Mathf.Lerp(0.14f, 0.40f, zNorm);
+            float lineW = ComputeZoomCurve(zoom, 0.09f, 0.28f, 0.78f);
             Color landColor = _hoverPreviewHostile ? HoverLandHostile : HoverLandGold;
 
             int used = RenderWaypointRuns(
@@ -659,8 +665,8 @@ namespace WarGame.Campaign
 
             _focusLabel.boundId = focusId;
             SetHaloLabelText(_focusLabel, def.DisplayName);
-            float zoomScale = Mathf.Lerp(0.60f, 1.65f, Mathf.InverseLerp(6f, 56f, _lastLodZoom > 0f ? _lastLodZoom : 28f));
-            _focusLabel.tr.position = new Vector3(def.worldX, def.worldY + 1.35f * zoomScale, FocusLabelZ);
+            float zoomScale = ComputeZoomCurve(_lastLodZoom > 0f ? _lastLodZoom : 28f, 0.48f, 1.42f, 0.78f);
+            _focusLabel.tr.position = new Vector3(def.worldX, def.worldY + 1.15f * zoomScale, FocusLabelZ);
             _focusLabel.root.SetActive(true);
         }
 
