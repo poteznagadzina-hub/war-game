@@ -207,6 +207,8 @@ namespace WarGame.Campaign
             LegacySummary = gameObject.AddComponent<LegacySummaryUI>();
             LegacySummary.Initialize(canvasRoot, theme, this);
 
+            InitializeQuestUI(canvasRoot, theme);
+
             _isInitialized = true;
         }
 
@@ -259,6 +261,7 @@ namespace WarGame.Campaign
                         (DynastyUI != null && DynastyUI.IsOpen) ||
                         (TournamentMiniGame != null && TournamentMiniGame.IsOpen) ||
                         (CharacterSheet != null && CharacterSheet.IsOpen) ||
+                        (QuestJournal != null && QuestJournal.IsOpen) ||
                         (FiefPanel != null && FiefPanel.IsOpen))
                     {
                         CloseAllModals();
@@ -266,6 +269,7 @@ namespace WarGame.Campaign
                 }
             }
 
+            HandleQuestHotkeyInput();
             FlushQueuedPopupsIfReady();
 
             // Advance real-time simulation clock when not blocked by an encounter modal
@@ -384,12 +388,14 @@ namespace WarGame.Campaign
             string lordName,
             string houseName,
             string bannerHex,
-            CharacterCreationRequest playerCharacter = null)
+            CharacterCreationRequest playerCharacter = null,
+            bool? guidedQuestsEnabled = null)
         {
             if (Sim == null) return;
 
             int seed = (Guid.NewGuid().GetHashCode() & 0x7FFFFFFF) % 8999999 + 100000;
-            Sim.StartNewCampaign(kingdomId, startingFiefId, lordName, houseName, bannerHex, seed, playerCharacter);
+            bool questsOn = guidedQuestsEnabled.HasValue ? guidedQuestsEnabled.Value : GuidedQuestsEnabledForNewCampaign;
+            Sim.StartNewCampaign(kingdomId, startingFiefId, lordName, houseName, bannerHex, seed, playerCharacter, questsOn);
 
             SetupUI?.Close();
             CharacterCreation?.Close();
@@ -408,6 +414,7 @@ namespace WarGame.Campaign
 
             SaveAutosave();
             HudUI?.RefreshNow();
+            RefreshQuestUI();
             HudUI?.ShowToast($"Campaign begun! Space to unpause, RMB to march.", ToastGold);
         }
 
@@ -440,6 +447,7 @@ namespace WarGame.Campaign
             RefreshCampaignMapVisuals();
             FocusOnPlayerArmy();
             HudUI?.RefreshNow();
+            RefreshQuestUI();
 
             // Resume any unresolved encounter stored in the save
             if (State != null && State.hasActiveEncounter && State.activeEncounter != null && !State.activeEncounter.resolved)
@@ -505,6 +513,7 @@ namespace WarGame.Campaign
             _mapRefreshNeeded = true;
             RefreshCampaignMapVisuals();
             HudUI?.RefreshNow();
+            RecordQuestMapView(view);
         }
 
         public void SetMapMode(MapMode mode)
@@ -515,6 +524,7 @@ namespace WarGame.Campaign
             _mapRefreshNeeded = true;
             RefreshCampaignMapVisuals();
             HudUI?.RefreshNow();
+            RecordQuestMapView(ActiveView);
         }
 
         public void SetSelectedEconomyGood(int goodId)

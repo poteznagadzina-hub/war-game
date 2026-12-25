@@ -59,6 +59,7 @@ namespace WarGame.Campaign
         private Text _fiefMetaText;
         private Text _fiefGoodsText;
         private Text _fiefNoticeText;
+        private Toggle _guidedQuestsToggle;
         private StyledButton _beginCampaignBtn;
 
         // Bottom-center live hover hint
@@ -100,6 +101,8 @@ namespace WarGame.Campaign
 
             EnsureDefaultSelection();
             RebuildKingdomList();
+            if (_guidedQuestsToggle != null)
+                _guidedQuestsToggle.SetIsOnWithoutNotify(_manager == null || _manager.GuidedQuestsEnabledForNewCampaign);
             SetActiveTab(showLoadTab);
 
             if (!showLoadTab)
@@ -321,7 +324,7 @@ namespace WarGame.Campaign
             // Starting Fief Readout Box
             RectTransform fBox = BloodlinesUIHelper.CreatePanel(rightPanel, "StartingFiefBox", _theme, _white,
                 new Vector2(0f, 0f), new Vector2(1f, 1f),
-                new Vector2(14f, 136f), new Vector2(-14f, -396f), useMainMenuFrame: false);
+                new Vector2(14f, 168f), new Vector2(-14f, -396f), useMainMenuFrame: false);
 
             BloodlinesUIHelper.CreateNoticeHeader(fBox, "StartFiefHdr", "Starting Domain", _theme, _white, _displayFont,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(6f, -38f), new Vector2(-6f, -6f), 19);
@@ -346,6 +349,8 @@ namespace WarGame.Campaign
                 12, TextAnchor.LowerLeft, BloodlinesUIHelper.MutedGrey,
                 new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(14f, 8f), new Vector2(-14f, 48f),
                 _bodyFont, FontStyle.Italic);
+
+            BuildGuidedQuestsToggle(rightPanel);
 
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
@@ -485,6 +490,58 @@ namespace WarGame.Campaign
                 () => SetActiveTab(false));
 
             _loadTabRoot.SetActive(false);
+        }
+
+        private void BuildGuidedQuestsToggle(Transform parent)
+        {
+            GameObject row = new GameObject("GuidedQuestsToggleRow");
+            row.transform.SetParent(parent, false);
+            RectTransform rowRt = row.AddComponent<RectTransform>();
+            rowRt.anchorMin = new Vector2(0f, 0f);
+            rowRt.anchorMax = new Vector2(1f, 0f);
+            rowRt.offsetMin = new Vector2(16f, 134f);
+            rowRt.offsetMax = new Vector2(-16f, 162f);
+
+            Image rowBg = row.AddComponent<Image>();
+            rowBg.sprite = _white;
+            rowBg.color = new Color(0.11f, 0.10f, 0.10f, 0.78f);
+
+            GameObject boxGo = new GameObject("Checkbox");
+            boxGo.transform.SetParent(rowRt, false);
+            RectTransform bRt = boxGo.AddComponent<RectTransform>();
+            bRt.anchorMin = new Vector2(0f, 0.5f);
+            bRt.anchorMax = new Vector2(0f, 0.5f);
+            bRt.offsetMin = new Vector2(8f, -10f);
+            bRt.offsetMax = new Vector2(28f, 10f);
+            Image boxImg = boxGo.AddComponent<Image>();
+            boxImg.sprite = _white;
+            boxImg.color = new Color(0.22f, 0.20f, 0.20f, 1f);
+
+            GameObject checkGo = new GameObject("Checkmark");
+            checkGo.transform.SetParent(bRt, false);
+            RectTransform cRt = checkGo.AddComponent<RectTransform>();
+            cRt.anchorMin = Vector2.zero;
+            cRt.anchorMax = Vector2.one;
+            cRt.offsetMin = new Vector2(3f, 3f);
+            cRt.offsetMax = new Vector2(-3f, -3f);
+            Image checkImg = checkGo.AddComponent<Image>();
+            checkImg.sprite = _white;
+            checkImg.color = BloodlinesUIHelper.GoldAccent;
+
+            _guidedQuestsToggle = row.AddComponent<Toggle>();
+            _guidedQuestsToggle.targetGraphic = boxImg;
+            _guidedQuestsToggle.graphic = checkImg;
+            _guidedQuestsToggle.isOn = _manager == null || _manager.GuidedQuestsEnabledForNewCampaign;
+            _guidedQuestsToggle.onValueChanged.AddListener(on =>
+            {
+                if (_manager != null) _manager.GuidedQuestsEnabledForNewCampaign = on;
+            });
+
+            Text lbl = BloodlinesUIHelper.CreateText(rowRt, "Label", "Guided Quests (contextual mechanics checklist)", 12,
+                TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
+                new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(36f, 0f), new Vector2(-8f, 0f),
+                _bodyFont, FontStyle.Bold);
+            lbl.raycastTarget = false;
         }
 
     }

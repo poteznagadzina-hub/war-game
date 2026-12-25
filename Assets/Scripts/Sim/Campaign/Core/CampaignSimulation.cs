@@ -8,7 +8,7 @@ namespace WarGame.Campaign
     /// FiefGovernanceSystem, PoliticsSystem, DiplomacyTradeSystem, CampaignArmySystem,
     /// CampaignBattleBridge, and periodic autosaves into one deterministic loop.
     /// </summary>
-    public class CampaignSimulation
+    public partial class CampaignSimulation
     {
         public CongiaWorldBlueprint World { get; }
         public CampaignState State { get; private set; }
@@ -51,40 +51,32 @@ namespace WarGame.Campaign
             string houseName,
             string bannerHex,
             int seed,
-            CharacterCreationRequest playerCharacter = null)
+            CharacterCreationRequest playerCharacter = null,
+            bool guidedQuestsEnabled = true)
         {
-            State = CampaignWorldInitializer.CreateNewCampaign(
-                World,
-                kingdomId,
-                startingFiefId,
-                lordName,
-                houseName,
-                bannerHex,
-                seed,
-                playerCharacter);
+            State = CampaignWorldInitializer.CreateNewCampaign(World, kingdomId, startingFiefId, lordName, houseName, bannerHex, seed, playerCharacter);
             Rng = new Random(seed ^ 0x5A3C91);
             RogueBandEngine.EnsureInitialized(State, World, null);
             _dayAccumulator = 0f;
             SpeedLevel = 0;
             _lastNonZeroSpeed = 1;
             CampaignIntelEngine.EnsureInitialized(State, World);
-
+            InitQuestsForNewCampaign(guidedQuestsEnabled);
             OnStateChanged?.Invoke();
         }
 
         public bool LoadCampaignState(CampaignState loadedState)
         {
             if (loadedState == null) return false;
-
             State = loadedState;
             State.RebuildLookupCaches();
             Rng = new Random(State.seed + State.totalDays * 37 + 17);
             CharacterSystem.EnsureAllLordsHaveProfiles(State, Rng);
             CampaignIntelEngine.EnsureInitialized(State, World);
+            EnsureQuestsOnLoad();
             _dayAccumulator = 0f;
             SpeedLevel = 0;
             _lastNonZeroSpeed = 1;
-
             OnStateChanged?.Invoke();
             return true;
         }
@@ -273,6 +265,9 @@ namespace WarGame.Campaign
 
             CourtshipEngine.DrainPendingToasts(State, OnUrgentNotification);
 
+            // 6b. Contextual Mechanics Quests
+            PollQuestsDaily();
+
             // 7. Periodic Autosave every 30 days
             if (SaveStore != null && State.totalDays > 0 && State.totalDays % 30 == 0)
             {
@@ -309,6 +304,8 @@ namespace WarGame.Campaign
 
             if (ok)
             {
+                QuestEngine.RecordMarchToAnotherFief(State);
+                PollQuestsDaily();
                 OnArmiesMoved?.Invoke();
                 OnStateChanged?.Invoke();
             }
@@ -391,17 +388,8 @@ namespace WarGame.Campaign
                 return false;
             }
 
-            bool ok = DiplomacyTradeSystem.ExecutePeaceTreaty(
-                State,
-                World,
-                draft,
-                HandleFiefAnnexed,
-                out annexedFiefIds,
-                out reason);
-
-            if (ok)
-                OnStateChanged?.Invoke();
-
+            bool ok = DiplomacyTradeSystem.ExecutePeaceTreaty(State, World, draft, HandleFiefAnnexed, out annexedFiefIds, out reason);
+            if (ok) { QuestEngine.RecordPeaceTreatySigned(State); PollQuestsDaily(); OnStateChanged?.Invoke(); }
             return ok;
         }
 
@@ -409,42 +397,21 @@ namespace WarGame.Campaign
         {
             newKingdomId = -1;
             reason = null;
-
-            if (State == null)
-            {
-                reason = "No active campaign.";
-                return false;
-            }
+            if (State == null) { reason = "No active campaign."; return false; }
 
             LordState player = State.GetPlayerLord();
-            if (player == null)
-            {
-                reason = "Player lord not found.";
-                return false;
-            }
+            if (player == null) { reason = "Player lord not found."; return false; }
 
             int formerLiegeKingdomId = player.kingdomId;
-            bool ok = PoliticsSystem.DeclareIndependence(
-                State,
-                World,
-                player.id,
-                newKingdomName,
-                out newKingdomId,
-                out reason);
-
+            bool ok = PoliticsSystem.DeclareIndependence(State, World, player.id, newKingdomName, out newKingdomId, out reason);
             if (!ok) return false;
 
             KingdomState newK = State.GetKingdom(newKingdomId);
             string warName = $"War of {(newK != null ? newK.name : "Independence")}";
-            DiplomacyTradeSystem.DeclareWar(
-                State,
-                World,
-                formerLiegeKingdomId,
-                newKingdomId,
-                warName,
-                out _,
-                out _);
+            DiplomacyTradeSystem.DeclareWar(State, World, formerLiegeKingdomId, newKingdomId, warName, out _, out _);
 
+            QuestEngine.RecordIndependenceDeclared(State);
+            PollQuestsDaily();
             OnUrgentNotification?.Invoke($"Independence Declared! {warName} has begun.", newK != null ? newK.capitalFiefId : -1);
             OnStateChanged?.Invoke();
             return true;
@@ -496,6 +463,9 @@ namespace WarGame.Campaign
                 }
             }
 
+            if (result.playerWon) QuestEngine.RecordFieldBattleWon(State);
+            if (result.capturedNobles != null && result.capturedNobles.Count > 0) QuestEngine.RecordRansomOrCaptiveNegotiated(State);
+            PollQuestsDaily();
             OnStateChanged?.Invoke();
         }
 
@@ -595,6 +565,8 @@ namespace WarGame.Campaign
                 OnUrgentNotification?.Invoke(message, fiefId);
             }
 
+            QuestEngine.RecordSmugglerResolved(State);
+            PollQuestsDaily();
             OnStateChanged?.Invoke();
             return true;
         }
@@ -604,7 +576,7 @@ namespace WarGame.Campaign
             reason = null;
             if (State == null) { reason = "No active campaign."; return false; }
             bool ok = RogueBandEngine.TryHireDefeatedDeserters(State, out reason);
-            if (ok) OnStateChanged?.Invoke();
+            if (ok) { QuestEngine.RecordDesertersHired(State); PollQuestsDaily(); OnStateChanged?.Invoke(); }
             return ok;
         }
 
