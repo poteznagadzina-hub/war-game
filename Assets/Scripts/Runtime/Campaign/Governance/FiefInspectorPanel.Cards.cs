@@ -130,13 +130,12 @@ namespace WarGame.Campaign
                 yCursor -= 28f;
             }
 
-            // Garrison Bar
-            FiefBuildingBonuses b = BuildingDatabase.ComputeFiefBuildingBonuses(fief);
-            int maxGar = Math.Max(1, fief.maxGarrison > 0 ? fief.maxGarrison : BuildingDatabase.ComputeFiefMaxGarrison(fief));
-            string defTag = b.defenseBonus > 0.005f ? $"  |  Fort Bonus: <color=#8CD97A>+{Mathf.RoundToInt(b.defenseBonus * 100f)}%</color>" : "";
+            // Garrison Bar (fog-of-war aware for foreign fiefs)
+            string garLabel = FormatGarrisonReadout(state, fief, player, out float garFill, out string staleBadge);
+            string garLine = string.IsNullOrEmpty(staleBadge) ? garLabel : $"{garLabel}  {staleBadge}";
 
             _liveGarrisonText = BloodlinesUIHelper.CreateText(card, "GarLbl",
-                $"<b>Garrison:</b> {fief.garrisonStrength} / {maxGar}{defTag}", 13, TextAnchor.MiddleLeft,
+                garLine, 13, TextAnchor.MiddleLeft,
                 BloodlinesUIHelper.MainWhite,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, yCursor - 20f), new Vector2(-10f, yCursor),
                 _bodyFont, FontStyle.Normal);
@@ -145,7 +144,7 @@ namespace WarGame.Campaign
             _liveGarrisonFill = BloodlinesUIHelper.CreateProgressBar(card, "GarrisonBar", _theme, _white,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, yCursor - 14f), new Vector2(-10f, yCursor),
                 isSegmented: false, fillTint: new Color(0.75f, 0.24f, 0.18f, 1f));
-            _liveGarrisonFill.fillAmount = Mathf.Clamp01((float)fief.garrisonStrength / maxGar);
+            _liveGarrisonFill.fillAmount = garFill;
             yCursor -= 20f;
 
             // Road / Sea connectivity line

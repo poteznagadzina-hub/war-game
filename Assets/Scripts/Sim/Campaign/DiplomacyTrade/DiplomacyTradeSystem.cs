@@ -195,6 +195,71 @@ namespace WarGame.Campaign
                    (deal.expiresOnDay < 0 || deal.expiresOnDay > state.totalDays);
         }
 
+        public static bool AreVisionAllied(CampaignState state, int kingdomA, int kingdomB)
+        {
+            if (state == null || kingdomA <= 0 || kingdomB <= 0) return false;
+            if (kingdomA == kingdomB) return true;
+            if (AreAtWar(state, kingdomA, kingdomB)) return false;
+            DiplomaticStance stance = GetRelation(state, kingdomA, kingdomB);
+            return stance == DiplomaticStance.Ally ||
+                   stance == DiplomaticStance.Suzerain ||
+                   stance == DiplomaticStance.Vassal;
+        }
+
+        public static void RecordSpyDiscoveryIncident(
+            CampaignState state,
+            int spyKingdomId,
+            int targetKingdomId,
+            float strengthBurned,
+            string detail)
+        {
+            if (state == null || spyKingdomId <= 0 || targetKingdomId <= 0 || spyKingdomId == targetKingdomId)
+                return;
+
+            KingdomState spyK = state.GetKingdom(spyKingdomId);
+            KingdomState tgtK = state.GetKingdom(targetKingdomId);
+            int penalty = Math.Max(12, Math.Min(30, (int)Math.Round(10f + strengthBurned * 0.45f)));
+
+            if (tgtK != null)
+            {
+                KingdomRelationEntry r = tgtK.GetRelation(spyKingdomId);
+                if (r != null)
+                {
+                    r.opinion = Math.Max(-100, Math.Min(100, r.opinion - penalty));
+                    if (r.stance != DiplomaticStance.War)
+                    {
+                        if (r.opinion <= -45) r.stance = DiplomaticStance.Rival;
+                        else if (r.opinion <= -15 && (r.stance == DiplomaticStance.Neutral || r.stance == DiplomaticStance.Friendly))
+                            r.stance = DiplomaticStance.Suspicion;
+                    }
+                }
+            }
+
+            if (spyK != null)
+            {
+                KingdomRelationEntry r = spyK.GetRelation(targetKingdomId);
+                if (r != null)
+                {
+                    r.opinion = Math.Max(-100, Math.Min(100, r.opinion - Math.Max(8, penalty / 2)));
+                    if (r.stance != DiplomaticStance.War && r.opinion <= -50)
+                        r.stance = DiplomaticStance.Rival;
+                }
+            }
+
+            LordState spyRuler = spyK != null ? state.GetLord(spyK.rulerLordId) : null;
+            LordState tgtRuler = tgtK != null ? state.GetLord(tgtK.rulerLordId) : null;
+            if (spyRuler != null && tgtRuler != null)
+            {
+                tgtRuler.AdjustRelation(spyRuler.id, -penalty);
+                spyRuler.AdjustRelation(tgtRuler.id, -Math.Max(6, penalty / 2));
+            }
+
+            string logMsg = !string.IsNullOrEmpty(detail)
+                ? $"Diplomatic Incident: {detail} (-{penalty} relation)"
+                : $"Diplomatic Incident: {spyK?.name ?? "Rival"} spies caught in {tgtK?.name ?? "realm"} (-{penalty} relation).";
+            state.AddLog("Diplomacy", logMsg);
+        }
+
         public static bool CanRecruitAtForeignKingdom(
             CampaignState state,
             int lordKingdomId,

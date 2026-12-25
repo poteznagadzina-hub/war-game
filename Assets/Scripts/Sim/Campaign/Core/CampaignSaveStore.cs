@@ -273,6 +273,13 @@ namespace WarGame.Campaign
             if (s.dynasty.captivityDebtIous == null) s.dynasty.captivityDebtIous = new List<CaptivityDebtIou>();
             if (s.dynasty.bloodFeuds == null) s.dynasty.bloodFeuds = new List<BloodFeudRecord>();
             if (s.dynasty.pendingPeaceClauses == null) s.dynasty.pendingPeaceClauses = new List<PeaceTreatyCaptivityClause>();
+            if (s.dynasty.intel == null) s.dynasty.intel = new CampaignIntelState();
+            if (s.dynasty.intel.snapshots == null) s.dynasty.intel.snapshots = new List<FactionIntelSnapshot>();
+            if (s.dynasty.intel.pendingReports == null) s.dynasty.intel.pendingReports = new List<PendingIntelReport>();
+            if (s.dynasty.intel.spyNetworks == null) s.dynasty.intel.spyNetworks = new List<SpyNetworkState>();
+            if (s.dynasty.intel.counterIntel == null) s.dynasty.intel.counterIntel = new List<KingdomCounterIntelState>();
+            if (s.dynasty.intel.siegeSabotages == null) s.dynasty.intel.siegeSabotages = new List<SiegeSabotageEntry>();
+            s.dynasty.intel.RebuildCaches();
             if (s.dynasty.universities == null) s.dynasty.universities = new List<UniversityState>();
             if (s.dynasty.houseResearchUnlocks == null) s.dynasty.houseResearchUnlocks = new List<CompletedResearchRecord>();
             if (s.dynasty.pendingUniversityToasts == null) s.dynasty.pendingUniversityToasts = new List<UniversityToastEntry>();

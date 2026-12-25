@@ -14,6 +14,9 @@ namespace WarGame.Campaign
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
 
+            // 0. Spy Networks & Counter-Intelligence
+            BuildSpyNetworksSection(state, content);
+
             // 1. Plot Composer
             AddSectionHeader(content, "Scheme Composer");
             DynastyCharacter target = state.dynasty.GetCharacter(_composePlotTargetId > 0 ? _composePlotTargetId : _selectedCharId);

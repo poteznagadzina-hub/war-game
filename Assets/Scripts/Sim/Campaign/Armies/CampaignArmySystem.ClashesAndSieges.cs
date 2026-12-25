@@ -459,8 +459,10 @@ namespace WarGame.Campaign
 
                 UniversityBonusSummary besiegerUni = UniversityPatronageEngine.GetHouseBonuses(state, besieger.id);
                 float strengthRatio = ClampFloat(attackerStrength / Math.Max(120f, garrisonDefense * 2.8f), 0.35f, 3.2f);
-                float dailyProgress = ClampFloat(((6.8f * strengthRatio) / fortResistance) * besiegerUni.siegeProgressMult, 2.0f, 24.0f);
-                float wallDrain = ClampFloat(((5.2f * strengthRatio) / (1.0f + fortLevel * 0.55f)) * besiegerUni.siegeProgressMult, 1.5f, 18.0f);
+                float sabotageMult = CampaignIntelEngine.GetSiegeSabotageMultiplier(state, fief.fiefId);
+                float totalSiegeMult = besiegerUni.siegeProgressMult * sabotageMult;
+                float dailyProgress = ClampFloat(((6.8f * strengthRatio) / fortResistance) * totalSiegeMult, 2.0f, 28.0f);
+                float wallDrain = ClampFloat(((5.2f * strengthRatio) / (1.0f + fortLevel * 0.55f)) * totalSiegeMult, 1.5f, 22.0f);
 
                 fief.siege.daysBesieged++;
                 fief.siege.siegeProgress = Math.Min(100f, fief.siege.siegeProgress + dailyProgress);

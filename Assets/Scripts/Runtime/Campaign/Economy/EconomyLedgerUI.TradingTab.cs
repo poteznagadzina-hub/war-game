@@ -21,10 +21,13 @@ namespace WarGame.Campaign
             string blockReason;
             bool canTrade = fief != null && PlayerTradingSystem.CanTradeAtFief(state, player.id, fief.fiefId, out tariff, out blockReason);
 
+            int tradeMktAge = market != null ? CampaignIntelEngine.GetMarketAgeDays(state, player.kingdomId, market.marketId) : 0;
+            string tradeAgeTag = tradeMktAge > 0 ? $" [Reported {tradeMktAge}d ago]" : (tradeMktAge < 0 ? " [Unscouted]" : " [Live]");
+
             // Header bar: target storage toggle + quantity stepper
             RectTransform bar = AddRowBox(46f, new Color(0.11f, 0.11f, 0.11f, 0.92f));
             string mInfo = fDef != null && market != null
-                ? $"{fDef.DisplayName} ({market.name}) — Tariff: {tariff * 100f:0}%"
+                ? $"{fDef.DisplayName} ({market.name}){tradeAgeTag} — Tariff: {tariff * 100f:0}%"
                 : "Select a fief/market to trade";
             BloodlinesUIHelper.CreateText(bar, "TradeHdr", mInfo + (canTrade ? "" : $"\nLOCKED: {blockReason}"),
                 13, TextAnchor.MiddleLeft, canTrade ? BloodlinesUIHelper.GoldAccent : BadRed,
