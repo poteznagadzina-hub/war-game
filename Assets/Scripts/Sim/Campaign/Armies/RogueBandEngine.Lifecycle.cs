@@ -496,16 +496,24 @@ namespace WarGame.Campaign
                 CongiaFiefDef exact = world.GetFief(overrideFiefId);
                 if (exact != null) return exact;
             }
+            LordState player = state != null ? state.GetPlayerLord() : null;
+            bool checkPlayerDist = player?.army != null;
+            float px = checkPlayerDist ? player.army.worldX : 0f;
+            float py = checkPlayerDist ? player.army.worldY : 0f;
+
             var preferred = new List<CongiaFiefDef>();
+            var fallback = new List<CongiaFiefDef>();
             for (int i = 0; i < world.fiefs.Count; i++)
             {
                 CongiaFiefDef f = world.fiefs[i];
                 if (f == null) continue;
+                bool farEnough = !checkPlayerDist || DistSq(f.worldX, f.worldY, px, py) >= 64f;
+                if (farEnough) fallback.Add(f);
                 string bn = (f.biomeName ?? string.Empty).ToLowerInvariant();
-                if (bn.Contains("forest") || bn.Contains("taiga") || f.avgElevation > 40f)
+                if (farEnough && (bn.Contains("forest") || bn.Contains("taiga") || f.avgElevation > 40f))
                     preferred.Add(f);
             }
-            List<CongiaFiefDef> src = preferred.Count > 0 ? preferred : world.fiefs;
+            List<CongiaFiefDef> src = preferred.Count > 0 ? preferred : (fallback.Count > 0 ? fallback : world.fiefs);
             return src[rng.Next(src.Count)];
         }
 

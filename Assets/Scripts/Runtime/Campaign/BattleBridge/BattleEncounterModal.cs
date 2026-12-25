@@ -412,13 +412,13 @@ namespace WarGame.Campaign
                 _enemyColHeader.text = $"{eName} ({eCount} Squads{garTag})";
             }
 
-            PopulateForceColumn(_playerListContent, ctx.playerPreset, ctx.playerSquadHpRatios, ctx.playerCommanderHpRatio,
+            PopulateForceColumn(_playerListContent, ctx.playerPreset, ctx.playerSquadHpRatios, ctx.playerSquadRegiments, ctx.playerCommanderHpRatio,
                 isPlayer: true, garrisonStartIdx: int.MaxValue);
 
             int garStart = (ctx.kind == EncounterKind.SiegeAssault && ctx.playerIsAttacker)
                 ? ctx.enemyDefenderLordSquadCount
                 : int.MaxValue;
-            PopulateForceColumn(_enemyListContent, ctx.enemyPreset, ctx.enemySquadHpRatios, ctx.enemyCommanderHpRatio,
+            PopulateForceColumn(_enemyListContent, ctx.enemyPreset, ctx.enemySquadHpRatios, ctx.enemySquadRegiments, ctx.enemyCommanderHpRatio,
                 isPlayer: false, garrisonStartIdx: garStart);
 
             if (_fightLiveBtn != null)
@@ -445,6 +445,7 @@ namespace WarGame.Campaign
             RectTransform content,
             ArmyPreset preset,
             List<float> hpRatios,
+            List<SquadRegimentSnapshot> regiments,
             float commanderHpRatio,
             bool isPlayer,
             int garrisonStartIdx)
@@ -454,7 +455,7 @@ namespace WarGame.Campaign
 
             if (preset.commander != null)
             {
-                AddForceRow(content, preset.commander, commanderHpRatio, isCommander: true, isGarrison: false, isPlayer: isPlayer);
+                AddForceRow(content, preset.commander, commanderHpRatio, null, isCommander: true, isGarrison: false, isPlayer: isPlayer);
             }
 
             if (preset.squads != null)
@@ -464,8 +465,9 @@ namespace WarGame.Campaign
                     SquadLoadout sl = preset.squads[i];
                     if (sl == null) continue;
                     float hp = (hpRatios != null && i < hpRatios.Count) ? Mathf.Clamp01(hpRatios[i]) : 1f;
+                    SquadRegimentSnapshot reg = (regiments != null && i < regiments.Count) ? regiments[i] : null;
                     bool isGar = i >= garrisonStartIdx;
-                    AddForceRow(content, sl, hp, isCommander: false, isGarrison: isGar, isPlayer: isPlayer);
+                    AddForceRow(content, sl, hp, reg, isCommander: false, isGarrison: isGar, isPlayer: isPlayer);
                 }
             }
         }
@@ -474,6 +476,7 @@ namespace WarGame.Campaign
             Transform parent,
             SquadLoadout loadout,
             float hpRatio,
+            SquadRegimentSnapshot reg,
             bool isCommander,
             bool isGarrison,
             bool isPlayer)
@@ -493,11 +496,15 @@ namespace WarGame.Campaign
 
             int hpPct = Mathf.RoundToInt(Mathf.Clamp01(hpRatio) * 100f);
             string hpColor = hpPct >= 70 ? "#78D872" : (hpPct >= 35 ? "#E8C257" : "#F05A4A");
+            string rankBadge = (reg != null && reg.IsValid && reg.rank != VeterancyRank.Recruit)
+                ? $"<color={RegimentEngine.GetRankColorHex(reg.rank)}>[{reg.rank.ToString().ToUpperInvariant()}]</color> "
+                : string.Empty;
             string badge = isCommander ? "<color=#E8C257>[CMD]</color> "
-                : (isGarrison ? "<color=#D49854>[GAR]</color> " : "");
+                : (isGarrison ? "<color=#D49854>[GAR]</color> " : rankBadge);
             string cls = EquipmentDatabase.GetUnitClassLabel(loadout.unitType);
+            string unitTitle = (reg != null && reg.IsValid && !string.IsNullOrEmpty(reg.regimentName)) ? reg.regimentName : loadout.squadName;
 
-            string topLine = $"{badge}<b>{loadout.squadName}</b> <size=11><color=#A8A29A>({cls})</color></size>  —  <color={hpColor}><b>{hpPct}% HP</b></color>";
+            string topLine = $"{badge}<b>{unitTitle}</b> <size=11><color=#A8A29A>({cls})</color></size>  —  <color={hpColor}><b>{hpPct}% HP</b></color>";
             string subLine = $"<size=11><color=#B8B2A6>{s.gearSummary}  |  Str {s.baseStrength:0}  Arm {s.armor:0}  AP {s.armorPiercing * 100f:0}%</color></size>";
 
             BloodlinesUIHelper.CreateText(row.transform, "Info", topLine + "\n" + subLine, 13, TextAnchor.UpperLeft,
@@ -533,13 +540,17 @@ namespace WarGame.Campaign
             string spStr = result.skillPointsAwarded > 0
                 ? $"   |   <color=#78D872>+{result.skillPointsAwarded} Commander SP</color>"
                 : string.Empty;
+            string guardBonusStr = (result.regimentSummary != null && result.regimentSummary.enemyGuardRenownBonus > 0.01f)
+                ? $"\n<color=#F0C878><b>Enemy Veteran/Guard Destroyed:</b> +{result.regimentSummary.enemyGuardRenownBonus:0.#} Renown</color>" +
+                  $" <size=11><color=#D8D2C6>({string.Join(", ", result.regimentSummary.destroyedEnemyEliteNames)})</color></size>"
+                : string.Empty;
 
             _resultRewardsText.text =
                 $"<b>Spoils:</b> <color=#E8C257>+{result.lootGold:N0} uncia</color>   |   " +
                 $"<b>Warscore:</b> <color={(result.warscoreDelta >= 0f ? "#78D872" : "#F05A4A")}>{wsStr}</color>\n" +
                 $"<b>Renown:</b> <color=#F0C878>+{result.renownGained:0.#}</color>   |   " +
                 $"<b>Influence:</b> <color=#80E0FF>+{result.influenceGained:0.#}</color>   |   " +
-                $"<b>Merit:</b> <color=#D6A4F2>+{result.meritGained:0.#}</color>{spStr}";
+                $"<b>Merit:</b> <color=#D6A4F2>+{result.meritGained:0.#}</color>{spStr}{guardBonusStr}";
 
             // Casualties Breakdown
             int pTotal = result.survivingPlayerSquadHpRatios != null ? result.survivingPlayerSquadHpRatios.Count : 0;
@@ -563,14 +574,49 @@ namespace WarGame.Campaign
                     if (i > 0) csb.Append("   •   ");
                     float r = result.survivingPlayerSquadHpRatios[i];
                     string sqName = ctx.playerPreset.squads[i] != null ? ctx.playerPreset.squads[i].squadName : $"Squad {i + 1}";
-                    csb.Append(r <= 0.02f
+                    csb.Append(r < RegimentEngine.CadreSurvivalThreshold
                         ? $"<color=#F05A4A>{sqName} [LOST]</color>"
                         : $"{sqName} <color=#8CD97A>{Mathf.RoundToInt(r * 100f)}%</color>");
                 }
                 csb.Append('\n');
             }
 
-            csb.Append($"\n<b>Opposing Force:</b> {eSurv}/{eTotal} squads intact");
+            if (result.regimentSummary != null)
+            {
+                if (result.regimentSummary.promotions != null && result.regimentSummary.promotions.Count > 0)
+                {
+                    csb.Append("\n<color=#E8C257><b>Promoted:</b></color> ");
+                    for (int i = 0; i < result.regimentSummary.promotions.Count; i++)
+                    {
+                        var pr = result.regimentSummary.promotions[i];
+                        if (i > 0) csb.Append("  •  ");
+                        csb.Append($"{pr.regimentName} ({pr.oldRank} → <color={RegimentEngine.GetRankColorHex(pr.newRank)}><b>{pr.newRank}</b></color>)");
+                    }
+                }
+                if (result.regimentSummary.honors != null && result.regimentSummary.honors.Count > 0)
+                {
+                    csb.Append("\n<color=#7EC4F2><b>Battle Honors:</b></color> ");
+                    for (int i = 0; i < result.regimentSummary.honors.Count; i++)
+                    {
+                        var hr = result.regimentSummary.honors[i];
+                        if (i > 0) csb.Append("  •  ");
+                        string trTag = hr.traitUnlocked != RegimentTrait.None ? $" [+{RegimentEngine.GetTraitDisplayName(hr.traitUnlocked)}]" : string.Empty;
+                        csb.Append($"{hr.regimentName}: {hr.honorLabel}{trTag}");
+                    }
+                }
+                if (result.regimentSummary.fallen != null && result.regimentSummary.fallen.Count > 0)
+                {
+                    csb.Append("\n<color=#F05A4A><b>Fallen Regiments (Memorialized):</b></color> ");
+                    for (int i = 0; i < result.regimentSummary.fallen.Count; i++)
+                    {
+                        var fl = result.regimentSummary.fallen[i];
+                        if (i > 0) csb.Append("  •  ");
+                        csb.Append($"{fl.name} ({fl.peakRank})");
+                    }
+                }
+            }
+
+            csb.Append($"\n\n<b>Opposing Force:</b> {eSurv}/{eTotal} squads intact");
             if (eLost > 0) csb.Append($" <color=#8CD97A>({eLost} destroyed)</color>");
             csb.Append($"  |  Commander: {Mathf.RoundToInt(Mathf.Clamp01(result.survivingEnemyCommanderHpRatio) * 100f)}% HP");
 

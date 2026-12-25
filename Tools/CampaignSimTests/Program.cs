@@ -107,8 +107,14 @@ namespace CampaignSimTests
                 // House Council & Manor Improvements
                 HouseCouncilManorTests.Register(Run, () => _world);
 
+                // Veteran Regiments & Battle Honors
+                RegimentTests.Register(Run, () => _world);
+
                 // Battlefield Capture, Ransoms & Hostages
                 CaptivityTests.Register(Run, () => _world);
+
+                // Endgame University Ownership, Research Grants & Great Works
+                UniversityTests.Register(Run, () => _world);
 
                 // Frontier Bandits, Deserters, Smugglers & Hideouts
                 RogueBandTests.Register(Run, () => _world);

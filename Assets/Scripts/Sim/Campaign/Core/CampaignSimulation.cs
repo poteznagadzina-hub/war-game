@@ -63,7 +63,7 @@ namespace WarGame.Campaign
                 seed,
                 playerCharacter);
             Rng = new Random(seed ^ 0x5A3C91);
-            RogueBandEngine.EnsureInitialized(State, World, Rng);
+            RogueBandEngine.EnsureInitialized(State, World, null);
             _dayAccumulator = 0f;
             SpeedLevel = 0;
             _lastNonZeroSpeed = 1;
@@ -253,6 +253,17 @@ namespace WarGame.Campaign
                 {
                     OnUrgentNotification?.Invoke($"Clan Challenge: {newestCh.summary}", newestCh.disputedFiefId);
                 }
+            }
+
+            if (State.dynasty?.pendingUniversityToasts != null && State.dynasty.pendingUniversityToasts.Count > 0)
+            {
+                for (int t = 0; t < State.dynasty.pendingUniversityToasts.Count; t++)
+                {
+                    UniversityToastEntry toast = State.dynasty.pendingUniversityToasts[t];
+                    if (toast != null && !string.IsNullOrEmpty(toast.message))
+                        OnUrgentNotification?.Invoke(toast.message, toast.fiefId);
+                }
+                State.dynasty.pendingUniversityToasts.Clear();
             }
 
             // 7. Periodic Autosave every 30 days

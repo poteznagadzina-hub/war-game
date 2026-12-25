@@ -141,11 +141,13 @@ namespace WarGame.Campaign
 
             BuildPresetFromLord(
                 state,
+                world,
                 player,
                 "Player Warhost",
                 out ctx.playerPreset,
                 out ctx.playerSquadHpRatios,
                 out ctx.playerSquadOriginBonuses,
+                out ctx.playerSquadRegiments,
                 out ctx.playerCommanderHpRatio,
                 out ctx.playerCourierSpeedBonusPct);
 

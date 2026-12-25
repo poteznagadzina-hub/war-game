@@ -592,17 +592,19 @@ namespace WarGame.Campaign
                     hostKingdom.treasury += royaltyFee;
             }
             lord.army.squads.Add(entry);
+            RegimentRecord reg = RegimentEngine.AssignNewRegiment(state, world, lord, entry, fiefId, hostKingdomId);
             LogisticsSystem.EnsureInitialized(lord.army);
 
+            string displayUnit = reg != null ? reg.DisplayName : clean.squadName;
             string royaltyNote = royaltyFee > 0 ? $" (incl. {royaltyFee}u royalty)" : string.Empty;
             if (lord.isPlayer)
             {
                 CongiaFiefDef fDef = world.GetFief(fiefId);
                 string fname = fDef != null ? fDef.DisplayName : $"Fief #{fiefId}";
-                state.AddLog("Military", $"Recruited {clean.squadName} in {fname} for {cost} uncia{royaltyNote}.", fiefId);
+                state.AddLog("Military", $"Recruited {displayUnit} in {fname} for {cost} uncia{royaltyNote}.", fiefId);
             }
 
-            reason = $"Recruited {clean.squadName} for {cost} uncia{royaltyNote}.";
+            reason = $"Recruited {displayUnit} for {cost} uncia{royaltyNote}.";
             return true;
         }
 
@@ -659,8 +661,13 @@ namespace WarGame.Campaign
             {
                 for (int i = 0; i < lord.army.squads.Count; i++)
                 {
-                    if (lord.army.squads[i] != null && lord.army.squads[i].hpRatio > 0.01f)
-                        lord.army.squads[i].hpRatio = 1f;
+                    CampaignSquadEntry sq = lord.army.squads[i];
+                    if (sq != null && sq.hpRatio > 0.01f && sq.hpRatio < 1f)
+                    {
+                        float oldHp = sq.hpRatio;
+                        sq.hpRatio = 1f;
+                        RegimentEngine.ApplyReinforcementDilution(sq, oldHp, 1f);
+                    }
                 }
             }
             lord.army.morale = Math.Min(100, lord.army.morale + 10);
@@ -750,9 +757,11 @@ namespace WarGame.Campaign
                     {
                         CampaignSquadEntry sq = lord.army.squads[i];
                         if (sq == null || sq.hpRatio <= 0.01f || sq.hpRatio >= 1f) continue;
-                        float needed = 1f - sq.hpRatio;
+                        float oldHp = sq.hpRatio;
+                        float needed = 1f - oldHp;
                         float used = Math.Min(needed, healPool);
-                        sq.hpRatio += used;
+                        sq.hpRatio = oldHp + used;
+                        RegimentEngine.ApplyReinforcementDilution(sq, oldHp, sq.hpRatio);
                         healPool -= used;
                     }
                 }

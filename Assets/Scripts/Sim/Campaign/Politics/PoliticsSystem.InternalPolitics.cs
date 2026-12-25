@@ -61,6 +61,7 @@ namespace WarGame.Campaign
             if (target.personality == LordPersonality.Honorable && influenceSpent > 0f) rawGain *= 1.20f;
             rawGain += CharacterSystem.GetDiplomacyOpinionBonus(actor) * 0.5f;
             rawGain *= HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, actor.id).bondAndLobbyGainMult;
+            rawGain *= UniversityPatronageEngine.GetHouseBonuses(state, actor.id).lobbyGainMult;
 
             int delta = Math.Max(2, Math.Min(35, (int)Math.Round(rawGain)));
             target.AdjustRelation(actor.id, delta);

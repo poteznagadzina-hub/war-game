@@ -463,6 +463,9 @@ namespace WarGame.Campaign
         public List<CaptivityDebtIou> captivityDebtIous = new List<CaptivityDebtIou>();
         public List<BloodFeudRecord> bloodFeuds = new List<BloodFeudRecord>();
         public List<PeaceTreatyCaptivityClause> pendingPeaceClauses = new List<PeaceTreatyCaptivityClause>();
+        public List<UniversityState> universities = new List<UniversityState>();
+        public List<CompletedResearchRecord> houseResearchUnlocks = new List<CompletedResearchRecord>();
+        public List<UniversityToastEntry> pendingUniversityToasts = new List<UniversityToastEntry>();
         public int lastSpendTimeDay = -999;
 
         [NonSerialized] private Dictionary<int, DynastyCharacter> _charById;
@@ -490,6 +493,14 @@ namespace WarGame.Campaign
             if (captivityDebtIous == null) captivityDebtIous = new List<CaptivityDebtIou>();
             if (bloodFeuds == null) bloodFeuds = new List<BloodFeudRecord>();
             if (pendingPeaceClauses == null) pendingPeaceClauses = new List<PeaceTreatyCaptivityClause>();
+            if (universities == null) universities = new List<UniversityState>();
+            if (houseResearchUnlocks == null) houseResearchUnlocks = new List<CompletedResearchRecord>();
+            if (pendingUniversityToasts == null) pendingUniversityToasts = new List<UniversityToastEntry>();
+
+            for (int i = 0; i < universities.Count; i++)
+            {
+                universities[i]?.EnsureLists();
+            }
 
             _charById = new Dictionary<int, DynastyCharacter>(characters.Count + 8);
             _headByLordId = new Dictionary<int, DynastyCharacter>(64);
@@ -547,6 +558,49 @@ namespace WarGame.Campaign
             if (_activeCaptiveByCharId.TryGetValue(charId, out CaptivityRecord cap) && cap != null && cap.isActive && cap.captiveCharId == charId)
                 return cap;
             return null;
+        }
+
+        public UniversityState GetUniversity(int universityId)
+        {
+            if (universityId <= 0 || universities == null) return null;
+            for (int i = 0; i < universities.Count; i++)
+            {
+                if (universities[i] != null && universities[i].universityId == universityId)
+                    return universities[i];
+            }
+            return null;
+        }
+
+        public UniversityState GetUniversityByCapitalKingdom(int kingdomId)
+        {
+            if (kingdomId <= 0 || universities == null) return null;
+            for (int i = 0; i < universities.Count; i++)
+            {
+                UniversityState u = universities[i];
+                if (u != null && u.kind == UniversityKind.Capital && u.capitalKingdomId == kingdomId)
+                    return u;
+            }
+            return null;
+        }
+
+        public UniversityState GetUniversityAtFief(int fiefId)
+        {
+            if (fiefId <= 0 || universities == null) return null;
+            for (int i = 0; i < universities.Count; i++)
+            {
+                if (universities[i] != null && universities[i].fiefId == fiefId)
+                    return universities[i];
+            }
+            return null;
+        }
+
+        public void QueueUniversityToast(string message, int fiefId = -1)
+        {
+            if (string.IsNullOrEmpty(message)) return;
+            if (pendingUniversityToasts == null) pendingUniversityToasts = new List<UniversityToastEntry>();
+            pendingUniversityToasts.Add(new UniversityToastEntry { message = message, fiefId = fiefId });
+            if (pendingUniversityToasts.Count > 12)
+                pendingUniversityToasts.RemoveAt(0);
         }
 
         public HouseManorState GetManor(int houseLordId)

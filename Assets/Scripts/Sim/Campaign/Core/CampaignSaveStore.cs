@@ -222,8 +222,8 @@ namespace WarGame.Campaign
         public static string SerializeToJson(CampaignState state, bool prettyPrint = true)
         {
             if (state == null) return "{}";
-            string baseJson = CampaignJsonCodec.ToJson(state, prettyPrint);
-            return InjectRogueJson(baseJson, state, prettyPrint);
+            string withRegiments = CampaignSaveStoreRegiments.SerializeStateWithRegiments(state, prettyPrint);
+            return InjectRogueJson(withRegiments, state, prettyPrint);
         }
 
         public static CampaignState DeserializeFromJson(string json)
@@ -234,6 +234,7 @@ namespace WarGame.Campaign
             {
                 SanitizeLoadedState(state);
                 state.RebuildLookupCaches();
+                CampaignSaveStoreRegiments.LoadRegimentsIntoState(state, json);
                 RestoreRogueJson(json, state);
             }
             return state;
@@ -274,6 +275,11 @@ namespace WarGame.Campaign
             if (s.dynasty.captivityDebtIous == null) s.dynasty.captivityDebtIous = new List<CaptivityDebtIou>();
             if (s.dynasty.bloodFeuds == null) s.dynasty.bloodFeuds = new List<BloodFeudRecord>();
             if (s.dynasty.pendingPeaceClauses == null) s.dynasty.pendingPeaceClauses = new List<PeaceTreatyCaptivityClause>();
+            if (s.dynasty.universities == null) s.dynasty.universities = new List<UniversityState>();
+            if (s.dynasty.houseResearchUnlocks == null) s.dynasty.houseResearchUnlocks = new List<CompletedResearchRecord>();
+            if (s.dynasty.pendingUniversityToasts == null) s.dynasty.pendingUniversityToasts = new List<UniversityToastEntry>();
+            for (int u = 0; u < s.dynasty.universities.Count; u++)
+                s.dynasty.universities[u]?.EnsureLists();
             s.dynasty.RebuildCaches();
 
             for (int i = 0; i < s.kingdoms.Count; i++)

@@ -167,7 +167,7 @@ namespace WarGame.Campaign
 
                 BuildOwnershipAndSiegeCard(state, world, fief, fDef, player, ownerKingdom, ownerLord, underSiege);
                 BuildEconomyAndGoodsCard(state, world, fief, fDef, econ);
-                BuildCapitalUniversityCard(state, fief, player);
+                BuildLocalOrFoundUniversityCard(state, world, fief, player);
                 BuildHouseManorCard(state, fief, player);
 
                 if (isPlayerOwned && !fief.IsOccupied)
@@ -181,6 +181,7 @@ namespace WarGame.Campaign
 
                     BuildBuildingSlotsCard(state, world, fief, fDef, player, econ, underSiege);
                     BuildInvestmentsCard(state, world, fief, player, underSiege);
+                    BuildWarhostRegimentsPreviewCard(state, world, fief, player);
                     LogisticsControlsUI.BuildFiefLogisticsCard(_bodyContent, state, world, fief, player, _theme, _white, _bodyFont, _manager);
                     BuildPlayerShortcutsCard(fief, player);
                 }
@@ -640,6 +641,7 @@ namespace WarGame.Campaign
                 h = h * 31 + (underSiege ? 1 : 0);
                 h = h * 31 + (playerBesieging ? 1 : 0);
                 h = HashManorState(state, player, h);
+                h = HashUniversityState(state, fief, player, h);
                 if (underSiege && fief.siege != null)
                 {
                     h = h * 31 + fief.siege.besiegingArmyLordId;
@@ -659,6 +661,19 @@ namespace WarGame.Campaign
                         h = h * 31 + (int)Math.Floor(player.army.supplies);
                         h = h * 31 + (player.army.supplies >= player.army.maxSupplies - 0.01f ? 1 : 0);
                         h = h * 31 + (player.army.isMoving ? 1 : 0);
+                        if (player.army.squads != null)
+                        {
+                            h = h * 31 + player.army.squads.Count;
+                            for (int s = 0; s < player.army.squads.Count; s++)
+                            {
+                                CampaignSquadEntry sq = player.army.squads[s];
+                                if (sq == null) continue;
+                                h = h * 31 + (int)Math.Round(sq.hpRatio * 100f);
+                                RegimentRecord rec = RegimentEngine.GetRegiment(sq);
+                                if (rec != null)
+                                    h = h * 31 + (int)Math.Round(rec.xp);
+                            }
+                        }
                     }
                 }
 

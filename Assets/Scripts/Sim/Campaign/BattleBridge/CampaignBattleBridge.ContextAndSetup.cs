@@ -331,15 +331,17 @@ namespace WarGame.Campaign
                 enemyDefenderLordSquadCount = 0
             };
 
-            // Build player army preset + ratios + origin bonuses
+            // Build player army preset + ratios + origin bonuses + regiment snapshots
             LordState resolvedPlayer = playerIsAttacker ? (attacker ?? playerLord) : (defender ?? playerLord);
             BuildPresetFromLord(
                 state,
+                world,
                 resolvedPlayer,
                 "Player Warhost",
                 out ctx.playerPreset,
                 out ctx.playerSquadHpRatios,
                 out ctx.playerSquadOriginBonuses,
+                out ctx.playerSquadRegiments,
                 out ctx.playerCommanderHpRatio,
                 out ctx.playerCourierSpeedBonusPct);
 
@@ -361,11 +363,13 @@ namespace WarGame.Campaign
                     {
                         BuildPresetFromLord(
                             state,
+                            world,
                             defender,
                             $"{defender.houseName} Garrison Force",
                             out ArmyPreset defPreset,
                             out List<float> defRatios,
                             out List<SquadOriginBonuses> defOrigins,
+                            out List<SquadRegimentSnapshot> defRegs,
                             out float defCmdHp,
                             out float defCourierBonus);
 
@@ -382,11 +386,13 @@ namespace WarGame.Campaign
                             defPreset.squads.Add(gSquad);
                             defRatios.Add(garrisonHpRatio);
                             defOrigins.Add(NationSpecialtyDatabase.GetSpecialtyForUnit(defKingdomId, gSquad.unitType));
+                            defRegs.Add(new SquadRegimentSnapshot());
                         }
 
                         ctx.enemyPreset = defPreset;
                         ctx.enemySquadHpRatios = defRatios;
                         ctx.enemySquadOriginBonuses = defOrigins;
+                        ctx.enemySquadRegiments = defRegs;
                     }
                     else
                     {
@@ -395,10 +401,12 @@ namespace WarGame.Campaign
                         ctx.enemyPreset = garrisonPreset;
                         ctx.enemySquadHpRatios = new List<float>(garrisonPreset.squads.Count);
                         ctx.enemySquadOriginBonuses = new List<SquadOriginBonuses>(garrisonPreset.squads.Count);
+                        ctx.enemySquadRegiments = new List<SquadRegimentSnapshot>(garrisonPreset.squads.Count);
                         for (int i = 0; i < garrisonPreset.squads.Count; i++)
                         {
                             ctx.enemySquadHpRatios.Add(garrisonHpRatio);
                             ctx.enemySquadOriginBonuses.Add(NationSpecialtyDatabase.GetSpecialtyForUnit(defKingdomId, garrisonPreset.squads[i].unitType));
+                            ctx.enemySquadRegiments.Add(new SquadRegimentSnapshot());
                         }
                         ctx.enemyCommanderHpRatio = Math.Max(0.50f, garrisonHpRatio);
                         ctx.enemyCourierSpeedBonusPct = fiefState != null
@@ -412,11 +420,13 @@ namespace WarGame.Campaign
                     LordState enemyAttacker = attacker;
                     BuildPresetFromLord(
                         state,
+                        world,
                         enemyAttacker,
                         enemyAttacker != null ? $"{enemyAttacker.houseName} Besiegers" : "Besieging Host",
                         out ctx.enemyPreset,
                         out ctx.enemySquadHpRatios,
                         out ctx.enemySquadOriginBonuses,
+                        out ctx.enemySquadRegiments,
                         out ctx.enemyCommanderHpRatio,
                         out ctx.enemyCourierSpeedBonusPct);
                     ctx.enemyDefenderLordSquadCount = ctx.enemyPreset.squads.Count;
@@ -431,11 +441,13 @@ namespace WarGame.Campaign
                 {
                     BuildPresetFromLord(
                         state,
+                        world,
                         enemyLord,
                         $"{enemyLord.houseName} Warhost",
                         out ctx.enemyPreset,
                         out ctx.enemySquadHpRatios,
                         out ctx.enemySquadOriginBonuses,
+                        out ctx.enemySquadRegiments,
                         out ctx.enemyCommanderHpRatio,
                         out ctx.enemyCourierSpeedBonusPct);
                     ctx.enemyDefenderLordSquadCount = ctx.enemyPreset.squads.Count;
@@ -448,10 +460,12 @@ namespace WarGame.Campaign
                     ctx.enemyPreset = fallback;
                     ctx.enemySquadHpRatios = new List<float>(fallback.squads.Count);
                     ctx.enemySquadOriginBonuses = new List<SquadOriginBonuses>(fallback.squads.Count);
+                    ctx.enemySquadRegiments = new List<SquadRegimentSnapshot>(fallback.squads.Count);
                     for (int i = 0; i < fallback.squads.Count; i++)
                     {
                         ctx.enemySquadHpRatios.Add(0.85f);
                         ctx.enemySquadOriginBonuses.Add(NationSpecialtyDatabase.GetSpecialtyForUnit(fallbackKingdomId, fallback.squads[i].unitType));
+                        ctx.enemySquadRegiments.Add(new SquadRegimentSnapshot());
                     }
                     ctx.enemyCommanderHpRatio = 1f;
                 }
@@ -461,11 +475,21 @@ namespace WarGame.Campaign
             LordState eLord = playerIsAttacker ? defender : attacker;
             HouseCouncilBonuses pCouncil = pLord != null ? HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, pLord.id) : HouseCouncilBonuses.Identity;
             HouseCouncilBonuses eCouncil = eLord != null ? HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, eLord.id) : HouseCouncilBonuses.Identity;
-            ctx.playerMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(pLord) * pCouncil.warhostCombatPowerMult;
-            ctx.enemyMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(eLord) * eCouncil.warhostCombatPowerMult;
+            UniversityBonusSummary pUni = pLord != null ? UniversityPatronageEngine.GetHouseBonuses(state, pLord.id) : UniversityBonusSummary.Identity;
+            UniversityBonusSummary eUni = eLord != null ? UniversityPatronageEngine.GetHouseBonuses(state, eLord.id) : UniversityBonusSummary.Identity;
+            ctx.playerMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(pLord) * pCouncil.warhostCombatPowerMult * (1f + pUni.martialPowerBonusPct);
+            ctx.enemyMartialPowerMult = CharacterSystem.GetMartialPowerMultiplier(eLord) * eCouncil.warhostCombatPowerMult * (1f + eUni.martialPowerBonusPct);
             ctx.playerValorRenownMult = CharacterSystem.GetValorRenownMultiplier(pLord) * pCouncil.battleRenownMult;
             ctx.playerValorCommanderBonusPct = CharacterSystem.GetValorCommanderBonusPct(pLord) + pCouncil.commanderCombatBonus;
             ctx.enemyValorCommanderBonusPct = CharacterSystem.GetValorCommanderBonusPct(eLord) + eCouncil.commanderCombatBonus;
+            if (isSiege)
+            {
+                UniversityBonusSummary attUni = playerIsAttacker ? pUni : eUni;
+                if (attUni.hasFieldEngineeringBreakthrough && ctx.defenderFortificationBonus > 0f)
+                {
+                    ctx.defenderFortificationBonus = (float)Math.Round(ctx.defenderFortificationBonus * 0.70f, 3);
+                }
+            }
 
             // Populate up to 3 living War Companion children (age 14+) and commander noble IDs
             ctx.playerCompanions = CollectPlayerCompanions(state, pLord);
