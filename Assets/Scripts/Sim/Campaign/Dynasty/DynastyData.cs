@@ -402,6 +402,7 @@ namespace WarGame.Campaign
         public int councilRoomLevel = 1;
         public int libraryLevel;
         public int banquetHallLevel;
+        public int dungeonLevel;
 
         public bool hasActiveUpgrade;
         public ManorWingType upgradingWing;

@@ -124,6 +124,15 @@ namespace WarGame.Campaign
             return true;
         }
 
+        public static bool CanAiSelectProposal(CampaignState state, LordState lord, ResearchProposal prop)
+        {
+            if (prop == null) return false;
+            if (lord == null || lord.isPlayer) return true;
+            if (prop.riskLevel != ResearchRiskLevel.Radical) return true;
+            DynastyCharacter head = state?.dynasty?.GetHouseHead(lord.id);
+            return head != null && head.HasTrait(CharacterTrait.Ambitious);
+        }
+
         public static bool FundResearchGrant(
             CampaignState state,
             int lordId,
@@ -151,9 +160,15 @@ namespace WarGame.Campaign
 
             ResearchProposal prop = FindProposal(uni, proposalId);
             if (prop == null) { reason = "Proposal not found."; return false; }
-            if (lord.gold < prop.fundingCost)
+            if (!CanAiSelectProposal(state, lord, prop))
             {
-                reason = $"Grant requires {prop.fundingCost:0} uncia (have {lord.gold:0}).";
+                reason = "Stable AI rulers avoid Radical research unless Ambitious.";
+                return false;
+            }
+            float scaledCost = FiscalMonetaryEngine.ScaleCost(state, prop.fundingCost, lord.kingdomId);
+            if (lord.gold < scaledCost)
+            {
+                reason = $"Grant requires {scaledCost:0} uncia (have {lord.gold:0}).";
                 return false;
             }
 
@@ -166,7 +181,9 @@ namespace WarGame.Campaign
             failChance *= Math.Max(0.25f, 1.15f - quality * 0.008f - deanSkill * 0.002f);
             float pushbackChance = UniversityPatronageCatalog.GetBaseRiskPushbackChance(prop.riskLevel, prop.faculty);
 
-            lord.gold -= prop.fundingCost;
+            lord.gold -= scaledCost;
+            if (lord.isPlayer && scaledCost > 0f)
+                CampaignStatsTracker.RecordUniversityGrant(state, scaledCost, $"Funded grant \"{prop.title}\" ({scaledCost:0}u).", uni.fiefId);
             grant = new ActiveResearchGrant
             {
                 grantId = state.AllocateId(),
@@ -178,7 +195,7 @@ namespace WarGame.Campaign
                 title = prop.title,
                 effectKey = prop.effectKey,
                 effectSummary = prop.effectSummary,
-                fundingSpent = prop.fundingCost,
+                fundingSpent = scaledCost,
                 daysCompleted = 0f,
                 durationDays = Math.Max(30, prop.durationDays),
                 progressBoostPct = Math.Max(0f, prop.votesYes * 0.004f),
@@ -193,7 +210,7 @@ namespace WarGame.Campaign
                 $"Funded Grant: {prop.title} ({uni.name})",
                 $"Faculty: {UniversityPatronageCatalog.GetFacultyLabel(prop.faculty)} • Tier {prop.tier} • Risk: {prop.riskLevel} ({grant.failureChance * 100f:0}% fail risk).",
                 -1, -1, lordId);
-            reason = $"Funded \"{prop.title}\" ({prop.fundingCost:0}u, ~{grant.durationDays}d).";
+            reason = $"Funded \"{prop.title}\" ({scaledCost:0}u, ~{grant.durationDays}d).";
             return true;
         }
 

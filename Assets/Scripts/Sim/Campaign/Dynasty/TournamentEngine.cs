@@ -172,8 +172,8 @@ namespace WarGame.Campaign
                 closesDay = state.totalDays + TournamentOpenDays,
                 seasonLabel = sLabel,
                 status = TournamentStatus.Open,
-                entryFeeGold = fee,
-                prizePoolGold = prize,
+                entryFeeGold = FiscalMonetaryEngine.ScaleCost(state, fee),
+                prizePoolGold = FiscalMonetaryEngine.ScaleCost(state, prize),
                 baseRenownReward = renown,
                 championInfluenceBonus = inf,
                 championMeritBonus = merit
@@ -214,9 +214,9 @@ namespace WarGame.Campaign
                 reason = $"{comp.firstName} must be at least {MinCompetitorAge} years old to compete.";
                 return false;
             }
-            if (comp.isWounded)
+            if (DynastySystem.IsCharacterUnavailable(state, competitorCharId, out string unavailReason, includeWounded: true))
             {
-                reason = $"{comp.firstName} is wounded and cannot enter.";
+                reason = unavailReason;
                 return false;
             }
 
@@ -616,6 +616,66 @@ namespace WarGame.Campaign
             for (int i = 0; i < t.bouts.Count; i++)
                 if (t.bouts[i] != null && t.bouts[i].roundIndex == round && t.bouts[i].slotIndex == slot) return t.bouts[i];
             return null;
+        }
+
+        public static int WithdrawCharacterFromActiveTournaments(CampaignState state, int charId)
+        {
+            if (state?.dynasty?.tournaments == null || charId <= 0) return 0;
+            int withdrawn = 0;
+            for (int i = 0; i < state.dynasty.tournaments.Count; i++)
+            {
+                TournamentState t = state.dynasty.tournaments[i];
+                if (t == null) continue;
+                if (t.status != TournamentStatus.Open && t.status != TournamentStatus.InProgress) continue;
+
+                bool touched = false;
+                if (t.enteredCharId == charId)
+                {
+                    t.enteredCharId = -1;
+                    t.playerEntered = false;
+                    touched = true;
+                }
+                if (t.bouts != null)
+                {
+                    for (int b = 0; b < t.bouts.Count; b++)
+                    {
+                        TournamentBout bout = t.bouts[b];
+                        if (bout == null || bout.completed) continue;
+                        if (bout.compAId == charId || bout.compBId == charId)
+                        {
+                            int opp = bout.compAId == charId ? bout.compBId : bout.compAId;
+                            if (bout.compAId == charId) bout.compAId = -1;
+                            if (bout.compBId == charId) bout.compBId = -1;
+                            bout.involvesPlayer = false;
+                            if (opp > 0)
+                            {
+                                bout.winnerCharId = opp;
+                                bout.completed = true;
+                                bout.summary = "Advanced by forfeit.";
+                            }
+                            touched = true;
+                        }
+                    }
+                }
+                if (t.competitors != null)
+                {
+                    for (int c = t.competitors.Count - 1; c >= 0; c--)
+                    {
+                        if (t.competitors[c] != null && t.competitors[c].charId == charId)
+                        {
+                            t.competitors.RemoveAt(c);
+                            touched = true;
+                        }
+                    }
+                }
+                if (touched)
+                {
+                    if (t.status == TournamentStatus.InProgress && !t.playerEntered)
+                        t.status = TournamentStatus.Open;
+                    withdrawn++;
+                }
+            }
+            return withdrawn;
         }
     }
 }

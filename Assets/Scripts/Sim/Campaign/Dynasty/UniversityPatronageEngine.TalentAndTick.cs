@@ -49,15 +49,19 @@ namespace WarGame.Campaign
                 float dailyCost = (baseUpkeep + facWage * 0.5f) * (1f - endowDiscount);
                 uni.lastMonthUpkeep += dailyCost;
 
-                // Deduct daily upkeep directly for PlayerFounded universities
+                // Deduct daily upkeep directly for PlayerFounded universities (paused under Regency <30d runway)
                 if (uni.kind == UniversityKind.PlayerFounded && uni.founderLordId > 0)
                 {
                     LordState founder = state.GetLord(uni.founderLordId);
                     if (founder != null)
                     {
-                        if (founder.gold >= dailyCost) founder.gold -= dailyCost;
-                        else if (uni.endowmentFund >= dailyCost) uni.endowmentFund -= dailyCost;
-                        else uni.scandalPenalty = Math.Min(15f, uni.scandalPenalty + 0.1f);
+                        bool regencyAusterity = CaptivitySystem.IsHouseUnderRegencyBankruptcyRisk(state, uni.founderLordId, out _);
+                        if (!regencyAusterity)
+                        {
+                            if (founder.gold >= dailyCost) founder.gold -= dailyCost;
+                            else if (uni.endowmentFund >= dailyCost) uni.endowmentFund -= dailyCost;
+                            else uni.scandalPenalty = Math.Min(15f, uni.scandalPenalty + 0.1f);
+                        }
                     }
                 }
 
@@ -136,6 +140,9 @@ namespace WarGame.Campaign
             {
                 ActiveResearchGrant grant = uni.activeGrants[g];
                 if (grant == null) { uni.activeGrants.RemoveAt(g); continue; }
+                // Regency bankruptcy protection: auto-pause optional research grants below 30d runway
+                if (grant.sponsorLordId > 0 && CaptivitySystem.IsHouseUnderRegencyBankruptcyRisk(state, grant.sponsorLordId, out _))
+                    continue;
 
                 float speedMult = GetResearchSpeedMultiplier(state, uni, grant.faculty) * (1f + grant.progressBoostPct);
                 grant.daysCompleted += speedMult;
@@ -176,6 +183,8 @@ namespace WarGame.Campaign
                         lord.gold += payout;
                         st.dividendsReceived += payout;
                         ownerNetProfit = payout - upkeep;
+                        if (lord.isPlayer && payout > 0f)
+                            CampaignStatsTracker.RecordUniversityTuition(state, payout, $"Collected {payout:0}u tuition from {uni.name}.", uni.fiefId);
                     }
                     else if (st.percent >= UniversityPatronageCatalog.ControllingStakeThreshold)
                     {
@@ -183,6 +192,8 @@ namespace WarGame.Campaign
                         lord.gold += payout;
                         st.dividendsReceived += payout;
                         ownerNetProfit += payout;
+                        if (lord.isPlayer && payout > 0f)
+                            CampaignStatsTracker.RecordUniversityTuition(state, payout, $"Collected {payout:0}u dividend from {uni.name}.", uni.fiefId);
                     }
                     else
                     {
@@ -190,6 +201,8 @@ namespace WarGame.Campaign
                         lord.gold += div;
                         st.dividendsReceived += div;
                         dividendsPaid += div;
+                        if (lord.isPlayer && div > 0f)
+                            CampaignStatsTracker.RecordUniversityTuition(state, div, $"Collected {div:0}u dividend from {uni.name}.", uni.fiefId);
                     }
                 }
             }

@@ -35,6 +35,16 @@ namespace WarGame.Campaign
             fireRateBonusPct > 0.0001f;
     }
 
+    public enum BattleContextKind
+    {
+        FieldBattle = 0,
+        SiegeAssault = 1,
+        RivalDuel = 2,
+        BanditSkirmish = 3,
+        SmugglerIntercept = 4,
+        DeserterSkirmish = 5
+    }
+
     /// <summary>
     /// Serializable snapshot of everything needed to launch either a live tactical battle
     /// or a deterministic headless auto-resolve from a Campaign PendingEncounter.
@@ -45,11 +55,17 @@ namespace WarGame.Campaign
     {
         public int encounterId;
         public EncounterKind kind;
+        public BattleContextKind contextKind = BattleContextKind.FieldBattle;
         public int fiefId = -1;
         public string battleTitle;
         public int attackerLordId = -1;
         public int defenderLordId = -1; // -1 if garrison only
         public bool playerIsAttacker;
+
+        public bool IsFormalWarBattle =>
+            !isNonLethalFirstBloodDuel &&
+            kind != EncounterKind.ClanDuel &&
+            (contextKind == BattleContextKind.FieldBattle || contextKind == BattleContextKind.SiegeAssault);
         public MapGenerationConfig terrainConfig;
         public int mapSeed;
         public float defenderFortificationBonus; // 0..0.35f from Fortifications building & wallIntegrity

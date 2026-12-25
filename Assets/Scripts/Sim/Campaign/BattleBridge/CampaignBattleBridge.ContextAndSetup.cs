@@ -316,6 +316,9 @@ namespace WarGame.Campaign
             {
                 encounterId = encounter.encounterId,
                 kind = encounter.kind,
+                contextKind = encounter.kind == EncounterKind.SiegeAssault
+                    ? BattleContextKind.SiegeAssault
+                    : (encounter.kind == EncounterKind.ClanDuel ? BattleContextKind.RivalDuel : BattleContextKind.FieldBattle),
                 fiefId = encounter.fiefId,
                 battleTitle = title,
                 attackerLordId = encounter.attackerLordId,
@@ -505,6 +508,7 @@ namespace WarGame.Campaign
             {
                 DynastyCharacter rChar = state.dynasty?.GetCharacter(rivalDuel.rivalCharId);
                 ctx.isNonLethalFirstBloodDuel = true;
+                ctx.contextKind = BattleContextKind.RivalDuel;
                 ctx.rivalCourtshipId = rivalDuel.courtshipId;
                 ctx.rivalSuitorCharId = rivalDuel.rivalCharId;
                 ctx.rivalSuitorHouseLordId = rivalDuel.rivalHouseLordId;

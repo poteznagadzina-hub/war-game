@@ -346,7 +346,7 @@ namespace WarGame.Campaign
 
             net.strength -= BoostPlotCost;
             plot.progress = Math.Min(100f, plot.progress + 20f);
-            plot.spySuccessBoost = Math.Min(0.45f, plot.spySuccessBoost + 0.18f);
+            plot.spySuccessBoost = Math.Min(0.35f, plot.spySuccessBoost + 0.18f);
             net.lastStatusMessage = $"Boosted plot: {plot.summary}.";
             CampaignIntelEngine.GetIntelState(state).revision++;
             reason = $"Spy network boosted '{plot.summary}' (+20% progress, +18% success odds, -{BoostPlotCost:0} Strength).";
@@ -428,6 +428,18 @@ namespace WarGame.Campaign
                     if (m == null || m.ownerKingdomId != net.targetKingdomId) continue;
                     if (net.HasInlandTier || (net.HasBorderTier && IsBorderFief(state, world, m.centerFiefId, net.targetKingdomId)))
                         CampaignIntelEngine.QueueMarketReport(state, world, net.ownerKingdomId, m.marketId, "Spy Network");
+                }
+            }
+
+            if (net.HasInlandTier && state.dynasty?.captives != null)
+            {
+                for (int i = 0; i < state.dynasty.captives.Count; i++)
+                {
+                    CaptivityRecord cap = state.dynasty.captives[i];
+                    if (cap == null || !cap.isActive) continue;
+                    if (cap.captorKingdomId != net.targetKingdomId) continue;
+                    if (cap.holdingFiefId > 0 && !sn.spyRevealedFiefIds.Contains(cap.holdingFiefId))
+                        sn.spyRevealedFiefIds.Add(cap.holdingFiefId);
                 }
             }
 
@@ -528,6 +540,11 @@ namespace WarGame.Campaign
             {
                 IntriguePlot p = state.dynasty.plots[i];
                 if (p == null || !p.isActive) continue;
+                if (p.kind == PlotKind.RescuePrisoner && p.targetHouseLordId > 0)
+                {
+                    LordState captor = state.GetLord(p.targetHouseLordId);
+                    if (captor != null && captor.kingdomId == targetKingdomId) return p;
+                }
                 DynastyCharacter tgt = state.dynasty.GetCharacter(p.targetCharId);
                 if (tgt != null && tgt.kingdomId == targetKingdomId) return p;
             }

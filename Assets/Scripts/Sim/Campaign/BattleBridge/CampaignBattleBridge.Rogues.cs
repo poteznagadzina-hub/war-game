@@ -117,10 +117,14 @@ namespace WarGame.Campaign
 
             EquipmentDatabase.SanitizeLoadout(enemyPreset.commander);
 
+            BattleContextKind rogueContext = rEnc.kind == RogueBandKind.WarDeserters
+                ? BattleContextKind.DeserterSkirmish
+                : (rEnc.kind == RogueBandKind.Smugglers ? BattleContextKind.SmugglerIntercept : BattleContextKind.BanditSkirmish);
             var ctx = new CampaignBattleContext
             {
                 encounterId = encounter.encounterId,
                 kind = EncounterKind.FieldBattle,
+                contextKind = rogueContext,
                 fiefId = rEnc.fiefId,
                 battleTitle = title,
                 attackerLordId = player != null ? player.id : -1,
@@ -172,8 +176,19 @@ namespace WarGame.Campaign
             RoguePendingEncounter rEnc)
         {
             LordState player = state.GetPlayerLord();
+            int enemySquadCount = ctx?.enemyPreset?.squads != null ? ctx.enemyPreset.squads.Count : 0;
             if (player?.army != null)
             {
+                if (result.regimentSummary == null) result.regimentSummary = new RegimentBattleSummary();
+                CollectPreBattleActiveSquads(player.army, EquipmentDatabase.MaxCombatSquads,
+                    out List<CampaignSquadEntry> rEntries, out List<float> rStartHp);
+                RegimentEngine.ProcessBattleSideOutcomes(
+                    state, world, player, rEntries, rStartHp, result.survivingPlayerSquadHpRatios,
+                    result.playerSquadPerformances, result.playerWon, result.isLiveBattle,
+                    ctx.kind, ctx.battleTitle, string.Empty, ctx.terrainConfig,
+                    isPlayerSide: true, awardEnemyEliteKillToPlayer: false, summary: result.regimentSummary,
+                    contextKind: ctx.contextKind, enemySquadCount: enemySquadCount);
+
                 ApplyArmyCasualties(
                     player.army,
                     result.survivingPlayerSquadHpRatios,
@@ -225,8 +240,8 @@ namespace WarGame.Campaign
                     }
                 }
 
-                // Transfer stolen / smuggled trade good cargo straight into player army cargo
-                RogueEconomyBridge.TransferCargoToPlayer(state, srcCargo, summary.recoveredCargo);
+                // Transfer stolen / smuggled trade good cargo straight into player army cargo (Smuggler loot flagged Contraband)
+                RogueEconomyBridge.TransferCargoToPlayer(state, srcCargo, summary.recoveredCargo, markContraband: rEnc.kind == RogueBandKind.Smugglers);
 
                 // Clear deserter morale penalty progress on victory
                 RogueBandEngine.AwardCombatXpToDeserters(state, 55f * xpMult);
@@ -236,6 +251,7 @@ namespace WarGame.Campaign
                     state, world, rEnc.fiefId, rEnc.kind, rEnc.isHideoutAssault, tier, arrestedSmugglers: false,
                     out summary.territoryLordId, out summary.territoryKingdomId, out summary.territoryLordName,
                     out summary.territoryRewardUncia, out summary.territoryRelationGain, out summary.territoryRenownGain);
+                CampaignStatsTracker.RecordBanditBounty(state, summary.territoryRewardUncia + result.lootGold, clearedBand: true);
 
                 if (rEnc.isHideoutAssault && hide != null)
                 {

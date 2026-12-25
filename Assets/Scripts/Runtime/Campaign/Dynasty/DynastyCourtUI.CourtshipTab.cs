@@ -174,9 +174,12 @@ namespace WarGame.Campaign
                     {
                         int rCharId = rv.rivalCharId;
                         int courtId = c.courtshipId;
-                        BloodlinesUIHelper.CreateButton(card, $"DuelRival_{r}", "First-Blood Duel", 9, _bodyFont, b3, _white, false,
+                        bool suitorUnavail = DynastySystem.IsCharacterUnavailable(state, c.suitorCharId, includeWounded: true);
+                        StyledButton duelBtn = BloodlinesUIHelper.CreateButton(card, $"DuelRival_{r}",
+                            suitorUnavail ? "Unavailable" : "First-Blood Duel", 9, _bodyFont, b3, _white, false,
                             new Vector2(0.69f, 1f), new Vector2(0.98f, 1f), new Vector2(0f, yBot), new Vector2(0f, yTop),
                             () => _manager?.ChallengeRivalSuitor(courtId, rCharId));
+                        if (duelBtn?.button != null) duelBtn.button.interactable = !suitorUnavail;
                     }
                 }
             }

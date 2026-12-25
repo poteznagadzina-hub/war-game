@@ -146,7 +146,8 @@ namespace WarGame.Campaign
                 player.army.squads.Add(new CampaignSquadEntry
                 {
                     loadout = clone,
-                    hpRatio = Math.Max(0.35f, Math.Min(1f, sq.hpRatio))
+                    hpRatio = Math.Max(0.35f, Math.Min(1f, sq.hpRatio)),
+                    orgBonusPct = -0.20f // Temporary max-org penalty until cohort is seasoned/cleared
                 });
                 added++;
             }
@@ -175,7 +176,7 @@ namespace WarGame.Campaign
                 isCleared = false
             });
 
-            reason = $"Recruited {added} deserter squad(s) for {offer.hireCostUncia} uncia (-{offer.moralePenalty} temporary morale).";
+            reason = $"Recruited {added} deserter squad(s) for {offer.hireCostUncia} uncia (-{offer.moralePenalty} temporary morale, -20% max org until seasoned).";
             state.AddLog("Military", reason, player.army.currentFiefId);
             return true;
         }
@@ -192,10 +193,22 @@ namespace WarGame.Campaign
                 if (c.xpEarned >= c.xpRequired)
                 {
                     c.isCleared = true;
+                    ClearDeserterOrgPenalty(player);
                     if (player?.army != null)
                         player.army.morale = Math.Min(100, player.army.morale + Math.Max(4, c.moralePenaltyApplied / 2));
-                    state.AddLog("Military", "Recruited deserters proved themselves in combat — discipline penalty cleared.");
+                    state.AddLog("Military", "Recruited deserters proved themselves in combat — discipline & max-org penalties cleared.");
                 }
+            }
+        }
+
+        private static void ClearDeserterOrgPenalty(LordState player)
+        {
+            if (player?.army?.squads == null) return;
+            for (int i = 0; i < player.army.squads.Count; i++)
+            {
+                CampaignSquadEntry sq = player.army.squads[i];
+                if (sq != null && sq.orgBonusPct < 0f)
+                    sq.orgBonusPct = 0f;
             }
         }
 
@@ -215,6 +228,7 @@ namespace WarGame.Campaign
                 if (curSeason != c.startedSeason && state.totalDays > c.startedDay)
                 {
                     c.isCleared = true;
+                    ClearDeserterOrgPenalty(player);
                     if (player?.army != null)
                         player.army.morale = Math.Min(100, player.army.morale + Math.Max(4, c.moralePenaltyApplied / 2));
                     state.AddLog("Military", "Recruited deserters settled into the ranks with the new season — discipline restored.");

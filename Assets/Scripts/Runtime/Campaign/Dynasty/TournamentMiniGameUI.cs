@@ -96,7 +96,7 @@ namespace WarGame.Campaign
                 _needleRt.offsetMin = new Vector2(-3f, -4f);
                 _needleRt.offsetMax = new Vector2(3f, 4f);
             }
-            if (Input.GetKeyDown(KeyCode.Space))
+            if (!CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Space))
                 SubmitCurrentPass();
         }
 

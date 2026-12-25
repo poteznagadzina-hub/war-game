@@ -22,8 +22,7 @@ namespace WarGame.Campaign
         public const float TruceBreakInfluencePenalty = 20f;
 
         /// <summary>
-        /// Decoupled prisoner capacity helper: 5 + fief fortification level.
-        /// A future Manor Dungeon wing upgrade can add its bonus right here without changing callers.
+        /// Decoupled prisoner capacity helper: 5 + fief fortification level (+ Manor dungeonLevel * 2 if present).
         /// </summary>
         public static int GetPrisonerCapacity(CampaignState state, int houseLordId, int holdingFiefId = -1)
         {
@@ -34,7 +33,14 @@ namespace WarGame.Campaign
                 FiefState f = state.GetFief(fiefId);
                 if (f != null) fortLv = f.GetBuildingLevel(BuildingType.Fortifications);
             }
-            return BasePrisonerCapacity + Math.Max(0, fortLv);
+            int manorBonus = 0;
+            if (state?.dynasty != null && houseLordId > 0 && HouseCouncilAndManorEngine.IsManorActive(state, houseLordId))
+            {
+                HouseManorState manor = state.dynasty.GetManor(houseLordId);
+                if (manor != null && manor.dungeonLevel > 0)
+                    manorBonus = manor.dungeonLevel * 2;
+            }
+            return BasePrisonerCapacity + Math.Max(0, fortLv) + manorBonus;
         }
 
         public static int GetHouseHoldingFiefId(CampaignState state, int houseLordId)
@@ -218,19 +224,8 @@ namespace WarGame.Campaign
             state.dynasty.captives.Add(record);
             state.dynasty.InvalidateCaches();
 
-            // Strip active command / council seat / war-companion deployment
-            if (wasCompanion)
-            {
-                victim.isWarCompanion = false;
-            }
-            if (victim.isCouncilMember)
-            {
-                HouseCouncilAndManorEngine.DismissCouncilMember(state, victim.councilHouseLordId, victim.charId);
-            }
-            if (wasLord)
-            {
-                StripCommanderFromArmy(state, victim.lordId);
-            }
+            // Strip all active roles (war companion, council, faculty, tournaments, army command)
+            DynastySystem.ClearCharacterActiveRoles(state, victim.charId, stripArmyCommand: wasLord, lordIdOverride: victim.lordId);
 
             string captorName = captorLord != null ? captorLord.name : "Enemy forces";
             string kindWord = isHostageWard ? "sent as a truce hostage ward to" : "captured by";
@@ -288,19 +283,67 @@ namespace WarGame.Campaign
         public static float ComputeRansomPrice(CampaignState state, DynastyCharacter victim)
         {
             if (victim == null) return 100f;
+            float basePrice;
             if (victim.lordId > 0)
             {
                 LordState lord = state?.GetLord(victim.lordId);
                 if (lord != null && lord.isRuler)
                 {
                     int fiefs = state.GetFiefsOwnedByKingdom(lord.kingdomId).Count;
-                    return Math.Min(1500f, 900f + fiefs * 15f);
+                    basePrice = Math.Min(1500f, 900f + fiefs * 15f);
                 }
-                return 260f;
+                else
+                {
+                    basePrice = 260f;
+                }
             }
-            if (victim.isHeir) return 480f;
-            if (victim.isLocalNotable || victim.isMinorSuitor) return 90f;
-            return 180f;
+            else if (victim.isHeir) basePrice = 480f;
+            else if (victim.isLocalNotable || victim.isMinorSuitor) basePrice = 90f;
+            else basePrice = 180f;
+
+            return FiscalMonetaryEngine.ScaleCost(state, basePrice, victim.kingdomId);
+        }
+
+        public static bool IsHouseUnderRegencyBankruptcyRisk(CampaignState state, int houseLordId, out float runwayDays)
+        {
+            runwayDays = float.MaxValue;
+            if (state == null || houseLordId <= 0 || !IsLordImprisoned(state, houseLordId)) return false;
+            LordState lord = state.GetLord(houseLordId);
+            if (lord == null) return false;
+
+            float dailyDrain = 0f;
+            if (state.dynasty?.captives != null)
+            {
+                for (int i = 0; i < state.dynasty.captives.Count; i++)
+                {
+                    CaptivityRecord c = state.dynasty.captives[i];
+                    if (c != null && c.isActive && c.captorHouseLordId == houseLordId && c.custodyMode == PrisonerCustodyMode.HonorableCustody)
+                        dailyDrain += HonorableCustodyDailyUpkeep;
+                }
+            }
+            if (state.dynasty?.universities != null)
+            {
+                for (int u = 0; u < state.dynasty.universities.Count; u++)
+                {
+                    UniversityState uni = state.dynasty.universities[u];
+                    if (uni != null && uni.kind == UniversityKind.PlayerFounded && uni.founderLordId == houseLordId)
+                        dailyDrain += uni.dailyProfessorUpkeep;
+                }
+            }
+            if (dailyDrain <= 0.01f) dailyDrain = 10f; // baseline floor during Regency
+            runwayDays = lord.gold / dailyDrain;
+            return runwayDays < 30f;
+        }
+
+        public static bool IsCaptiveLocationKnown(CampaignState state, int viewerKingdomId, CaptivityRecord rec)
+        {
+            if (state == null || rec == null || !rec.isActive) return false;
+            if (viewerKingdomId <= 0) return true;
+            if (rec.captorKingdomId == viewerKingdomId) return true;
+            if (rec.holdingFiefId > 0 && CampaignIntelEngine.GetFiefVisibility(state, viewerKingdomId, rec.holdingFiefId) == IntelVisibility.Live)
+                return true;
+            SpyNetworkState net = SpyNetworkEngine.GetNetwork(state, viewerKingdomId, rec.captorKingdomId);
+            return net != null && net.isActive && net.strength >= SpyNetworkEngine.InlandTierStrength;
         }
 
         public static float ComputeCaptiveWarscoreForWar(CampaignState state, WarState war)
@@ -408,14 +451,22 @@ namespace WarGame.Campaign
                 LordState captor = state.GetLord(rec.captorHouseLordId);
                 DynastyCharacter captorHead = state.dynasty.GetHouseHead(rec.captorHouseLordId);
 
+                bool isPregnant = PregnancyEngine.GetActivePregnancy(state, victim.charId) != null;
+                bool regencyTrim = captor != null && IsHouseUnderRegencyBankruptcyRisk(state, captor.id, out _);
+
                 if (rec.custodyMode == PrisonerCustodyMode.HonorableCustody)
                 {
-                    if (captor != null && captor.gold >= HonorableCustodyDailyUpkeep)
+                    if (!isPregnant && regencyTrim && !rec.isHostageWard)
+                    {
+                        // Trim non-essential honorable upkeep when treasury is below 30d runway under Regency
+                        rec.custodyMode = PrisonerCustodyMode.Dungeon;
+                    }
+                    else if (captor != null && captor.gold >= HonorableCustodyDailyUpkeep)
                     {
                         captor.gold -= HonorableCustodyDailyUpkeep;
                         rec.health = Math.Min(100f, rec.health + HonorableDailyHealthRecovery);
                     }
-                    else
+                    else if (!isPregnant)
                     {
                         // Downgrade to Dungeon if captor can no longer pay upkeep
                         rec.custodyMode = PrisonerCustodyMode.Dungeon;
@@ -423,7 +474,20 @@ namespace WarGame.Campaign
                 }
                 else
                 {
-                    rec.health = Math.Max(0f, rec.health - DungeonDailyHealthDrain);
+                    if (isPregnant)
+                    {
+                        // Pregnant captives: auto-promote to Honorable Custody if affordable, else pause dungeon drain
+                        if (captor != null && captor.gold >= HonorableCustodyDailyUpkeep && !regencyTrim)
+                        {
+                            rec.custodyMode = PrisonerCustodyMode.HonorableCustody;
+                            captor.gold -= HonorableCustodyDailyUpkeep;
+                            rec.health = Math.Min(100f, rec.health + HonorableDailyHealthRecovery);
+                        }
+                    }
+                    else
+                    {
+                        rec.health = Math.Max(0f, rec.health - DungeonDailyHealthDrain);
+                    }
                     if (state.totalDays % 7 == 0 && captor != null)
                     {
                         LordState vHouse = state.GetLord(rec.captiveOriginHouseLordId);
@@ -446,8 +510,8 @@ namespace WarGame.Campaign
                     }
                 }
 
-                // Passive weekly AI execution risk for hated enemies in Dungeon (never on truce wards)
-                if (!rec.isHostageWard && rec.custodyMode == PrisonerCustodyMode.Dungeon &&
+                // Passive weekly AI execution risk for hated enemies in Dungeon (never on truce wards or pregnant captives)
+                if (!isPregnant && !rec.isHostageWard && rec.custodyMode == PrisonerCustodyMode.Dungeon &&
                     state.totalDays > rec.capturedDay + 10 && state.totalDays % 14 == 0 && captor != null && !captor.isPlayer)
                 {
                     CharacterBond bond = captorHead != null ? state.dynasty.FindBond(captorHead.charId, victim.charId) : null;

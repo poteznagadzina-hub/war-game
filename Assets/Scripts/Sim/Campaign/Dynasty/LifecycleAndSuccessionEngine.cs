@@ -277,11 +277,7 @@ namespace WarGame.Campaign
 
             int inheritedLordId = victim.lordId;
             victim.lordId = -1;
-            if (victim.isCouncilMember)
-            {
-                HouseCouncilAndManorEngine.DismissCouncilMember(state, victim.councilHouseLordId, victim.charId);
-            }
-            UniversityPatronageEngine.RemoveCharacterFromAllFaculty(state, victim.charId);
+            DynastySystem.ClearCharacterActiveRoles(state, victim.charId, stripArmyCommand: false);
 
             state.dynasty.AddDrama(state, "Succession", inheritedLordId > 0 ? 3 : 1,
                 $"Death of {victim.FullName} (age {victim.age})",
@@ -309,10 +305,7 @@ namespace WarGame.Campaign
                 return null;
             }
 
-            if (heir.isCouncilMember)
-            {
-                HouseCouncilAndManorEngine.DismissCouncilMember(state, heir.councilHouseLordId, heir.charId);
-            }
+            DynastySystem.ClearCharacterActiveRoles(state, heir.charId, stripArmyCommand: false);
             heir.lordId = lordId;
             heir.isHeir = false;
             heir.originHouseLordId = lordId;

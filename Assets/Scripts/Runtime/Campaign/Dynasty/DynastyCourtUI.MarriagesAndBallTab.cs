@@ -205,7 +205,10 @@ namespace WarGame.Campaign
                             RefreshNow();
                         });
 
-                    BloodlinesUIHelper.CreateButton(hostCard, "HostBallBtn", "Host Event", 12, _bodyFont, b3, _white, true,
+                    DynastyCharacter hostHead = state.dynasty.GetHouseHead(state.playerLordId);
+                    bool hostUnavailable = hostHead == null || DynastySystem.IsCharacterUnavailable(state, hostHead.charId, includeWounded: false);
+                    StyledButton hostBtn = BloodlinesUIHelper.CreateButton(hostCard, "HostBallBtn",
+                        hostUnavailable ? "Unavailable" : "Host Event", 12, _bodyFont, b3, _white, !hostUnavailable,
                         new Vector2(0.78f, 0.18f), new Vector2(0.98f, 0.82f), Vector2.zero, Vector2.zero,
                         () =>
                         {
@@ -213,6 +216,7 @@ namespace WarGame.Campaign
                                 _manager.Sim?.Rng, out _, out string msg);
                             SetFeedback(msg);
                         });
+                    if (hostBtn?.button != null) hostBtn.button.interactable = !hostUnavailable;
                 }
             }
         }

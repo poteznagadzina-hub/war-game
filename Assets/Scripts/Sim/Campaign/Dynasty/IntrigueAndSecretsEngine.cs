@@ -398,6 +398,29 @@ namespace WarGame.Campaign
             return true;
         }
 
+        public const float MaxPlotSuccessChance = 0.90f;
+        public const float MinPlotSuccessChance = 0.15f;
+
+        /// <summary>
+        /// Computes plot execution odds with diminishing returns when stacking House Council Cunning,
+        /// Spy Network Boost, and Intrigue stat bonuses, hard-capped at 90%.
+        /// </summary>
+        public static float ComputePlotSuccessChance(CampaignState state, IntriguePlot p)
+        {
+            if (state?.dynasty == null || p == null) return MinPlotSuccessChance;
+            DynastyCharacter plotter = state.dynasty.GetCharacter(p.plotterCharId);
+            float rawStack = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, p.plotterHouseLordId).plotExecuteChanceBonus
+                             + p.spySuccessBoost;
+            if (p.kind == PlotKind.RescuePrisoner && plotter != null)
+                rawStack += plotter.intrigue * 0.02f;
+
+            float effectiveStack = rawStack <= 0.20f
+                ? rawStack
+                : 0.20f + (rawStack - 0.20f) * 0.50f;
+            float baseOdds = (p.progress * 0.65f + p.secrecy * 0.35f) / 100f;
+            return Math.Max(MinPlotSuccessChance, Math.Min(MaxPlotSuccessChance, baseOdds + effectiveStack));
+        }
+
         public static bool ExecutePlot(
             CampaignState state,
             CongiaWorldBlueprint world,
@@ -421,12 +444,7 @@ namespace WarGame.Campaign
             LordState plotterLord = state.GetLord(p.plotterHouseLordId);
             LordState targetLord = target != null ? state.GetLord(target.originHouseLordId) : null;
 
-            float execBonus = HouseCouncilAndManorEngine.ComputeCouncilBonuses(state, p.plotterHouseLordId).plotExecuteChanceBonus + p.spySuccessBoost;
-            if (p.kind == PlotKind.RescuePrisoner && plotter != null)
-            {
-                execBonus += plotter.intrigue * 0.02f;
-            }
-            float chance = Math.Max(0.20f, Math.Min(0.95f, (p.progress * 0.65f + p.secrecy * 0.35f) / 100f + execBonus));
+            float chance = ComputePlotSuccessChance(state, p);
             bool success = forceSuccess || rng.NextDouble() <= chance;
 
             p.isActive = false;

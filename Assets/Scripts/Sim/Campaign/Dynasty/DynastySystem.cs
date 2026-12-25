@@ -7,7 +7,7 @@ namespace WarGame.Campaign
     /// Top-level coordinator for the Dynasty, Family Tree, Relationships & Court Drama system.
     /// Exposes initialization, daily tick, and spouse fief co-governance helpers used by FiefGovernanceSystem and UI.
     /// </summary>
-    public static class DynastySystem
+    public static partial class DynastySystem
     {
         public static void EnsureInitialized(CampaignState state, Random rng = null)
         {

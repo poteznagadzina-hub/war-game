@@ -119,6 +119,9 @@ namespace CampaignSimTests
                 // Campaign Fog of War & Spy Networks
                 IntelAndSpyTests.Register(Run, () => _world);
 
+                // Cross-System Integration, Balance Caps & Bugfix Audit
+                CrossSystemAuditTests.Register(Run, () => _world);
+
                 // Frontier Bandits, Deserters, Smugglers & Hideouts
                 RogueBandTests.Register(Run, () => _world);
 

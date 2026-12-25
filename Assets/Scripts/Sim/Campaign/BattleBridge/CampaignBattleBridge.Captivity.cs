@@ -98,7 +98,7 @@ namespace WarGame.Campaign
             System.Random rng)
         {
             var captured = new List<CapturedNobleOutcome>();
-            if (state?.dynasty == null || ctx == null || result == null || ctx.kind == EncounterKind.ClanDuel)
+            if (state?.dynasty == null || ctx == null || result == null || !ctx.IsFormalWarBattle)
                 return captured;
 
             if (rng == null) rng = new System.Random(state.seed ^ (state.totalDays * 37 + ctx.encounterId));
@@ -188,6 +188,12 @@ namespace WarGame.Campaign
 
             if (result.capturedNobles == null) result.capturedNobles = new List<CapturedNobleOutcome>();
             result.capturedNobles.AddRange(captured);
+            for (int i = 0; i < captured.Count; i++)
+            {
+                CapturedNobleOutcome co = captured[i];
+                if (co != null)
+                    CampaignStatsTracker.RecordNobleCapture(state, co.isPlayerSide, $"Captured {co.name} ({battleName}).", ctx.fiefId);
+            }
             return captured;
         }
 

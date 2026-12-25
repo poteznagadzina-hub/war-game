@@ -199,7 +199,8 @@ namespace WarGame.Campaign
                         baseValue = gd.baseValue,
                         fromArmyCargo = true,
                         sourceFiefId = -1,
-                        sourceLabel = "Army Cargo"
+                        sourceLabel = slot.isContraband ? "Army Cargo (Contraband)" : "Army Cargo",
+                        isContraband = slot.isContraband
                     });
                 }
             }
@@ -228,7 +229,8 @@ namespace WarGame.Campaign
                             baseValue = gd.baseValue,
                             fromArmyCargo = false,
                             sourceFiefId = fs.fiefId,
-                            sourceLabel = $"{fName} Warehouse"
+                            sourceLabel = slot.isContraband ? $"{fName} Warehouse (Contraband)" : $"{fName} Warehouse",
+                            isContraband = slot.isContraband
                         });
                     }
                 }
@@ -251,7 +253,25 @@ namespace WarGame.Campaign
             out CongiaGoodDef goodDef,
             out string reason)
         {
+            return TryConsumeLuxuryGoodForGift(
+                state, world, lordId, goodId, qty, fromArmyCargo, sourceFiefId,
+                out goodDef, out _, out reason);
+        }
+
+        public static bool TryConsumeLuxuryGoodForGift(
+            CampaignState state,
+            CongiaWorldBlueprint world,
+            int lordId,
+            int goodId,
+            float qty,
+            bool fromArmyCargo,
+            int sourceFiefId,
+            out CongiaGoodDef goodDef,
+            out bool consumedContraband,
+            out string reason)
+        {
             goodDef = null;
+            consumedContraband = false;
             reason = null;
             if (state?.economy == null || world == null)
             {
@@ -295,14 +315,20 @@ namespace WarGame.Campaign
             WarehouseSlot slot = null;
             for (int i = 0; i < src.Count; i++)
             {
-                if (src[i] != null && src[i].goodId == goodId) { slot = src[i]; break; }
+                if (src[i] != null && src[i].goodId == goodId && src[i].quantity + 0.001f >= qty)
+                {
+                    // Prefer legitimate goods first if both exist
+                    if (!src[i].isContraband) { slot = src[i]; break; }
+                    if (slot == null) slot = src[i];
+                }
             }
-            if (slot == null || slot.quantity + 0.001f < qty)
+            if (slot == null)
             {
                 reason = $"Not enough {goodDef.name} in {(fromArmyCargo ? "army cargo" : "warehouse")} (need {qty:0.#}).";
                 return false;
             }
 
+            consumedContraband = slot.isContraband;
             slot.quantity = Mathf.Max(0f, slot.quantity - qty);
             if (slot.quantity <= 0.01f) src.Remove(slot);
             return true;
@@ -327,6 +353,8 @@ namespace WarGame.Campaign
                 return false;
             }
             lord.gold -= safeFee;
+            if (lord.isPlayer && safeFee > 0f)
+                CampaignStatsTracker.RecordTournamentFee(state, safeFee, $"Paid {safeFee:0}u tournament entry fee.");
             return true;
         }
 
@@ -344,7 +372,10 @@ namespace WarGame.Campaign
         {
             LordState lord = state?.GetLord(lordId);
             if (lord == null) return;
-            lord.gold += Mathf.Max(0f, fixedPrizeGold) + Mathf.Max(0f, merchantSponsorBonusGold);
+            float totalGold = Mathf.Max(0f, fixedPrizeGold) + Mathf.Max(0f, merchantSponsorBonusGold);
+            lord.gold += totalGold;
+            if (lord.isPlayer && totalGold > 0f)
+                CampaignStatsTracker.RecordTournamentPrize(state, totalGold, $"Won {totalGold:0}u tournament purse.");
             lord.renown += Mathf.Max(0f, renownBonus);
             lord.influence += Mathf.Max(0f, influenceBonus);
             lord.imperialMerit += Mathf.Max(0f, meritBonus);

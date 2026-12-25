@@ -149,8 +149,8 @@ namespace WarGame.Campaign
             {
                 effectKey = "med_midwifery_codex",
                 faculty = ResearchFaculty.Medicine, tier = 1, defaultRisk = ResearchRiskLevel.Cautious,
-                title = "Compendium of Court Midwifery",
-                effectSummary = "-22% pregnancy miscarriage & childbirth complication risk.",
+                title = "Sanitary Midwifery & Court Medicine",
+                effectSummary = "-60% pregnancy miscarriage & childbirth complication risk.",
                 baseCost = 620f, baseDays = 140, minQuality = 15f
             },
             new ResearchProposalTemplate
@@ -195,6 +195,14 @@ namespace WarGame.Campaign
                 title = "Chancery Statute Compendium",
                 effectSummary = "+15% council motion vote weight & +2.0 monthly Influence.",
                 baseCost = 1150f, baseDays = 180, minQuality = 30f
+            },
+            new ResearchProposalTemplate
+            {
+                effectKey = "law_diplomatic_precedence",
+                faculty = ResearchFaculty.StatecraftLaw, tier = 2, defaultRisk = ResearchRiskLevel.Standard,
+                title = "Codified Diplomatic Precedence",
+                effectSummary = "+8 House Approval on courtship gifts & proposals, +1.5 monthly Influence.",
+                baseCost = 1050f, baseDays = 165, minQuality = 28f
             },
             new ResearchProposalTemplate
             {

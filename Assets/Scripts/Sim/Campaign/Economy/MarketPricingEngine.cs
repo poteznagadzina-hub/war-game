@@ -176,6 +176,30 @@ namespace WarGame.Campaign
             return results;
         }
 
+        public static List<ArbitrageOpportunity> FindTopPerceivedArbitrageOpportunities(
+            CampaignState state,
+            CongiaWorldBlueprint world,
+            int viewerKingdomId,
+            int maxResults = 25,
+            int filterGoodId = -1)
+        {
+            List<ArbitrageOpportunity> results = new List<ArbitrageOpportunity>(maxResults + 4);
+            if (state?.economy == null || !state.economy.initialized || world == null) return results;
+            EconomyState econ = state.economy;
+
+            for (int i = 0; i < econ.routes.Count; i++)
+            {
+                MarketRouteEdge edge = econ.routes[i];
+                EvaluateEdge(state, world, econ, viewerKingdomId, edge.fromMarketId, edge.toMarketId, edge, filterGoodId, results, usePerceivedPrices: true);
+                EvaluateEdge(state, world, econ, viewerKingdomId, edge.toMarketId, edge.fromMarketId, edge, filterGoodId, results, usePerceivedPrices: true);
+            }
+
+            results.Sort((a, b) => b.estimatedProfitPerUnit.CompareTo(a.estimatedProfitPerUnit));
+            if (results.Count > maxResults)
+                results.RemoveRange(maxResults, results.Count - maxResults);
+            return results;
+        }
+
         private static void EvaluateEdge(
             CampaignState state,
             CongiaWorldBlueprint world,
@@ -185,7 +209,8 @@ namespace WarGame.Campaign
             int sellMId,
             MarketRouteEdge edge,
             int filterGoodId,
-            List<ArbitrageOpportunity> outList)
+            List<ArbitrageOpportunity> outList,
+            bool usePerceivedPrices = false)
         {
             MarketState buyM = econ.GetMarket(buyMId);
             MarketState sellM = econ.GetMarket(sellMId);
@@ -201,6 +226,19 @@ namespace WarGame.Campaign
                     if (buyM.ownerKingdomId != viewerKingdomId && viewerK.GetStance(buyM.ownerKingdomId) == DiplomaticStance.War) return;
                     if (sellM.ownerKingdomId != viewerKingdomId && viewerK.GetStance(sellM.ownerKingdomId) == DiplomaticStance.War) return;
                 }
+            }
+
+            PerceivedMarketSnapshot buySnap = null;
+            PerceivedMarketSnapshot sellSnap = null;
+            int buyAge = 0;
+            int sellAge = 0;
+            if (usePerceivedPrices && viewerKingdomId > 0)
+            {
+                buySnap = CampaignIntelEngine.GetPerceivedMarket(state, world, viewerKingdomId, buyMId);
+                sellSnap = CampaignIntelEngine.GetPerceivedMarket(state, world, viewerKingdomId, sellMId);
+                if (buySnap == null || sellSnap == null) return;
+                buyAge = Mathf.Max(0, state.totalDays - buySnap.lastReportedDay);
+                sellAge = Mathf.Max(0, state.totalDays - sellSnap.lastReportedDay);
             }
 
             float tariff = 0f;
@@ -220,15 +258,35 @@ namespace WarGame.Campaign
             {
                 MarketGoodState bg = buyM.goods[g];
                 if (filterGoodId > 0 && bg.goodId != filterGoodId) continue;
-                if (bg.stock < 4f) continue;
-                MarketGoodState sg = sellM.GetGood(bg.goodId);
-                if (sg == null) continue;
 
-                float netSell = sg.price * (1f - tariff) - transportCostPerUnit;
-                float profit = netSell - bg.price;
+                float buyPrice;
+                float buyStock;
+                float sellPrice;
+                if (usePerceivedPrices && buySnap != null && sellSnap != null)
+                {
+                    PerceivedGoodPrice pbg = FindPerceivedGood(buySnap, bg.goodId);
+                    PerceivedGoodPrice psg = FindPerceivedGood(sellSnap, bg.goodId);
+                    if (pbg == null || psg == null) continue;
+                    if (pbg.stock < 4f) continue;
+                    buyPrice = pbg.price;
+                    buyStock = pbg.stock;
+                    sellPrice = psg.price;
+                }
+                else
+                {
+                    if (bg.stock < 4f) continue;
+                    MarketGoodState sg = sellM.GetGood(bg.goodId);
+                    if (sg == null) continue;
+                    buyPrice = bg.price;
+                    buyStock = bg.stock;
+                    sellPrice = sg.price;
+                }
+
+                float netSell = sellPrice * (1f - tariff) - transportCostPerUnit;
+                float profit = netSell - buyPrice;
                 if (profit <= 0.35f) continue;
 
-                float margin = bg.price > 0.01f ? profit / bg.price : 0f;
+                float margin = buyPrice > 0.01f ? profit / buyPrice : 0f;
                 if (margin < 0.12f) continue;
 
                 outList.Add(new ArbitrageOpportunity
@@ -238,16 +296,30 @@ namespace WarGame.Campaign
                     sellMarketId = sellM.marketId,
                     buyMarketName = buyM.name,
                     sellMarketName = sellM.name,
-                    buyPrice = bg.price,
-                    sellPrice = sg.price,
-                    availableStock = bg.stock,
+                    buyPrice = buyPrice,
+                    sellPrice = sellPrice,
+                    availableStock = buyStock,
                     tariffRate = tariff,
                     estimatedMarginPct = margin,
                     estimatedProfitPerUnit = profit,
                     isSea = edge.kind == TradeRouteKind.Sea,
-                    distance = edge.distance
+                    distance = edge.distance,
+                    buyAgeDays = buyAge,
+                    sellAgeDays = sellAge,
+                    isStale = buyAge > 0 || sellAge > 0
                 });
             }
+        }
+
+        private static PerceivedGoodPrice FindPerceivedGood(PerceivedMarketSnapshot snap, int goodId)
+        {
+            if (snap?.goods == null) return null;
+            for (int i = 0; i < snap.goods.Count; i++)
+            {
+                if (snap.goods[i] != null && snap.goods[i].goodId == goodId)
+                    return snap.goods[i];
+            }
+            return null;
         }
     }
 }

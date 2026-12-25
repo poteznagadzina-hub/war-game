@@ -343,6 +343,7 @@ namespace WarGame.Campaign
         public float lobbyGainMult;
         public float monthlyInfluenceBonus;
         public float factionStabilityBonus;
+        public float courtshipHouseApprovalBonus;
         public bool hasGrandCodexBreakthrough;
 
         public int completedCount;

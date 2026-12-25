@@ -174,6 +174,8 @@ namespace WarGame.Campaign
             if (slot.quantity <= 0.01f) srcList.Remove(slot);
 
             lord.gold += netRevenue;
+            if (estimatedProfit > 0f)
+                CampaignStatsTracker.RecordTradeProfit(state, estimatedProfit);
             gs.stock += qty;
             gs.lastTradeVolume += qty;
             market.rollingTurnoverDaily += gs.price * qty;
@@ -209,19 +211,26 @@ namespace WarGame.Campaign
             }
 
             float avg = slot.avgPurchasePrice;
+            bool contra = slot.isContraband;
             slot.quantity -= qty;
             if (slot.quantity <= 0.01f) src.Remove(slot);
-            AddCargoSlot(dst, goodId, qty, avg);
+            AddCargoSlot(dst, goodId, qty, avg, contra);
             return true;
         }
 
-        public static void AddCargoSlot(List<WarehouseSlot> list, int goodId, float qty, float unitCost)
+        public static void AddCargoSlot(List<WarehouseSlot> list, int goodId, float qty, float unitCost, bool isContraband = false)
         {
             if (list == null || qty <= 0f) return;
-            WarehouseSlot slot = FindSlot(list, goodId);
+            WarehouseSlot slot = FindSlotByOrigin(list, goodId, isContraband);
             if (slot == null)
             {
-                list.Add(new WarehouseSlot { goodId = goodId, quantity = qty, avgPurchasePrice = unitCost });
+                list.Add(new WarehouseSlot
+                {
+                    goodId = goodId,
+                    quantity = qty,
+                    avgPurchasePrice = unitCost,
+                    isContraband = isContraband
+                });
                 return;
             }
             float newQty = slot.quantity + qty;
@@ -237,6 +246,17 @@ namespace WarGame.Campaign
             for (int i = 0; i < list.Count; i++)
             {
                 if (list[i] != null && list[i].goodId == goodId)
+                    return list[i];
+            }
+            return null;
+        }
+
+        private static WarehouseSlot FindSlotByOrigin(List<WarehouseSlot> list, int goodId, bool isContraband)
+        {
+            if (list == null) return null;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i] != null && list[i].goodId == goodId && list[i].isContraband == isContraband)
                     return list[i];
             }
             return null;

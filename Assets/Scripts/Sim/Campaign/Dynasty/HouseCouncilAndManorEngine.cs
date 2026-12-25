@@ -220,7 +220,8 @@ namespace WarGame.Campaign
             targetLevel = cur + 1;
 
             HouseCouncilBonuses bonuses = ComputeCouncilBonuses(state, houseLordId);
-            goldCost = (float)Math.Round(ManorAndCouncilCatalog.GetUpgradeGoldCost(wing, targetLevel) * bonuses.buildCostMult);
+            float infMult = FiscalMonetaryEngine.GetMonetaryInflationMultiplier(state, lord.kingdomId);
+            goldCost = (float)Math.Round(ManorAndCouncilCatalog.GetUpgradeGoldCost(wing, targetLevel) * bonuses.buildCostMult * infMult);
             buildDays = Math.Max(5, (int)Math.Round(ManorAndCouncilCatalog.GetUpgradeBuildDays(wing, targetLevel) / Math.Max(0.5f, bonuses.buildSpeedMult)));
 
             if (lord.gold < goldCost) { reason = $"Need {goldCost:0} uncia (have {lord.gold:0})."; return; }

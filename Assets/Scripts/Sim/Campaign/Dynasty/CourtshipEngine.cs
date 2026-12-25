@@ -170,7 +170,8 @@ namespace WarGame.Campaign
             DynastyCharacter prospect,
             float qty,
             out float affectionGain,
-            out float houseApprovalGain)
+            out float houseApprovalGain,
+            bool isContraband = false)
         {
             affectionGain = 0f;
             houseApprovalGain = 0f;
@@ -205,6 +206,12 @@ namespace WarGame.Campaign
             float rawValue = baseVal * unitFactor * traitMult;
             affectionGain = (float)Math.Round(Clamp(5f + rawValue * 0.65f, 4f, 34f), 1);
             houseApprovalGain = (float)Math.Round(Clamp(3f + rawValue * 0.45f, 2f, 24f), 1);
+
+            if (isContraband)
+            {
+                affectionGain = (float)Math.Round(affectionGain * 0.75f, 1);
+                houseApprovalGain = (float)Math.Round(houseApprovalGain * 0.55f, 1);
+            }
         }
 
         public static List<LuxuryGiftOption> GetAvailableLuxuryGifts(
@@ -221,7 +228,7 @@ namespace WarGame.Campaign
             {
                 LuxuryGiftOption opt = slots[i];
                 CongiaGoodDef g = world != null ? world.GetGood(opt.goodId) : null;
-                ComputeLuxuryGiftGains(g, prospect, 1f, out float aff, out float house);
+                ComputeLuxuryGiftGains(g, prospect, 1f, out float aff, out float house, opt.isContraband);
                 opt.estimatedAffectionGain = aff;
                 opt.estimatedHouseApprovalGain = house;
                 results.Add(opt);
@@ -255,7 +262,7 @@ namespace WarGame.Campaign
 
             if (!EconomySystem.TryConsumeLuxuryGoodForGift(
                 state, world, c.suitorHouseLordId, goodId, qty, fromArmyCargo, sourceFiefId,
-                out CongiaGoodDef goodDef, out string consumeErr))
+                out CongiaGoodDef goodDef, out bool wasContraband, out string consumeErr))
             {
                 reason = consumeErr;
                 return false;
@@ -263,7 +270,10 @@ namespace WarGame.Campaign
 
             DynastyCharacter suitor = state.dynasty.GetCharacter(c.suitorCharId);
             DynastyCharacter prospect = state.dynasty.GetCharacter(c.prospectCharId);
-            ComputeLuxuryGiftGains(goodDef, prospect, qty, out affGain, out houseGain);
+            ComputeLuxuryGiftGains(goodDef, prospect, qty, out affGain, out houseGain, wasContraband);
+            float precedenceBonus = UniversityPatronageEngine.GetHouseBonuses(state, c.suitorHouseLordId).courtshipHouseApprovalBonus;
+            if (precedenceBonus > 0f)
+                houseGain = (float)Math.Round(houseGain + precedenceBonus, 1);
 
             c.personalAffection = Clamp(c.personalAffection + affGain, 0f, 100f);
             c.houseApproval = Clamp(c.houseApproval + houseGain, 0f, 100f);
@@ -285,8 +295,9 @@ namespace WarGame.Campaign
             }
 
             string gName = goodDef != null ? goodDef.name : $"Luxury Good #{goodId}";
+            string contraNote = wasContraband ? " (whispered as contraband!)" : string.Empty;
             state.dynasty.AddDrama(state, "Courtship", 1,
-                $"{suitor?.firstName ?? "Suitor"} gifted {qty:0.#} {gName} to {prospect?.firstName ?? "prospect"}.",
+                $"{suitor?.firstName ?? "Suitor"} gifted {qty:0.#} {gName}{contraNote} to {prospect?.firstName ?? "prospect"}.",
                 $"+{affGain:0.#} Personal Affection, +{houseGain:0.#} House Approval.",
                 c.suitorCharId, c.prospectCharId, c.suitorHouseLordId);
 
@@ -360,9 +371,9 @@ namespace WarGame.Campaign
                 reason = "Duelists must be alive.";
                 return null;
             }
-            if (challenger.isWounded)
+            if (DynastySystem.IsCharacterUnavailable(state, challenger.charId, out string chUnavail, includeWounded: true))
             {
-                reason = $"{challenger.firstName} is still wounded and cannot duel.";
+                reason = chUnavail;
                 return null;
             }
 
