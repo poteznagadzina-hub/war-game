@@ -25,6 +25,8 @@ namespace WarGame.Campaign
         private Text _headerSubText;
         private Text _statusBannerText;
         private readonly StyledButton[] _tabButtons = new StyledButton[10];
+        private readonly GameObject[] _tabUnlockDots = new GameObject[10];
+        private Dictionary<ProgressiveTabId, TabUnlockStatus> _tabUnlocks;
 
         private DynastyTab _activeTab = DynastyTab.FamilyTree;
         private int _selectedCharId = -1;
@@ -65,6 +67,21 @@ namespace WarGame.Campaign
         private static readonly Color ColBlue = new Color(0.46f, 0.72f, 0.94f, 1f);
         private static readonly Color ColPurple = new Color(0.72f, 0.48f, 0.90f, 1f);
 
+        private void OnEnable()
+        {
+            GameSettingsStore.OnSettingsChanged += HandleSettingsChanged;
+        }
+
+        private void OnDisable()
+        {
+            GameSettingsStore.OnSettingsChanged -= HandleSettingsChanged;
+        }
+
+        private void HandleSettingsChanged(GameSettingsData _)
+        {
+            if (IsOpen) RefreshNow();
+        }
+
         public void Initialize(Transform canvasRoot, BloodlinesUITheme theme, CampaignManager manager)
         {
             _manager = manager;
@@ -83,7 +100,15 @@ namespace WarGame.Campaign
             DynastySystem.EnsureInitialized(_manager.State);
 
             int clamped = Mathf.Clamp(tabIndex, 0, TabTitles.Length - 1);
-            _activeTab = (DynastyTab)clamped;
+            DynastyTab target = (DynastyTab)clamped;
+            RefreshTabUnlockCache(_manager.State);
+            if (!IsTopLevelTabUnlocked(target, out string lockedTip))
+            {
+                _lastFeedback = lockedTip;
+                target = DynastyTab.FamilyTree;
+            }
+            _activeTab = target;
+            MarkTabSeenIfApplicable(_manager.State, target);
 
             if (_focusedHouseLordId <= 0)
                 _focusedHouseLordId = _manager.State.playerLordId;
@@ -104,7 +129,24 @@ namespace WarGame.Campaign
 
         public void OpenUniversitiesPanel(int focusUniId = -1)
         {
-            _educationSubMode = 1;
+            if (_manager != null && _manager.State != null)
+            {
+                RefreshTabUnlockCache(_manager.State);
+                if (IsProgressiveTabUnlocked(ProgressiveTabId.Universities))
+                {
+                    _educationSubMode = 1;
+                    CampaignAlertEvaluator.MarkTabSeenUnlocked(_manager.State, ProgressiveTabId.Universities);
+                }
+                else
+                {
+                    _educationSubMode = 0;
+                    _lastFeedback = CampaignAlertEvaluator.TooltipUniversities;
+                }
+            }
+            else
+            {
+                _educationSubMode = 1;
+            }
             if (focusUniId > 0) _selectedUniversityId = focusUniId;
             Open((int)DynastyTab.Education);
         }
@@ -113,6 +155,7 @@ namespace WarGame.Campaign
         {
             if (_modalRoot != null)
                 _modalRoot.SetActive(false);
+            UIHoverTooltipTrigger.HideSharedTooltip();
         }
 
         public void RefreshNow()
@@ -120,6 +163,7 @@ namespace WarGame.Campaign
             if (!IsOpen || _manager == null || _manager.State == null) return;
             CampaignState state = _manager.State;
             DynastySystem.EnsureInitialized(state);
+            RefreshTabUnlockCache(state);
 
             LordState player = state.GetPlayerLord();
             DynastyCharacter pHead = player != null ? state.dynasty.GetHouseHead(player.id) : null;
@@ -135,9 +179,7 @@ namespace WarGame.Campaign
                 ? "Select any noble to inspect traits, bonds, and court actions."
                 : _lastFeedback;
 
-            BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            for (int i = 0; i < _tabButtons.Length; i++)
-                BloodlinesUIHelper.SetButtonActiveStyle(_tabButtons[i], _white, i == (int)_activeTab);
+            ApplyProgressiveTabVisuals();
 
             ClearChildren(_contentArea);
             switch (_activeTab)
@@ -155,6 +197,84 @@ namespace WarGame.Campaign
             }
 
             RebuildInspectorDrawer(state);
+        }
+
+        private void RefreshTabUnlockCache(CampaignState state)
+        {
+            _tabUnlocks = CampaignAlertEvaluator.EvaluateTabUnlocks(state, GameSettingsStore.Current.unlockAllTabsFromDayOne);
+        }
+
+        private bool IsProgressiveTabUnlocked(ProgressiveTabId tabId)
+        {
+            if (_tabUnlocks == null) return true;
+            return _tabUnlocks.TryGetValue(tabId, out TabUnlockStatus st) ? st.isUnlocked : true;
+        }
+
+        private bool IsProgressiveTabNewlyUnlocked(ProgressiveTabId tabId)
+        {
+            if (_tabUnlocks == null) return false;
+            return _tabUnlocks.TryGetValue(tabId, out TabUnlockStatus st) && st.isNewlyUnlocked;
+        }
+
+        private bool IsTopLevelTabUnlocked(DynastyTab tab, out string lockedTooltip)
+        {
+            lockedTooltip = string.Empty;
+            if (tab == DynastyTab.ManorAndCouncil)
+            {
+                if (!IsProgressiveTabUnlocked(ProgressiveTabId.ManorAndCouncil))
+                {
+                    lockedTooltip = CampaignAlertEvaluator.TooltipManorCouncil;
+                    return false;
+                }
+            }
+            else if (tab == DynastyTab.PrisonersAndHostages)
+            {
+                if (!IsProgressiveTabUnlocked(ProgressiveTabId.PrisonersAndHostages))
+                {
+                    lockedTooltip = CampaignAlertEvaluator.TooltipPrisoners;
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private void MarkTabSeenIfApplicable(CampaignState state, DynastyTab tab)
+        {
+            if (tab == DynastyTab.ManorAndCouncil && IsProgressiveTabUnlocked(ProgressiveTabId.ManorAndCouncil))
+                CampaignAlertEvaluator.MarkTabSeenUnlocked(state, ProgressiveTabId.ManorAndCouncil);
+            else if (tab == DynastyTab.PrisonersAndHostages && IsProgressiveTabUnlocked(ProgressiveTabId.PrisonersAndHostages))
+                CampaignAlertEvaluator.MarkTabSeenUnlocked(state, ProgressiveTabId.PrisonersAndHostages);
+        }
+
+        private void ApplyProgressiveTabVisuals()
+        {
+            for (int i = 0; i < _tabButtons.Length; i++)
+            {
+                DynastyTab tab = (DynastyTab)i;
+                bool unlocked = IsTopLevelTabUnlocked(tab, out string lockedTip);
+                BloodlinesUIHelper.SetButtonActiveStyle(_tabButtons[i], _white, unlocked && i == (int)_activeTab);
+
+                if (_tabButtons[i].image != null)
+                    _tabButtons[i].image.color = unlocked ? Color.white : new Color(0.55f, 0.55f, 0.55f, 0.48f);
+                if (_tabButtons[i].label != null)
+                    _tabButtons[i].label.color = unlocked ? BloodlinesUIHelper.MainWhite : new Color(0.55f, 0.55f, 0.55f, 0.72f);
+
+                if (_tabButtons[i].button != null)
+                    UIHoverTooltipTrigger.Attach(_tabButtons[i].button.gameObject, unlocked ? string.Empty : lockedTip);
+
+                bool showDot = false;
+                if (tab == DynastyTab.ManorAndCouncil)
+                    showDot = IsProgressiveTabNewlyUnlocked(ProgressiveTabId.ManorAndCouncil);
+                else if (tab == DynastyTab.PrisonersAndHostages)
+                    showDot = IsProgressiveTabNewlyUnlocked(ProgressiveTabId.PrisonersAndHostages);
+                else if (tab == DynastyTab.Intrigue)
+                    showDot = IsProgressiveTabNewlyUnlocked(ProgressiveTabId.SpyNetworks);
+                else if (tab == DynastyTab.Education)
+                    showDot = IsProgressiveTabNewlyUnlocked(ProgressiveTabId.Universities);
+
+                if (_tabUnlockDots[i] != null)
+                    _tabUnlockDots[i].SetActive(showDot);
+            }
         }
 
         private void BuildFrame(Transform canvasRoot)
@@ -211,9 +331,36 @@ namespace WarGame.Campaign
                     new Vector2(x0 + tabW, yTop),
                     () =>
                     {
-                        _activeTab = (DynastyTab)idx;
+                        DynastyTab targetTab = (DynastyTab)idx;
+                        if (_manager != null && _manager.State != null)
+                        {
+                            RefreshTabUnlockCache(_manager.State);
+                            if (!IsTopLevelTabUnlocked(targetTab, out string lockedTip))
+                            {
+                                _lastFeedback = lockedTip;
+                                _statusBannerText.text = lockedTip;
+                                return;
+                            }
+                            MarkTabSeenIfApplicable(_manager.State, targetTab);
+                        }
+                        _activeTab = targetTab;
                         RefreshNow();
                     });
+
+                // Subtle first-unlock gold indicator dot
+                GameObject dotGo = new GameObject("UnlockDot");
+                dotGo.transform.SetParent(_tabButtons[i].button.transform, false);
+                RectTransform dRt = dotGo.AddComponent<RectTransform>();
+                dRt.anchorMin = new Vector2(1f, 1f);
+                dRt.anchorMax = new Vector2(1f, 1f);
+                dRt.offsetMin = new Vector2(-14f, -14f);
+                dRt.offsetMax = new Vector2(-6f, -6f);
+                Image dImg = dotGo.AddComponent<Image>();
+                dImg.sprite = _white;
+                dImg.color = ColGold;
+                dImg.raycastTarget = false;
+                dotGo.SetActive(false);
+                _tabUnlockDots[i] = dotGo;
             }
 
             // Main Left Content Area

@@ -20,100 +20,97 @@ namespace WarGame.Campaign
             CongiaWorldBlueprint world = manager.World;
             LordState player = state.GetPlayerLord();
 
+            CampaignActionRouter router = manager.ActionRouter ?? new CampaignActionRouter(manager);
+
             switch (target)
             {
                 case QuestActionTargetKind.SwitchViewCampaign:
                     manager.CloseAllModals();
-                    manager.SetMapView(CampaignMapView.Campaign);
+                    router.Dispatch(CampaignActionRoute.MapView(CampaignMapView.Campaign));
                     break;
                 case QuestActionTargetKind.SwitchViewPolitics:
                     manager.CloseAllModals();
-                    manager.SetMapView(CampaignMapView.Politics);
+                    router.Dispatch(CampaignActionRoute.MapView(CampaignMapView.Politics));
                     break;
                 case QuestActionTargetKind.SwitchViewEconomy:
                     manager.CloseAllModals();
-                    manager.SetMapView(CampaignMapView.Economy);
+                    router.Dispatch(CampaignActionRoute.MapView(CampaignMapView.Economy));
                     break;
 
                 case QuestActionTargetKind.OpenWarhost:
-                    manager.OpenWarhostModal();
+                    router.Dispatch(CampaignActionRoute.OpenWarhost());
                     break;
                 case QuestActionTargetKind.OpenEconomyMarkets:
-                    manager.SetMapView(CampaignMapView.Economy);
-                    manager.OpenEconomyModal((int)EconomyTab.Markets);
+                    router.Dispatch(CampaignActionRoute.MapView(CampaignMapView.Economy));
+                    router.Dispatch(CampaignActionRoute.OpenEconomy((int)EconomyTab.Markets));
                     break;
                 case QuestActionTargetKind.OpenEconomyArbitrage:
-                    manager.SetMapView(CampaignMapView.Economy);
-                    manager.OpenEconomyModal((int)EconomyTab.Arbitrage);
+                    router.Dispatch(CampaignActionRoute.MapView(CampaignMapView.Economy));
+                    router.Dispatch(CampaignActionRoute.OpenEconomy((int)EconomyTab.Arbitrage));
                     break;
                 case QuestActionTargetKind.OpenEconomyCaravans:
-                    manager.SetMapView(CampaignMapView.Economy);
-                    manager.OpenEconomyModal((int)EconomyTab.Caravans);
+                    router.Dispatch(CampaignActionRoute.MapView(CampaignMapView.Economy));
+                    router.Dispatch(CampaignActionRoute.OpenEconomy((int)EconomyTab.Caravans));
                     break;
                 case QuestActionTargetKind.OpenTreasuryFiscal:
-                    manager.OpenTreasuryModal(0);
+                    router.Dispatch(CampaignActionRoute.OpenTreasury(0));
                     break;
                 case QuestActionTargetKind.OpenTreasuryLoans:
-                    manager.OpenTreasuryModal(1);
+                    router.Dispatch(CampaignActionRoute.OpenTreasury(1));
                     break;
                 case QuestActionTargetKind.OpenPlayerFief:
                     OpenBestPlayerFief(manager, state, player);
                     break;
 
                 case QuestActionTargetKind.OpenDynastyFamily:
-                    manager.OpenDynastyModal((int)DynastyTab.FamilyTree);
+                    router.Dispatch(CampaignActionRoute.OpenDynasty(DynastyTab.FamilyTree));
                     break;
                 case QuestActionTargetKind.OpenDynastyCourtship:
-                    manager.OpenDynastyModal((int)DynastyTab.CourtshipAndTournaments);
-                    break;
                 case QuestActionTargetKind.OpenDynastyTournaments:
-                    manager.OpenDynastyModal((int)DynastyTab.CourtshipAndTournaments);
+                    router.Dispatch(CampaignActionRoute.OpenDynasty(DynastyTab.CourtshipAndTournaments));
                     break;
                 case QuestActionTargetKind.OpenDynastyManor:
-                    manager.OpenDynastyModal((int)DynastyTab.ManorAndCouncil);
+                    router.Dispatch(CampaignActionRoute.OpenDynasty(DynastyTab.ManorAndCouncil));
                     break;
                 case QuestActionTargetKind.OpenDynastyEducation:
-                    manager.OpenDynastyModal((int)DynastyTab.Education);
+                    router.Dispatch(CampaignActionRoute.OpenDynasty(DynastyTab.Education));
                     break;
                 case QuestActionTargetKind.OpenDynastyBalls:
-                    manager.OpenDynastyModal((int)DynastyTab.MarriagesAndBall);
+                    router.Dispatch(CampaignActionRoute.OpenDynasty(DynastyTab.MarriagesAndBall));
                     break;
                 case QuestActionTargetKind.OpenDynastyIntrigue:
-                    manager.OpenDynastyModal((int)DynastyTab.Intrigue);
-                    break;
                 case QuestActionTargetKind.OpenDynastySpyNetworks:
-                    manager.OpenDynastyModal((int)DynastyTab.Intrigue);
+                    router.Dispatch(CampaignActionRoute.OpenDynasty(DynastyTab.Intrigue));
                     break;
                 case QuestActionTargetKind.OpenDynastyPrisoners:
-                    manager.OpenDynastyModal((int)DynastyTab.PrisonersAndHostages);
+                    router.Dispatch(CampaignActionRoute.OpenDynasty(DynastyTab.PrisonersAndHostages));
                     break;
                 case QuestActionTargetKind.OpenDynastyUniversities:
-                    manager.OpenUniversitiesPanel();
+                    router.Dispatch(CampaignActionRoute.OpenUniversities());
                     break;
 
                 case QuestActionTargetKind.OpenPoliticsRealm:
-                    manager.SetMapView(CampaignMapView.Politics);
-                    manager.OpenPoliticsModal(0);
+                    router.Dispatch(CampaignActionRoute.MapView(CampaignMapView.Politics));
+                    router.Dispatch(CampaignActionRoute.OpenPolitics(0));
                     break;
                 case QuestActionTargetKind.OpenPoliticsMotions:
-                    manager.SetMapView(CampaignMapView.Politics);
-                    manager.OpenPoliticsModal(1);
+                    router.Dispatch(CampaignActionRoute.MapView(CampaignMapView.Politics));
+                    router.Dispatch(CampaignActionRoute.OpenPolitics(1));
                     break;
                 case QuestActionTargetKind.OpenPoliticsFactions:
-                    manager.SetMapView(CampaignMapView.Politics);
-                    manager.OpenPoliticsModal(2);
+                    router.Dispatch(CampaignActionRoute.MapView(CampaignMapView.Politics));
+                    router.Dispatch(CampaignActionRoute.OpenPolitics(2));
                     break;
 
                 case QuestActionTargetKind.OpenDiplomacyTrade:
-                    manager.OpenDiplomacyModal(1);
+                    router.Dispatch(CampaignActionRoute.OpenDiplomacy(1));
                     break;
                 case QuestActionTargetKind.OpenDiplomacyWars:
-                    manager.OpenDiplomacyModal(2);
+                    router.Dispatch(CampaignActionRoute.OpenDiplomacy(2));
                     break;
 
                 case QuestActionTargetKind.FocusPlayerArmy:
-                    manager.CloseAllModals();
-                    manager.FocusOnPlayerArmy();
+                    router.Dispatch(CampaignActionRoute.FocusArmy());
                     break;
                 case QuestActionTargetKind.FocusOwnedFief:
                     manager.CloseAllModals();

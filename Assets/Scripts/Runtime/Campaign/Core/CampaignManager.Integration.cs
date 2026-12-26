@@ -282,6 +282,7 @@ namespace WarGame.Campaign
             if (CharacterSheet != null && CharacterSheet.IsOpen) CharacterSheet.Close();
             if (QuestJournal != null && QuestJournal.IsOpen) QuestJournal.Close();
             if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.Hide();
+            if (AlertsUI != null && AlertsUI.IsOpen) AlertsUI.Close();
             SelectedFiefId = -1;
             _mapRefreshNeeded = true;
         }

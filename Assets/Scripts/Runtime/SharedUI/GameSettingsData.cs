@@ -58,6 +58,7 @@ namespace WarGame
         public AutosaveIntervalSetting autosaveInterval = AutosaveIntervalSetting.Monthly;
         public bool pauseOnMajorPopups = true;
         public bool guidedQuestsEnabled = true;
+        public bool unlockAllTabsFromDayOne = false;
 
         public bool enableFogOfWar = true;
         public bool enableSpyNetworks = true;

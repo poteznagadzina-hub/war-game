@@ -10,6 +10,21 @@ namespace WarGame.Campaign
             LordState player = state.GetPlayerLord();
             if (player == null) return;
 
+            if (!IsProgressiveTabUnlocked(ProgressiveTabId.SpyNetworks))
+            {
+                AddSectionHeader(content, "Spy Networks & Counter-Intelligence (Locked)");
+                RectTransform lockedBox = CreateBox(content, "SpyLockedBox", 38f, new Color(0.09f, 0.09f, 0.10f, 0.65f));
+                Text lockedTxt = BloodlinesUIHelper.CreateText(lockedBox, "LockedLbl",
+                    CampaignAlertEvaluator.TooltipSpyNetworks, 11, TextAnchor.MiddleLeft,
+                    new Color(0.62f, 0.62f, 0.62f, 0.85f),
+                    Vector2.zero, Vector2.one, new Vector2(10f, 0f), new Vector2(-10f, 0f),
+                    _bodyFont, FontStyle.Italic);
+                lockedTxt.raycastTarget = false;
+                UIHoverTooltipTrigger.Attach(lockedBox.gameObject, CampaignAlertEvaluator.TooltipSpyNetworks);
+                return;
+            }
+            CampaignAlertEvaluator.MarkTabSeenUnlocked(state, ProgressiveTabId.SpyNetworks);
+
             CampaignIntelEngine.EnsureInitialized(state, _manager?.World);
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;

@@ -227,7 +227,8 @@ namespace WarGame.Campaign
             string withRogues = InjectRogueJson(withRegiments, state, prettyPrint);
             string withStats = InjectStatsJson(withRogues, state, prettyPrint);
             string withQuests = InjectQuestsJson(withStats, state, prettyPrint);
-            return InjectFeatureFlagsJson(withQuests, state, prettyPrint);
+            string withFlags = InjectFeatureFlagsJson(withQuests, state, prettyPrint);
+            return InjectAlertsJson(withFlags, state, prettyPrint);
         }
 
         public static CampaignState DeserializeFromJson(string json)
@@ -244,6 +245,7 @@ namespace WarGame.Campaign
                 RestoreStatsJson(json, state);
                 RestoreQuestsJson(json, state);
                 RestoreFeatureFlagsJson(json, state);
+                RestoreAlertsJson(json, state);
 
                 // Phase 2: resolve cross-references & prune unreferenced dead low-born NPCs/logs
                 ResolveLoadedCrossReferences(state);

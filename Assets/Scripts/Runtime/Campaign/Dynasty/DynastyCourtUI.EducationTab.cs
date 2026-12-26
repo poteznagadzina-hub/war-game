@@ -17,16 +17,39 @@ namespace WarGame.Campaign
             LordState player = state.GetPlayerLord();
             DynastyCharacter pHead = player != null ? state.dynasty.GetHouseHead(player.id) : null;
 
+            bool uniUnlocked = IsProgressiveTabUnlocked(ProgressiveTabId.Universities);
+            bool uniNew = IsProgressiveTabNewlyUnlocked(ProgressiveTabId.Universities);
+            if (!uniUnlocked && _educationSubMode == 1)
+                _educationSubMode = 0;
+
             RectTransform modeRow = CreateBox(content, "EduModeRow", 34f, new Color(0.10f, 0.08f, 0.09f, 0.94f));
             BloodlinesUIHelper.CreateButton(modeRow, "ModeTrain", "Training & Enrollment", 11, _bodyFont, b1, _white, _educationSubMode == 0,
                 new Vector2(0.01f, 0.12f), new Vector2(0.49f, 0.88f), Vector2.zero, Vector2.zero,
                 () => { _educationSubMode = 0; RefreshNow(); });
-            BloodlinesUIHelper.CreateButton(modeRow, "ModeUni", "Universities & Patronage", 11, _bodyFont, b3, _white, _educationSubMode == 1,
+            string uniLbl = uniNew ? "Universities & Patronage •" : "Universities & Patronage";
+            StyledButton uniBtn = BloodlinesUIHelper.CreateButton(modeRow, "ModeUni", uniLbl, 11, _bodyFont, b3, _white, uniUnlocked && _educationSubMode == 1,
                 new Vector2(0.51f, 0.12f), new Vector2(0.99f, 0.88f), Vector2.zero, Vector2.zero,
-                () => { _educationSubMode = 1; RefreshNow(); });
+                () =>
+                {
+                    if (!IsProgressiveTabUnlocked(ProgressiveTabId.Universities))
+                    {
+                        SetFeedback(CampaignAlertEvaluator.TooltipUniversities);
+                        return;
+                    }
+                    CampaignAlertEvaluator.MarkTabSeenUnlocked(state, ProgressiveTabId.Universities);
+                    _educationSubMode = 1;
+                    RefreshNow();
+                });
+            if (!uniUnlocked)
+            {
+                if (uniBtn.image != null) uniBtn.image.color = new Color(0.55f, 0.55f, 0.55f, 0.48f);
+                if (uniBtn.label != null) uniBtn.label.color = new Color(0.55f, 0.55f, 0.55f, 0.72f);
+                if (uniBtn.button != null) UIHoverTooltipTrigger.Attach(uniBtn.button.gameObject, CampaignAlertEvaluator.TooltipUniversities);
+            }
 
             if (_educationSubMode == 1)
             {
+                CampaignAlertEvaluator.MarkTabSeenUnlocked(state, ProgressiveTabId.Universities);
                 BuildUniversitiesPatronageView(state, content);
                 return;
             }

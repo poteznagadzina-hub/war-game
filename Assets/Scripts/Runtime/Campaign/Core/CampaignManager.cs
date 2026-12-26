@@ -51,6 +51,8 @@ namespace WarGame.Campaign
         public CharacterCreationUI CharacterCreation { get; private set; }
         public CharacterSheetUI CharacterSheet { get; private set; }
         public LegacySummaryUI LegacySummary { get; private set; }
+        public CampaignActionRouter ActionRouter { get; private set; }
+        public ActionAlertsDropdownUI AlertsUI { get; private set; }
 
         private BattleHUD _battleHud;
         private CampaignBattleContext _activeTacticalBattleCtx;
@@ -209,6 +211,11 @@ namespace WarGame.Campaign
             LegacySummary = gameObject.AddComponent<LegacySummaryUI>();
             LegacySummary.Initialize(canvasRoot, theme, this);
 
+            ActionRouter = new CampaignActionRouter(this);
+
+            AlertsUI = gameObject.AddComponent<ActionAlertsDropdownUI>();
+            AlertsUI.Initialize(canvasRoot, theme, this);
+
             InitializeQuestUI(canvasRoot, theme);
 
             GameSettingsStore.OnSettingsChanged += HandleGameSettingsChanged;
@@ -253,12 +260,16 @@ namespace WarGame.Campaign
             if (!isMap || Sim == null || State == null)
                 return;
 
-            // Escape precedence: InputField -> OptionsMenu -> EncounterModal -> TournamentMiniGame -> SaveModal -> PauseMenu -> Drawers -> Open PauseMenu
+            // Escape precedence: InputField -> OptionsMenu -> AlertsDropdown -> EncounterModal -> TournamentMiniGame -> SaveModal -> PauseMenu -> Drawers -> Open PauseMenu
             if (!CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
             {
                 if (OptionsMenuUI.IsOpen)
                 {
                     OptionsMenuUI.Instance.Close();
+                }
+                else if (AlertsUI != null && AlertsUI.IsOpen)
+                {
+                    AlertsUI.Close();
                 }
                 else if (EncounterModal != null && EncounterModal.IsOpen)
                 {

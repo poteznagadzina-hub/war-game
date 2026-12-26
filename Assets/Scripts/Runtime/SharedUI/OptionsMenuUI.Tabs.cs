@@ -36,6 +36,7 @@ namespace WarGame
         private Dropdown _autosaveDropdown;
         private StyledButton _pausePopupsBtn;
         private StyledButton _guidedQuestsBtn;
+        private StyledButton _unlockAllTabsBtn;
         private StyledButton _fogToggleBtn;
         private StyledButton _spyToggleBtn;
         private StyledButton _roguesToggleBtn;
@@ -277,6 +278,15 @@ namespace WarGame
                     SyncControlsFromSettings(GameSettingsStore.Current);
                 });
 
+            _unlockAllTabsBtn = AddToggleRow(root.transform, "UnlockAllTabsRow", "Unlock All Tabs From Day One",
+                "Veteran Override — show late-game Dynasty tabs unlocked immediately.", () =>
+                {
+                    if (_syncingUI) return;
+                    GameSettingsStore.Current.unlockAllTabsFromDayOne = !GameSettingsStore.Current.unlockAllTabsFromDayOne;
+                    GameSettingsStore.NotifyChanged(saveToDisk: true, applyDisplay: false);
+                    SyncControlsFromSettings(GameSettingsStore.Current);
+                });
+
             AddSectionLabel(root.transform, "Campaign Module Toggles (Non-Destructive)");
 
             _fogToggleBtn = AddToggleRow(root.transform, "FogToggleRow", "Fog of War",
@@ -374,6 +384,7 @@ namespace WarGame
             if (_autosaveDropdown != null) _autosaveDropdown.SetValueWithoutNotify(Mathf.Clamp((int)s.autosaveInterval, 0, 3));
             SetToggleButtonState(_pausePopupsBtn, s.pauseOnMajorPopups);
             SetToggleButtonState(_guidedQuestsBtn, s.guidedQuestsEnabled);
+            SetToggleButtonState(_unlockAllTabsBtn, s.unlockAllTabsFromDayOne);
             SetToggleButtonState(_fogToggleBtn, s.enableFogOfWar);
             SetToggleButtonState(_spyToggleBtn, s.enableSpyNetworks);
             SetToggleButtonState(_roguesToggleBtn, s.enableFrontierRogues);
