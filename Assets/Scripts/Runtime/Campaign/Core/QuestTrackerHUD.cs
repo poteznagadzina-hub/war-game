@@ -128,13 +128,15 @@ namespace WarGame.Campaign
                 _bodyFont, FontStyle.Normal);
             _headerText.raycastTarget = false;
 
-            BloodlinesUIHelper.CreateButton(_panelRt, "OpenJournalBtn", "J", 12, _bodyFont, b1, _white, false,
+            StyledButton journalBtn = BloodlinesUIHelper.CreateButton(_panelRt, "OpenJournalBtn", "Log", 11, _bodyFont, b1, _white, false,
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-98f, -30f), new Vector2(-46f, -6f),
                 () => _manager?.ToggleQuestJournal());
+            TooltipTrigger.Attach(journalBtn.button.gameObject, "Quest Journal", "Open the full quest journal and pin objectives.", "J");
 
             _collapseBtn = BloodlinesUIHelper.CreateButton(_panelRt, "CollapseBtn", "−", 14, _bodyFont, b1, _white, false,
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -30f), new Vector2(-6f, -6f),
                 OnToggleCollapse);
+            TooltipTrigger.Attach(_collapseBtn.button.gameObject, "Toggle Quest Tracker", "Expand or collapse pinned quests.");
 
             // Body container
             GameObject bodyGo = new GameObject("Body");

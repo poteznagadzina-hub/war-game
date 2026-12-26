@@ -187,9 +187,11 @@ namespace WarGame.Campaign
 
                 if (hasCtrl)
                 {
-                    BloodlinesUIHelper.CreateButton(card, "Fund", $"Fund {p.fundingCost:0}u", 10, _bodyFont, b3, _white, player.gold >= p.fundingCost,
+                    ResearchProposal capturedProp = p;
+                    StyledButton fundBtn = BloodlinesUIHelper.CreateButton(card, "Fund", $"Fund {p.fundingCost:0}u", 10, _bodyFont, b3, _white, player.gold >= p.fundingCost,
                         new Vector2(0.74f, 0.20f), new Vector2(0.98f, 0.80f), Vector2.zero, Vector2.zero,
                         () => { UniversityPatronageEngine.FundResearchGrant(state, player.id, uni.universityId, pid, out _, out string msg); SetFeedback(msg); });
+                    TooltipTrigger.AttachDynamic(fundBtn.button.gameObject, () => MathBreakdownBuilder.BuildFundGrantPreview(capturedProp));
                 }
                 else if (myStake > 0)
                 {

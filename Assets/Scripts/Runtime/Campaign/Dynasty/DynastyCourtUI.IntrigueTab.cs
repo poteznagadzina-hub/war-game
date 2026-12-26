@@ -83,9 +83,11 @@ namespace WarGame.Campaign
                     10, TextAnchor.MiddleLeft, BloodlinesUIHelper.MutedGrey,
                     new Vector2(0.02f, 0.02f), new Vector2(0.60f, 0.28f), Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Normal);
 
-                BloodlinesUIHelper.CreateButton(row, "Strike", "Strike", 11, _bodyFont, b3, _white, true,
+                IntriguePlot capturedPlot = p;
+                StyledButton strikeBtn = BloodlinesUIHelper.CreateButton(row, "Strike", "Strike", 11, _bodyFont, b3, _white, true,
                     new Vector2(0.62f, 0.22f), new Vector2(0.74f, 0.78f), Vector2.zero, Vector2.zero,
                     () => { IntrigueAndSecretsEngine.ExecutePlot(state, _manager.World, state.playerLordId, pid, _manager.Sim?.Rng, out string msg); SetFeedback(msg); });
+                TooltipTrigger.AttachDynamic(strikeBtn.button.gameObject, () => MathBreakdownBuilder.BuildIntrigueOdds(state, capturedPlot));
 
                 BloodlinesUIHelper.CreateButton(row, "Expose", "Expose", 11, _bodyFont, b1, _white, false,
                     new Vector2(0.75f, 0.22f), new Vector2(0.87f, 0.78f), Vector2.zero, Vector2.zero,

@@ -236,6 +236,7 @@ namespace WarGame.Campaign
             realmBtn.targetGraphic = rbImg;
             realmBtn.onClick.AddListener(() => _manager?.FocusOnPlayerArmy());
             realmBtnGo.AddComponent<UIButtonSound>();
+            TooltipTrigger.Attach(realmBtnGo, "Focus Warhost", "Center camera on your active warhost.", "Home");
 
             GameObject badgeGo = new GameObject("KingdomColorBadge");
             badgeGo.transform.SetParent(rbRt, false);
@@ -285,7 +286,12 @@ namespace WarGame.Campaign
                 BloodlinesUIHelper.MainWhite,
                 new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(404f, 4f), new Vector2(800f, -4f),
                 _bodyFont, FontStyle.Bold);
-            _resourcesText.raycastTarget = false;
+            _resourcesText.raycastTarget = true;
+            TooltipTrigger.AttachDynamic(_resourcesText.gameObject, () =>
+            {
+                if (_manager == null || _manager.State == null || _manager.World == null) return null;
+                return MathBreakdownBuilder.BuildTreasuryIncome(_manager.State, _manager.World, _manager.State.GetPlayerLord());
+            });
 
             // 3) Calendar Date & Season
             _dateText = BloodlinesUIHelper.CreateText(bar, "CalendarDate", "1 Mar, 576 AE\nSpring", 14,
@@ -301,40 +307,54 @@ namespace WarGame.Campaign
             _pauseBtn = BloodlinesUIHelper.CreateButton(bar, "SpeedPauseBtn", "||", 15, _bodyFont, b1, _white, true,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(978f, -20f), new Vector2(1030f, 20f),
                 () => _manager?.Sim?.TogglePause());
+            TooltipTrigger.Attach(_pauseBtn.button.gameObject, "Pause / Resume", "Toggle the campaign simulation clock.", "Space");
 
             _speed1Btn = BloodlinesUIHelper.CreateButton(bar, "Speed1Btn", "1x", 15, _bodyFont, b1, _white, false,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(1035f, -20f), new Vector2(1081f, 20f),
                 () => _manager?.Sim?.SetSpeed(1));
+            TooltipTrigger.Attach(_speed1Btn.button.gameObject, "Speed 1x", "Normal campaign pace.", "1");
 
             _speed2Btn = BloodlinesUIHelper.CreateButton(bar, "Speed2Btn", "2x", 15, _bodyFont, b1, _white, false,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(1086f, -20f), new Vector2(1132f, 20f),
                 () => _manager?.Sim?.SetSpeed(2));
+            TooltipTrigger.Attach(_speed2Btn.button.gameObject, "Speed 2x", "Double campaign pace.", "2");
 
             _speed4Btn = BloodlinesUIHelper.CreateButton(bar, "Speed4Btn", "4x", 15, _bodyFont, b1, _white, false,
                 new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(1137f, -20f), new Vector2(1183f, 20f),
                 () => _manager?.Sim?.SetSpeed(3));
+            TooltipTrigger.Attach(_speed4Btn.button.gameObject, "Speed 4x", "Rapid campaign pace.", "3");
 
             // 5) Right Action Drawer Buttons
             Transform hudParent = bar.parent != null ? bar.parent : bar;
-            BloodlinesUIHelper.CreateButton(hudParent, "DynastyBtn", "Dynasty & Court", 14, _bodyFont, b1, _white, false,
+            StyledButton dynBtn = BloodlinesUIHelper.CreateButton(hudParent, "DynastyBtn", "Dynasty & Court", 14, _bodyFont, b1, _white, false,
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-446f, -106f), new Vector2(-304f, -68f),
                 () => _manager?.OpenDynastyModal(0));
+            TooltipTrigger.Attach(dynBtn.button.gameObject, "Dynasty & Court", "Manage family, marriages, intrigue, spy networks, and universities.");
 
-            BloodlinesUIHelper.CreateButton(hudParent, "EconomyBtn", "Economy Ledger", 14, _bodyFont, b1, _white, false,
+            StyledButton ecoBtn = BloodlinesUIHelper.CreateButton(hudParent, "EconomyBtn", "Economy Ledger", 14, _bodyFont, b1, _white, false,
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-298f, -106f), new Vector2(-156f, -68f),
                 () => _manager?.OpenEconomyModal(0));
+            TooltipTrigger.Attach(ecoBtn.button.gameObject, "Grand Ledger", "Inspect markets, arbitrage opportunities, trade cargo, and caravans.", "L");
 
-            BloodlinesUIHelper.CreateButton(hudParent, "TreasuryBtn", "Treasury & Mint", 14, _bodyFont, b1, _white, false,
+            StyledButton trsBtn = BloodlinesUIHelper.CreateButton(hudParent, "TreasuryBtn", "Treasury & Mint", 14, _bodyFont, b1, _white, false,
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-150f, -106f), new Vector2(-10f, -68f),
                 () => _manager?.OpenTreasuryModal(0));
+            TooltipTrigger.Attach(trsBtn.button.gameObject, "Treasury & Mint", "Configure taxes, currency debasement, and banking loans.");
 
-            BloodlinesUIHelper.CreateButton(bar, "WarhostBtn", "Warhost", 15, _bodyFont, b1, _white, false,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-706f, -21f), new Vector2(-590f, 21f),
+            StyledButton warBtn = BloodlinesUIHelper.CreateButton(bar, "WarhostBtn", "Warhost", 15, _bodyFont, b1, _white, false,
+                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-746f, -21f), new Vector2(-630f, 21f),
                 () => _manager?.OpenWarhostModal());
+            TooltipTrigger.Attach(warBtn.button.gameObject, "Warhost", "Inspect regiments, veterans, battle honors, and recruit troops.");
+
+            StyledButton glossaryBtn = BloodlinesUIHelper.CreateButton(bar, "GlossaryBtn", "?", 16, _bodyFont, b1, _white, false,
+                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-622f, -21f), new Vector2(-588f, 21f),
+                () => _manager?.ToggleGlossaryModal());
+            TooltipTrigger.Attach(glossaryBtn.button.gameObject, "Glossary & Reference", "Search definitions for campaign rules, economy, dynasty, and intel.");
 
             _politicsBtn = BloodlinesUIHelper.CreateButton(bar, "PoliticsBtn", "Politics & Council", 15, _bodyFont, b1, _white, false,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-582f, -21f), new Vector2(-390f, 21f),
+                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-580f, -21f), new Vector2(-390f, 21f),
                 () => _manager?.OpenPoliticsModal(0));
+            TooltipTrigger.Attach(_politicsBtn.button.gameObject, "Politics & Council", "Vote on realm motions, factions, and fief grants.");
 
             // Live notification badge on Politics & Council button
             _politicsBadgeObj = new GameObject("PoliticsCountBadge");
@@ -353,17 +373,20 @@ namespace WarGame.Campaign
             _politicsBadgeText.raycastTarget = false;
             _politicsBadgeObj.SetActive(false);
 
-            BloodlinesUIHelper.CreateButton(bar, "DiplomacyBtn", "Diplomacy & Trade", 15, _bodyFont, b1, _white, false,
+            StyledButton dipBtn = BloodlinesUIHelper.CreateButton(bar, "DiplomacyBtn", "Diplomacy & Trade", 15, _bodyFont, b1, _white, false,
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-382f, -21f), new Vector2(-196f, 21f),
                 () => _manager?.OpenDiplomacyModal(0));
+            TooltipTrigger.Attach(dipBtn.button.gameObject, "Diplomacy & Trade", "Manage relations, wars, peace treaties, and trade pacts.");
 
-            BloodlinesUIHelper.CreateButton(bar, "SaveBtn", "Save", 15, _bodyFont, b1, _white, false,
+            StyledButton saveBtn = BloodlinesUIHelper.CreateButton(bar, "SaveBtn", "Save", 15, _bodyFont, b1, _white, false,
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-188f, -21f), new Vector2(-102f, 21f),
                 ToggleQuickSaveModal);
+            TooltipTrigger.Attach(saveBtn.button.gameObject, "Save / Load", "Open campaign save slots and quicksave menu.");
 
-            BloodlinesUIHelper.CreateButton(bar, "MenuBtn", "Menu", 15, _bodyFont, b3, _white, false,
+            StyledButton menuBtn = BloodlinesUIHelper.CreateButton(bar, "MenuBtn", "Menu", 15, _bodyFont, b3, _white, false,
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-94f, -21f), new Vector2(-10f, 21f),
                 TogglePauseMenu);
+            TooltipTrigger.Attach(menuBtn.button.gameObject, "Pause / Menu", "Open pause, options, save, and main menu.", "Esc");
         }
 
         private void BuildTopCenterBanners(Transform parent)
@@ -472,11 +495,21 @@ namespace WarGame.Campaign
             _armyStatusText.resizeTextForBestFit = true;
             _armyStatusText.resizeTextMinSize = 9;
             _armyStatusText.resizeTextMaxSize = 12;
+            _armyStatusText.raycastTarget = true;
+            TooltipTrigger.AttachDynamic(_armyStatusText.gameObject, () =>
+            {
+                if (_manager == null || _manager.State == null || _manager.World == null) return null;
+                LordState p = _manager.State.GetPlayerLord();
+                if (p != null && p.army != null && p.army.isInSiege && p.army.currentFiefId > 0)
+                    return MathBreakdownBuilder.BuildSiegeProgress(_manager.State, _manager.World, p.army.currentFiefId);
+                return MathBreakdownBuilder.BuildArmyStrength(_manager.State, _manager.World, p);
+            });
 
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            BloodlinesUIHelper.CreateButton(panel, "FocusArmyBtn", "Army", 12, _bodyFont, b1, _white, false,
+            StyledButton focusArmyBtn = BloodlinesUIHelper.CreateButton(panel, "FocusArmyBtn", "Army", 12, _bodyFont, b1, _white, false,
                 new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-72f, -30f), new Vector2(-8f, -6f),
                 () => _manager?.FocusOnPlayerArmy());
+            TooltipTrigger.Attach(focusArmyBtn.button.gameObject, "Focus Warhost", "Center camera on your warhost.", "Home");
 
             // 6 pooled clickable chronicle rows
             _chronicleRows.Clear();

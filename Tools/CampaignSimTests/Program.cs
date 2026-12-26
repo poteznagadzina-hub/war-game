@@ -143,6 +143,9 @@ namespace CampaignSimTests
                 // First-Battle Readability: Forecast Bands, Modifier Caps, Retry Eligibility & Single-Commit Isolation
                 BattleReadabilityTests.Register(Run, () => _world);
 
+                // Math-Breakdown Tooltips, March Preview Calculator & Glossary Catalog
+                TooltipsAndGlossaryTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

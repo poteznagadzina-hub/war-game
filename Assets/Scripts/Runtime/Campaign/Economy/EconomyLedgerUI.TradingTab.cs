@@ -69,9 +69,13 @@ namespace WarGame.Campaign
                         Vector2.zero, Vector2.one, new Vector2(12f, 0f), new Vector2(-180f, 0f), _bodyFont, FontStyle.Normal);
 
                     int gid = slot.goodId;
-                    BloodlinesUIHelper.CreateButton(row, $"Sell{i}", "Sell", 12, _bodyFont, b3, _white, false,
+                    float avgCost = slot.avgPurchasePrice;
+                    float availQty = slot.quantity;
+                    StyledButton sellBtn = BloodlinesUIHelper.CreateButton(row, $"Sell{i}", "Sell", 12, _bodyFont, b3, _white, false,
                         new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-170f, 4f), new Vector2(-94f, -4f),
                         () => ExecuteSell(state, world, player.id, fiefId, gid));
+                    TooltipTrigger.AttachDynamic(sellBtn.button.gameObject, () =>
+                        MathBreakdownBuilder.BuildTradeSalePreview(state, world, player.id, fiefId, gid, Mathf.Min(_tradeQty, availQty), avgCost));
                     BloodlinesUIHelper.CreateButton(row, $"Xfer{i}", _tradeUseArmyCargo ? "To Fief" : "To Army", 11, _bodyFont, b1, _white, false,
                         new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-88f, 4f), new Vector2(-6f, -4f),
                         () => ExecuteTransfer(state, fiefId, gid));

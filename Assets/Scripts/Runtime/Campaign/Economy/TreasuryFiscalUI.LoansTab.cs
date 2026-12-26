@@ -40,7 +40,7 @@ namespace WarGame.Campaign
                 new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(390f, 8f), new Vector2(464f, -8f),
                 () => { _draftLoanMonths = _draftLoanMonths == 6 ? 12 : (_draftLoanMonths == 12 ? 24 : (_draftLoanMonths == 24 ? 36 : 6)); RefreshNow(); });
 
-            BloodlinesUIHelper.CreateButton(draft, "BorrowBtn", "Issue Loan", 13, _bodyFont, b3, _white, true,
+            StyledButton borrowBtn = BloodlinesUIHelper.CreateButton(draft, "BorrowBtn", "Issue Loan", 13, _bodyFont, b3, _white, true,
                 new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-150f, 8f), new Vector2(-10f, -8f),
                 () =>
                 {
@@ -53,6 +53,8 @@ namespace WarGame.Campaign
                     else SetFeedback(reason ?? "Loan denied.", BadRed);
                     RefreshNow();
                 });
+            TooltipTrigger.AttachDynamic(borrowBtn.button.gameObject, () =>
+                MathBreakdownBuilder.BuildLoanPreview(state, kingdom.id, loanLordId, _draftLoanAmount, _draftLoanMonths));
 
             // Existing loans table
             RectTransform hdr = AddBox(28f, new Color(0.16f, 0.08f, 0.06f, 0.90f));

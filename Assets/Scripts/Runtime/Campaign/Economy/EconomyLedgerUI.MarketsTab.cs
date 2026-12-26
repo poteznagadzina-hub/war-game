@@ -113,8 +113,12 @@ namespace WarGame.Campaign
 
                 string tail = isStaleView ? $"({mktAge}d ago)" : BuildSparkline(gs.priceHistory);
                 string line = $"{nameTxt,-27} {cat,-12} {dPrice,6:0.00}   {vsBase,+5:0.0;-0.0;0.0}%   {dStock,5:0.0}/{dTgt,-5:0.0}   {dSup,4:0.0}/{dDem,-4:0.0}   {tail}";
-                BloodlinesUIHelper.CreateText(row, "Data", line, 12, TextAnchor.MiddleLeft, pCol,
+                Text dataTxt = BloodlinesUIHelper.CreateText(row, "Data", line, 12, TextAnchor.MiddleLeft, pCol,
                     Vector2.zero, Vector2.one, new Vector2(12f, 0f), new Vector2(-12f, 0f), _bodyFont, FontStyle.Normal);
+                dataTxt.raycastTarget = true;
+                int capturedMktId = market.marketId;
+                int capturedGoodId = gs.goodId;
+                TooltipTrigger.AttachDynamic(dataTxt.gameObject, () => MathBreakdownBuilder.BuildMarketPrice(state, world, viewerKId, capturedMktId, capturedGoodId));
                 shown++;
             }
 

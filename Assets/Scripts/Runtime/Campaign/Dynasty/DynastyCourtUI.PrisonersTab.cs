@@ -38,9 +38,10 @@ namespace WarGame.Campaign
                     12, TextAnchor.UpperLeft, BloodlinesUIHelper.MainWhite,
                     new Vector2(0f, 0.45f), new Vector2(1f, 1f), new Vector2(10f, 0f), new Vector2(-10f, -6f), _bodyFont, FontStyle.Normal);
 
-                BloodlinesUIHelper.CreateButton(pCard, "PayRansomBtn", $"Pay Ransom ({ransomCost:0}u)", 10, _bodyFont, b3, _white, true,
+                StyledButton paySelfBtn = BloodlinesUIHelper.CreateButton(pCard, "PayRansomBtn", $"Pay Ransom ({ransomCost:0}u)", 10, _bodyFont, b3, _white, true,
                     new Vector2(0.01f, 0.08f), new Vector2(0.32f, 0.42f), Vector2.zero, Vector2.zero,
                     () => { CaptivitySystem.PayRansom(state, pHead.charId, allowLoan: player.gold < ransomCost, out string msg); SetFeedback(msg); });
+                TooltipTrigger.AttachDynamic(paySelfBtn.button.gameObject, () => MathBreakdownBuilder.BuildRansomPreview(state, pHead.charId, playerPays: true));
 
                 BloodlinesUIHelper.CreateButton(pCard, "EscapeBtn", "Attempt Escape (Intrigue)", 10, _bodyFont, b1, _white, false,
                     new Vector2(0.34f, 0.08f), new Vector2(0.66f, 0.42f), Vector2.zero, Vector2.zero,
@@ -85,9 +86,10 @@ namespace WarGame.Campaign
                         new Vector2(0.01f, btnY0), new Vector2(0.26f, btnY1), Vector2.zero, Vector2.zero,
                         () => { CaptivitySystem.SetCustodyMode(state, player.id, cid, isHon ? PrisonerCustodyMode.Dungeon : PrisonerCustodyMode.HonorableCustody, out string msg); SetFeedback(msg); });
 
-                    BloodlinesUIHelper.CreateButton(row, "RansomBtn", $"Ransom ({eval.fullRansomCost:0}u)", 9, _bodyFont, b3, _white, eval.canPayFullGold,
+                    StyledButton ransomBtn = BloodlinesUIHelper.CreateButton(row, "RansomBtn", $"Ransom ({eval.fullRansomCost:0}u)", 9, _bodyFont, b3, _white, eval.canPayFullGold,
                         new Vector2(0.27f, btnY0), new Vector2(0.51f, btnY1), Vector2.zero, Vector2.zero,
                         () => { CaptivitySystem.PayRansom(state, cid, allowLoan: false, out string msg); SetFeedback(msg); });
+                    TooltipTrigger.AttachDynamic(ransomBtn.button.gameObject, () => MathBreakdownBuilder.BuildRansomPreview(state, cid, playerPays: false));
 
                     BloodlinesUIHelper.CreateButton(row, "ReleaseBtn", "Release (+Honor)", 9, _bodyFont, b1, _white, false,
                         new Vector2(0.52f, btnY0), new Vector2(0.75f, btnY1), Vector2.zero, Vector2.zero,
