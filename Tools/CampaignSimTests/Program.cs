@@ -152,6 +152,9 @@ namespace CampaignSimTests
                 // Save Slot Manager (Grouped by Dynasty + 3 Rolling Autosaves) & Spotlight Quick-Search
                 SaveSlotsAndQuickSearchTests.Register(Run, () => _world);
 
+                // In-Game Glossary / Codex Catalog (63 deep guides + 16 quick-reference terms)
+                GlossaryCatalogTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;
