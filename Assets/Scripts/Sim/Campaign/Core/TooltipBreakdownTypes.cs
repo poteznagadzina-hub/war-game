@@ -143,30 +143,4 @@ namespace WarGame.Campaign
         public string summaryLine = string.Empty;
         public string warningLine = string.Empty;
     }
-
-    public enum GlossaryCategory
-    {
-        All = 0,
-        Warfare = 1,
-        Economy = 2,
-        Dynasty = 3,
-        Intel = 4
-    }
-
-    [Serializable]
-    public class GlossaryEntry
-    {
-        public string id;
-        public string title;
-        public GlossaryCategory category;
-        public string body;
-
-        public GlossaryEntry(string id, string title, GlossaryCategory category, string body)
-        {
-            this.id = id;
-            this.title = title;
-            this.category = category;
-            this.body = body;
-        }
-    }
 }
