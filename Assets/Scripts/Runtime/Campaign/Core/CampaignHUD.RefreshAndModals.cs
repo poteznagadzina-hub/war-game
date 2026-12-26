@@ -106,7 +106,8 @@ namespace WarGame.Campaign
                 }
             }
 
-            int totalBadge = openMotions + openChallenges;
+            int pendingStories = GrandStoryEngine.GetPendingCount(state);
+            int totalBadge = openMotions + openChallenges + pendingStories;
             if (_politicsBadgeObj != null)
             {
                 _politicsBadgeObj.SetActive(totalBadge > 0);
@@ -115,15 +116,24 @@ namespace WarGame.Campaign
             }
 
             bool imprisoned = CaptivitySystem.IsPlayerImprisoned(state);
-            bool showUrgent = imprisoned || openChallenges > 0 || urgentFiefGrants > 0;
+            int totalIssues = (imprisoned ? 1 : 0) + openChallenges + urgentFiefGrants + pendingStories;
+            bool showUrgent = totalIssues > 0;
             if (_urgentBannerObj != null)
             {
                 _urgentBannerObj.SetActive(showUrgent);
                 if (showUrgent && _urgentBannerText != null)
                 {
+                    string issuesPrefix = totalIssues > 1 ? $"Issues ({totalIssues}) · " : string.Empty;
                     if (imprisoned)
                     {
-                        _urgentBannerText.text = "IMPRISONED — REGENCY ACTIVE — Click for Ransom / Escape Options!";
+                        _urgentBannerText.text = $"{issuesPrefix}IMPRISONED — REGENCY ACTIVE — Click for Ransom / Escape Options!";
+                    }
+                    else if (pendingStories > 0)
+                    {
+                        string storyAlert = GrandStoryEngine.GetAlertBannerText(state);
+                        _urgentBannerText.text = !string.IsNullOrEmpty(storyAlert)
+                            ? $"{issuesPrefix}{storyAlert}"
+                            : $"{issuesPrefix}URGENT DISPATCH — Click to Review!";
                     }
                     else if (firstChallenge != null)
                     {
@@ -131,7 +141,7 @@ namespace WarGame.Campaign
                         CongiaFiefDef fd = world != null ? world.GetFief(firstChallenge.disputedFiefId) : null;
                         string cName = chal != null ? chal.name : "A rival clan";
                         string fName = fd != null ? fd.DisplayName : "your fief";
-                        _urgentBannerText.text = $"CLAN CHALLENGE: {cName} contests {fName} — Click to Respond!";
+                        _urgentBannerText.text = $"{issuesPrefix}CLAN CHALLENGE: {cName} contests {fName} — Click to Respond!";
                     }
                     else if (firstFiefGrant != null)
                     {
@@ -140,7 +150,7 @@ namespace WarGame.Campaign
                             : (kingdom != null && kingdom.politicalSystem == PoliticalSystemType.ImperialBureaucracy
                                 ? "IMPERIAL APPOINTMENT"
                                 : "COUNCIL FIEF GRANT");
-                        _urgentBannerText.text = $"{kindLabel}: {firstFiefGrant.summary} ({firstFiefGrant.daysRemaining}d) — Click to Participate!";
+                        _urgentBannerText.text = $"{issuesPrefix}{kindLabel}: {firstFiefGrant.summary} ({firstFiefGrant.daysRemaining}d) — Click to Participate!";
                     }
                 }
             }

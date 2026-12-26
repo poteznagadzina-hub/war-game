@@ -65,6 +65,7 @@ namespace WarGame.Campaign
             _lastNonZeroSpeed = 1;
             CampaignIntelEngine.EnsureInitialized(State, World);
             InitQuestsForNewCampaign(guidedQuestsEnabled);
+            InitGrandStoryForNewCampaign();
             OnStateChanged?.Invoke();
         }
 
@@ -77,6 +78,7 @@ namespace WarGame.Campaign
             CharacterSystem.EnsureAllLordsHaveProfiles(State, Rng);
             CampaignIntelEngine.EnsureInitialized(State, World);
             EnsureQuestsOnLoad();
+            EnsureGrandStoryOnLoad();
             _dayAccumulator = 0f;
             SpeedLevel = 0;
             _lastNonZeroSpeed = 1;
@@ -277,6 +279,9 @@ namespace WarGame.Campaign
 
             // 6b. Contextual Mechanics Quests
             PollQuestsDaily();
+
+            // 6c. Multi-Generational Grand Storyline (non-destructive when flag disabled)
+            TickGrandStoryDaily();
 
             // 7. Periodic Autosave (0=Off, 30=Monthly, 90=Quarterly, 360=Yearly)
             if (SaveStore != null && AutosaveIntervalDays > 0 && State.totalDays > 0 && State.totalDays % AutosaveIntervalDays == 0)

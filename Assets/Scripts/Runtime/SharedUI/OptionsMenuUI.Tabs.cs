@@ -43,6 +43,7 @@ namespace WarGame
         private StyledButton _roguesToggleBtn;
         private StyledButton _tournamentsToggleBtn;
         private StyledButton _universitiesToggleBtn;
+        private StyledButton _grandStorylinesToggleBtn;
 
         private GameObject BuildDisplayTab(Transform parent)
         {
@@ -344,6 +345,15 @@ namespace WarGame
                     SyncControlsFromSettings(GameSettingsStore.Current);
                 });
 
+            _grandStorylinesToggleBtn = AddToggleRow(root.transform, "GrandStorylinesToggleRow", "Grand Storylines",
+                "Pauses century-scale hidden storylines non-destructively; progress is preserved.", () =>
+                {
+                    if (_syncingUI) return;
+                    GameSettingsStore.Current.enableGrandStorylines = !GameSettingsStore.Current.enableGrandStorylines;
+                    GameSettingsStore.NotifyChanged(saveToDisk: true, applyDisplay: false);
+                    SyncControlsFromSettings(GameSettingsStore.Current);
+                });
+
             return root;
         }
 
@@ -401,6 +411,7 @@ namespace WarGame
             SetToggleButtonState(_roguesToggleBtn, s.enableFrontierRogues);
             SetToggleButtonState(_tournamentsToggleBtn, s.enableTournaments);
             SetToggleButtonState(_universitiesToggleBtn, s.enableUniversities);
+            SetToggleButtonState(_grandStorylinesToggleBtn, s.enableGrandStorylines);
 
             _syncingUI = false;
         }

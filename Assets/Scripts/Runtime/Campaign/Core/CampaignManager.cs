@@ -96,6 +96,7 @@ namespace WarGame.Campaign
                 Sim.OnEncounterTriggered -= HandleEncounterTriggered;
                 Sim.OnUrgentNotification -= HandleUrgentNotification;
                 Sim.OnPlayerDiedNatural -= HandlePlayerDiedNatural;
+                Sim.OnGrandStoryEventQueued -= HandleGrandStoryEventQueued;
             }
 
             GameSettingsStore.OnSettingsChanged -= HandleGameSettingsChanged;
@@ -153,6 +154,7 @@ namespace WarGame.Campaign
             Sim.OnEncounterTriggered += HandleEncounterTriggered;
             Sim.OnUrgentNotification += HandleUrgentNotification;
             Sim.OnPlayerDiedNatural += HandlePlayerDiedNatural;
+            Sim.OnGrandStoryEventQueued += HandleGrandStoryEventQueued;
 
             // 3. Initialize GPU WorldMapRenderer & WorldMapCameraController
             MapRenderer = gameObject.AddComponent<WorldMapRenderer>();
@@ -220,6 +222,7 @@ namespace WarGame.Campaign
             AlertsUI.Initialize(canvasRoot, theme, this);
 
             InitializeQuestUI(canvasRoot, theme);
+            InitializeGrandStoryUI(canvasRoot, theme);
 
             MarchPreviewPill = gameObject.AddComponent<WorldMapMarchPreviewPill>();
             MarchPreviewPill.Initialize(canvasRoot, theme);
@@ -311,6 +314,7 @@ namespace WarGame.Campaign
                          (DynastyUI != null && DynastyUI.IsOpen) ||
                          (CharacterSheet != null && CharacterSheet.IsOpen) ||
                          (QuestJournal != null && QuestJournal.IsOpen) ||
+                         (GrandStoryModal != null && GrandStoryModal.IsOpen) ||
                          (FiefPanel != null && FiefPanel.IsOpen))
                 {
                     CloseAllModals();
@@ -327,6 +331,7 @@ namespace WarGame.Campaign
             // Advance real-time simulation clock when not blocked by an encounter, pause menu, or options modal
             float dt = Time.unscaledDeltaTime;
             bool uiBlocking = (EncounterModal != null && EncounterModal.IsOpen) ||
+                              (GrandStoryModal != null && GrandStoryModal.IsOpen) ||
                               State.hasActiveEncounter ||
                               OptionsMenuUI.IsOpen ||
                               (HudUI != null && HudUI.IsPauseMenuOpen);

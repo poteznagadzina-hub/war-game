@@ -66,6 +66,7 @@ namespace WarGame
         public bool enableFrontierRogues = true;
         public bool enableTournaments = true;
         public bool enableUniversities = true;
+        public bool enableGrandStorylines = true;
 
         public static GameSettingsData CreateDefaults() => new GameSettingsData();
 
@@ -109,7 +110,8 @@ namespace WarGame
                 enableSpyNetworks = enableSpyNetworks,
                 enableFrontierRogues = enableFrontierRogues,
                 enableTournaments = enableTournaments,
-                enableUniversities = enableUniversities
+                enableUniversities = enableUniversities,
+                enableGrandStorylines = enableGrandStorylines
             };
         }
 
@@ -121,6 +123,7 @@ namespace WarGame
             enableFrontierRogues = flags.enableFrontierRogues;
             enableTournaments = flags.enableTournaments;
             enableUniversities = flags.enableUniversities;
+            enableGrandStorylines = flags.enableGrandStorylines;
         }
     }
 }
