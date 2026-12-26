@@ -140,7 +140,14 @@ namespace WarGame.Campaign
 
             if (state.totalDays >= 21 && state.totalDays % 21 == 0)
             {
-                RunAiWarDeclarations(state, world, rng);
+                // Yield offensive war declarations to Autonomous Kingdom AI Director when active
+                // so Consolidation Cooldowns, hidden postures, and war-chest gates stay authoritative.
+                bool directorActive = KingdomAiRegistry.TryGet(state, out KingdomAiWorldState aiWs) &&
+                                      aiWs != null && aiWs.initialized;
+                if (!directorActive)
+                {
+                    RunAiWarDeclarations(state, world, rng);
+                }
             }
         }
 

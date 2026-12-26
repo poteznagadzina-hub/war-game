@@ -146,6 +146,9 @@ namespace CampaignSimTests
                 // Math-Breakdown Tooltips, March Preview Calculator & Glossary Catalog
                 TooltipsAndGlossaryTests.Register(Run, () => _world);
 
+                // Autonomous Kingdom AI Director (Postures, Pacing, Economy, Coalitions, 30-Year Observer)
+                KingdomAiTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;
