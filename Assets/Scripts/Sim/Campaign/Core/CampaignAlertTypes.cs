@@ -18,6 +18,7 @@ namespace WarGame.Campaign
         FiefUnderSiege = 1,
         RulerImprisoned = 2,
         LoanDefaultRisk = 3,
+        GrandStoryPendingDecision = 4,
 
         // Action (Amber)
         UnmarriedRulerOrNoHeir = 10,
@@ -47,7 +48,8 @@ namespace WarGame.Campaign
         OpenDiplomacyTab = 9,
         OpenStatistics = 10,
         SwitchMapView = 11,
-        OpenCharacterSheet = 12
+        OpenCharacterSheet = 12,
+        OpenGrandStory = 13
     }
 
     public enum ProgressiveTabId
@@ -133,6 +135,12 @@ namespace WarGame.Campaign
         public static CampaignActionRoute Statistics() => new CampaignActionRoute
         {
             target = CampaignActionTarget.OpenStatistics
+        };
+
+        public static CampaignActionRoute OpenGrandStory(int eventId = -1) => new CampaignActionRoute
+        {
+            target = CampaignActionTarget.OpenGrandStory,
+            entityId = eventId
         };
     }
 

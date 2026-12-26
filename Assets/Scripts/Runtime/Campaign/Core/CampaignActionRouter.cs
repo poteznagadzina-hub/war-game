@@ -84,6 +84,10 @@ namespace WarGame.Campaign
                     _manager.HudUI?.ShowToast("Statistics panel is not available in this build yet.", BloodlinesUIHelper.GoldAccent);
                     return false;
 
+                case CampaignActionTarget.OpenGrandStory:
+                    _manager.OpenPendingGrandStory();
+                    return true;
+
                 default:
                     return false;
             }

@@ -422,7 +422,9 @@ namespace WarGame.Campaign
                 if (_manager == null || _manager.State == null) return;
                 CampaignActionRoute route = CaptivitySystem.IsPlayerImprisoned(_manager.State)
                     ? CampaignActionRoute.OpenDynasty(DynastyTab.PrisonersAndHostages)
-                    : CampaignActionRoute.OpenPolitics(1);
+                    : (_manager.Sim != null && _manager.Sim.GetPendingGrandStoryCount() > 0
+                        ? CampaignActionRoute.OpenGrandStory()
+                        : CampaignActionRoute.OpenPolitics(1));
                 if (_manager.ActionRouter != null)
                     _manager.ActionRouter.Dispatch(route);
                 else

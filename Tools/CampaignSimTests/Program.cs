@@ -146,6 +146,9 @@ namespace CampaignSimTests
                 // Math-Breakdown Tooltips, March Preview Calculator & Glossary Catalog
                 TooltipsAndGlossaryTests.Register(Run, () => _world);
 
+                // Multi-Generational Grand Storyline System
+                GrandStorylinesTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

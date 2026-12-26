@@ -16,6 +16,7 @@ namespace WarGame.Campaign
         public bool enableFrontierRogues = true;
         public bool enableTournaments = true;
         public bool enableUniversities = true;
+        public bool enableGrandStorylines = true;
 
         public CampaignFeatureFlags Clone()
         {
@@ -25,7 +26,8 @@ namespace WarGame.Campaign
                 enableSpyNetworks = enableSpyNetworks,
                 enableFrontierRogues = enableFrontierRogues,
                 enableTournaments = enableTournaments,
-                enableUniversities = enableUniversities
+                enableUniversities = enableUniversities,
+                enableGrandStorylines = enableGrandStorylines
             };
         }
 
@@ -37,6 +39,7 @@ namespace WarGame.Campaign
             enableFrontierRogues = other.enableFrontierRogues;
             enableTournaments = other.enableTournaments;
             enableUniversities = other.enableUniversities;
+            enableGrandStorylines = other.enableGrandStorylines;
         }
 
         public void ResetDefaults()
@@ -46,6 +49,7 @@ namespace WarGame.Campaign
             enableFrontierRogues = true;
             enableTournaments = true;
             enableUniversities = true;
+            enableGrandStorylines = true;
         }
 
         public static CampaignFeatureFlags CreateDefaults() => new CampaignFeatureFlags();

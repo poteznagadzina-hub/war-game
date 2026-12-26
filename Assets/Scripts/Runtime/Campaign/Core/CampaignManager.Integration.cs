@@ -376,6 +376,7 @@ namespace WarGame.Campaign
             if (CharacterSheet != null && CharacterSheet.IsOpen) CharacterSheet.Close();
             if (QuestJournal != null && QuestJournal.IsOpen) QuestJournal.Close();
             if (GlossaryUI != null && GlossaryUI.IsOpen) GlossaryUI.Close();
+            if (GrandStoryModal != null && GrandStoryModal.IsOpen) GrandStoryModal.Close();
             if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.Hide();
             if (AlertsUI != null && AlertsUI.IsOpen) AlertsUI.Close();
             MarchPreviewPill?.Hide();
@@ -406,6 +407,7 @@ namespace WarGame.Campaign
             if (successor != null)
             {
                 Sim.SetPaused(true);
+                Sim.PollGrandStoryNow();
                 NotifyStateChanged($"{successor.name} of {successor.houseName} takes up the banner!");
                 SaveAutosave();
             }
@@ -483,10 +485,12 @@ namespace WarGame.Campaign
 
         private bool IsBlockingOverlayActive =>
             (TournamentMiniGame != null && TournamentMiniGame.IsOpen) ||
-            (EncounterModal != null && EncounterModal.IsOpen);
+            (EncounterModal != null && EncounterModal.IsOpen) ||
+            (GrandStoryModal != null && GrandStoryModal.IsOpen);
 
         private void FlushQueuedPopupsIfReady()
         {
+            TryOpenQueuedGrandStoryModal();
             if (IsBlockingOverlayActive || _queuedPopups.Count == 0 || HudUI == null) return;
             var next = _queuedPopups.Dequeue();
             HudUI.ShowToast(next.message, next.accent);
@@ -527,7 +531,10 @@ namespace WarGame.Campaign
                    message.StartsWith("Independence Declared!", StringComparison.OrdinalIgnoreCase) ||
                    message.StartsWith("Breakthrough:", StringComparison.OrdinalIgnoreCase) ||
                    message.StartsWith("Great Work:", StringComparison.OrdinalIgnoreCase) ||
-                   message.StartsWith("Enemy forces occupied", StringComparison.OrdinalIgnoreCase);
+                   message.StartsWith("Enemy forces occupied", StringComparison.OrdinalIgnoreCase) ||
+                   message.StartsWith("Urgent Dispatch:", StringComparison.OrdinalIgnoreCase) ||
+                   message.StartsWith("Grand Storyline:", StringComparison.OrdinalIgnoreCase) ||
+                   message.StartsWith("Passing the Torch:", StringComparison.OrdinalIgnoreCase);
         }
 
         private void HandleFiefHovered(int fiefId)
