@@ -8,7 +8,7 @@ namespace WarGame.Campaign
     /// FiefGovernanceSystem, PoliticsSystem, DiplomacyTradeSystem, CampaignArmySystem,
     /// CampaignBattleBridge, and periodic autosaves into one deterministic loop.
     /// </summary>
-    public class CampaignSimulation
+    public partial class CampaignSimulation
     {
         public CongiaWorldBlueprint World { get; }
         public CampaignState State { get; private set; }
@@ -20,6 +20,9 @@ namespace WarGame.Campaign
         public bool IsPaused => SpeedLevel == 0;
         public float DaysPerSecondAt1x { get; set; } = 1.0f;
         public bool AutoPauseOnEncounter { get; set; } = true;
+        public int AutosaveIntervalDays { get; set; } = 30; // 0=Off, 30=Monthly, 90=Quarterly, 360=Yearly
+
+        public CampaignFeatureFlags GetFeatureFlags() => CampaignFeatureFlagsRegistry.Get(State);
 
         public event Action OnStateChanged;
         public event Action OnArmiesMoved;
@@ -51,40 +54,32 @@ namespace WarGame.Campaign
             string houseName,
             string bannerHex,
             int seed,
-            CharacterCreationRequest playerCharacter = null)
+            CharacterCreationRequest playerCharacter = null,
+            bool guidedQuestsEnabled = true)
         {
-            State = CampaignWorldInitializer.CreateNewCampaign(
-                World,
-                kingdomId,
-                startingFiefId,
-                lordName,
-                houseName,
-                bannerHex,
-                seed,
-                playerCharacter);
+            State = CampaignWorldInitializer.CreateNewCampaign(World, kingdomId, startingFiefId, lordName, houseName, bannerHex, seed, playerCharacter);
             Rng = new Random(seed ^ 0x5A3C91);
             RogueBandEngine.EnsureInitialized(State, World, null);
             _dayAccumulator = 0f;
             SpeedLevel = 0;
             _lastNonZeroSpeed = 1;
             CampaignIntelEngine.EnsureInitialized(State, World);
-
+            InitQuestsForNewCampaign(guidedQuestsEnabled);
             OnStateChanged?.Invoke();
         }
 
         public bool LoadCampaignState(CampaignState loadedState)
         {
             if (loadedState == null) return false;
-
             State = loadedState;
             State.RebuildLookupCaches();
             Rng = new Random(State.seed + State.totalDays * 37 + 17);
             CharacterSystem.EnsureAllLordsHaveProfiles(State, Rng);
             CampaignIntelEngine.EnsureInitialized(State, World);
+            EnsureQuestsOnLoad();
             _dayAccumulator = 0f;
             SpeedLevel = 0;
             _lastNonZeroSpeed = 1;
-
             OnStateChanged?.Invoke();
             return true;
         }
@@ -138,14 +133,17 @@ namespace WarGame.Campaign
                 Rng,
                 HandleEncounterTriggered,
                 HandleFiefOccupied);
-            RogueBandEngine.TickContinuous(
-                State,
-                World,
-                deltaDays,
-                Rng,
-                1.0f,
-                (msg, fid) => OnUrgentNotification?.Invoke(msg, fid),
-                HandleEncounterTriggered);
+            if (CampaignFeatureFlagsRegistry.Get(State).enableFrontierRogues)
+            {
+                RogueBandEngine.TickContinuous(
+                    State,
+                    World,
+                    deltaDays,
+                    Rng,
+                    1.0f,
+                    (msg, fid) => OnUrgentNotification?.Invoke(msg, fid),
+                    HandleEncounterTriggered);
+            }
             OnArmiesMoved?.Invoke();
 
             if (State.hasActiveEncounter && AutoPauseOnEncounter)
@@ -231,13 +229,17 @@ namespace WarGame.Campaign
             CampaignIntelEngine.DailyTick(State, World, Rng);
 
             // 5d. Frontier Bandits, War Deserters, Smugglers & Hideouts (caps, despawn, discovery, prosperity drain)
-            RogueBandEngine.DailyTick(
-                State,
-                World,
-                TerrainGrid,
-                Rng,
-                (msg, fid) => OnUrgentNotification?.Invoke(msg, fid),
-                HandleEncounterTriggered);
+            CampaignFeatureFlags flags = CampaignFeatureFlagsRegistry.Get(State);
+            if (flags.enableFrontierRogues)
+            {
+                RogueBandEngine.DailyTick(
+                    State,
+                    World,
+                    TerrainGrid,
+                    Rng,
+                    (msg, fid) => OnUrgentNotification?.Invoke(msg, fid),
+                    HandleEncounterTriggered);
+            }
 
             // 6. Emit urgent notifications when new player-facing motions or challenges spawn
             int curOpenMotions = CountActivePlayerMotions(playerKingdomId);
@@ -260,7 +262,7 @@ namespace WarGame.Campaign
                 }
             }
 
-            if (State.dynasty?.pendingUniversityToasts != null && State.dynasty.pendingUniversityToasts.Count > 0)
+            if (flags.enableUniversities && State.dynasty?.pendingUniversityToasts != null && State.dynasty.pendingUniversityToasts.Count > 0)
             {
                 for (int t = 0; t < State.dynasty.pendingUniversityToasts.Count; t++)
                 {
@@ -273,8 +275,11 @@ namespace WarGame.Campaign
 
             CourtshipEngine.DrainPendingToasts(State, OnUrgentNotification);
 
-            // 7. Periodic Autosave every 30 days
-            if (SaveStore != null && State.totalDays > 0 && State.totalDays % 30 == 0)
+            // 6b. Contextual Mechanics Quests
+            PollQuestsDaily();
+
+            // 7. Periodic Autosave (0=Off, 30=Monthly, 90=Quarterly, 360=Yearly)
+            if (SaveStore != null && AutosaveIntervalDays > 0 && State.totalDays > 0 && State.totalDays % AutosaveIntervalDays == 0)
             {
                 SaveStore.SaveAutosave(State);
             }
@@ -309,6 +314,8 @@ namespace WarGame.Campaign
 
             if (ok)
             {
+                QuestEngine.RecordMarchToAnotherFief(State);
+                PollQuestsDaily();
                 OnArmiesMoved?.Invoke();
                 OnStateChanged?.Invoke();
             }
@@ -391,17 +398,8 @@ namespace WarGame.Campaign
                 return false;
             }
 
-            bool ok = DiplomacyTradeSystem.ExecutePeaceTreaty(
-                State,
-                World,
-                draft,
-                HandleFiefAnnexed,
-                out annexedFiefIds,
-                out reason);
-
-            if (ok)
-                OnStateChanged?.Invoke();
-
+            bool ok = DiplomacyTradeSystem.ExecutePeaceTreaty(State, World, draft, HandleFiefAnnexed, out annexedFiefIds, out reason);
+            if (ok) { QuestEngine.RecordPeaceTreatySigned(State); PollQuestsDaily(); OnStateChanged?.Invoke(); }
             return ok;
         }
 
@@ -409,42 +407,21 @@ namespace WarGame.Campaign
         {
             newKingdomId = -1;
             reason = null;
-
-            if (State == null)
-            {
-                reason = "No active campaign.";
-                return false;
-            }
+            if (State == null) { reason = "No active campaign."; return false; }
 
             LordState player = State.GetPlayerLord();
-            if (player == null)
-            {
-                reason = "Player lord not found.";
-                return false;
-            }
+            if (player == null) { reason = "Player lord not found."; return false; }
 
             int formerLiegeKingdomId = player.kingdomId;
-            bool ok = PoliticsSystem.DeclareIndependence(
-                State,
-                World,
-                player.id,
-                newKingdomName,
-                out newKingdomId,
-                out reason);
-
+            bool ok = PoliticsSystem.DeclareIndependence(State, World, player.id, newKingdomName, out newKingdomId, out reason);
             if (!ok) return false;
 
             KingdomState newK = State.GetKingdom(newKingdomId);
             string warName = $"War of {(newK != null ? newK.name : "Independence")}";
-            DiplomacyTradeSystem.DeclareWar(
-                State,
-                World,
-                formerLiegeKingdomId,
-                newKingdomId,
-                warName,
-                out _,
-                out _);
+            DiplomacyTradeSystem.DeclareWar(State, World, formerLiegeKingdomId, newKingdomId, warName, out _, out _);
 
+            QuestEngine.RecordIndependenceDeclared(State);
+            PollQuestsDaily();
             OnUrgentNotification?.Invoke($"Independence Declared! {warName} has begun.", newK != null ? newK.capitalFiefId : -1);
             OnStateChanged?.Invoke();
             return true;
@@ -496,6 +473,9 @@ namespace WarGame.Campaign
                 }
             }
 
+            if (result.playerWon) QuestEngine.RecordFieldBattleWon(State);
+            if (result.capturedNobles != null && result.capturedNobles.Count > 0) QuestEngine.RecordRansomOrCaptiveNegotiated(State);
+            PollQuestsDaily();
             OnStateChanged?.Invoke();
         }
 
@@ -595,6 +575,8 @@ namespace WarGame.Campaign
                 OnUrgentNotification?.Invoke(message, fiefId);
             }
 
+            QuestEngine.RecordSmugglerResolved(State);
+            PollQuestsDaily();
             OnStateChanged?.Invoke();
             return true;
         }
@@ -604,7 +586,7 @@ namespace WarGame.Campaign
             reason = null;
             if (State == null) { reason = "No active campaign."; return false; }
             bool ok = RogueBandEngine.TryHireDefeatedDeserters(State, out reason);
-            if (ok) OnStateChanged?.Invoke();
+            if (ok) { QuestEngine.RecordDesertersHired(State); PollQuestsDaily(); OnStateChanged?.Invoke(); }
             return ok;
         }
 
@@ -696,204 +678,6 @@ namespace WarGame.Campaign
         public void NotifyExternalStateChange()
         {
             OnStateChanged?.Invoke();
-        }
-
-        // ----------------------------------------------------------------
-        // Internal Event Wiring Between Systems
-        // ----------------------------------------------------------------
-
-        private void HandlePassedCouncilMotion(PoliticalMotion motion)
-        {
-            if (State == null || motion == null) return;
-
-            switch (motion.motionType)
-            {
-                case MotionType.DeclareWar:
-                    DiplomacyTradeSystem.DeclareWar(
-                        State, World, motion.kingdomId, motion.targetKingdomId, null, out _, out _);
-                    break;
-
-                case MotionType.ProposePeace:
-                    ExecutePassedPeaceMotion(motion);
-                    break;
-
-                case MotionType.TradePact:
-                    DiplomacyTradeSystem.SignKingdomTradePact(
-                        State, motion.kingdomId, motion.targetKingdomId, out _);
-                    break;
-
-                case MotionType.RecruitmentPact:
-                    DiplomacyTradeSystem.SignRecruitmentDeal(
-                        State, motion.kingdomId, motion.targetKingdomId, out _);
-                    break;
-
-                case MotionType.TariffChange:
-                    DiplomacyTradeSystem.SetKingdomTariff(
-                        State, motion.kingdomId, motion.targetKingdomId, motion.newTaxRate, false, out _);
-                    break;
-
-                case MotionType.Embargo:
-                    DiplomacyTradeSystem.SetKingdomTariff(
-                        State, motion.kingdomId, motion.targetKingdomId, 1.0f, true, out _);
-                    break;
-            }
-        }
-
-        private void ExecutePassedPeaceMotion(PoliticalMotion motion)
-        {
-            PeaceTreatyDraft draft = motion.peaceDraft;
-            int targetKingdomId = motion.targetKingdomId > 0
-                ? motion.targetKingdomId
-                : (draft != null ? draft.targetKingdomId : -1);
-
-            WarState war = DiplomacyTradeSystem.FindActiveWarBetween(State, motion.kingdomId, targetKingdomId);
-            if (war == null) return;
-
-            if (draft == null || draft.warId <= 0)
-            {
-                draft = new PeaceTreatyDraft
-                {
-                    warId = war.warId,
-                    proposerKingdomId = motion.kingdomId,
-                    targetKingdomId = targetKingdomId,
-                    truceMonths = DiplomacyTradeSystem.DefaultTruceMonths
-                };
-            }
-            else
-            {
-                draft.warId = war.warId;
-                if (draft.proposerKingdomId <= 0) draft.proposerKingdomId = motion.kingdomId;
-                if (draft.targetKingdomId <= 0) draft.targetKingdomId = targetKingdomId;
-            }
-
-            if (DiplomacyTradeSystem.EvaluatePeaceAcceptance(State, World, draft, out _, out _))
-            {
-                DiplomacyTradeSystem.ExecutePeaceTreaty(State, World, draft, HandleFiefAnnexed, out _, out _);
-            }
-            else
-            {
-                KingdomState tk = State.GetKingdom(targetKingdomId);
-                State.AddLog("Diplomacy", $"{tk?.name ?? "The enemy"} rejected the council's peace terms.");
-            }
-        }
-
-        private void HandleFiefAnnexed(int fiefId, int victorKingdomId, int occupierLordId)
-        {
-            if (State == null) return;
-
-            PoliticalMotion grantMotion = PoliticsSystem.QueueAnnexedFiefDistribution(
-                State,
-                World,
-                fiefId,
-                victorKingdomId,
-                occupierLordId);
-
-            LordState player = State.GetPlayerLord();
-            if (player != null && player.kingdomId == victorKingdomId)
-            {
-                CongiaFiefDef fDef = World.GetFief(fiefId);
-                string fName = fDef != null ? fDef.DisplayName : $"Fief #{fiefId}";
-                string msg = grantMotion != null
-                    ? $"Annexed {fName}: {grantMotion.summary}"
-                    : $"Annexed {fName} claimed under Right of Conquest!";
-                OnUrgentNotification?.Invoke(msg, fiefId);
-            }
-        }
-
-        private void HandleEncounterTriggered(PendingEncounter encounter)
-        {
-            if (State == null || encounter == null) return;
-
-            State.hasActiveEncounter = true;
-            State.activeEncounter = encounter;
-
-            if (AutoPauseOnEncounter)
-            {
-                SpeedLevel = 0;
-                _dayAccumulator = 0f;
-            }
-
-            OnEncounterTriggered?.Invoke(encounter);
-        }
-
-        private void HandleFiefOccupied(int fiefId, int occupierKingdomId, int occupierLordId)
-        {
-            if (State == null) return;
-
-            if (State.wars != null)
-            {
-                for (int i = 0; i < State.wars.Count; i++)
-                {
-                    WarState w = State.wars[i];
-                    if (w != null && w.isActive && w.InvolvesKingdom(occupierKingdomId))
-                        DiplomacyTradeSystem.RecalculateWarscore(State, World, w);
-                }
-            }
-
-            LordState player = State.GetPlayerLord();
-            FiefState fief = State.GetFief(fiefId);
-            if (player != null && fief != null &&
-                (fief.ownerLordId == player.id || occupierLordId == player.id))
-            {
-                CongiaFiefDef fDef = World.GetFief(fiefId);
-                string fName = fDef != null ? fDef.DisplayName : $"Fief #{fiefId}";
-                string msg = occupierLordId == player.id
-                    ? $"Your warhost occupied {fName}!"
-                    : $"Enemy forces occupied your fief of {fName}!";
-                OnUrgentNotification?.Invoke(msg, fiefId);
-            }
-
-            OnStateChanged?.Invoke();
-        }
-
-        private int CountActivePlayerMotions(int playerKingdomId)
-        {
-            if (State == null || State.motions == null || playerKingdomId <= 0) return 0;
-            int count = 0;
-            for (int i = 0; i < State.motions.Count; i++)
-            {
-                PoliticalMotion m = State.motions[i];
-                if (m != null && !m.resolved && m.kingdomId == playerKingdomId)
-                    count++;
-            }
-            return count;
-        }
-
-        private PoliticalMotion FindLatestActivePlayerMotion(int playerKingdomId)
-        {
-            if (State == null || State.motions == null || playerKingdomId <= 0) return null;
-            for (int i = State.motions.Count - 1; i >= 0; i--)
-            {
-                PoliticalMotion m = State.motions[i];
-                if (m != null && !m.resolved && m.kingdomId == playerKingdomId)
-                    return m;
-            }
-            return null;
-        }
-
-        private int CountActivePlayerChallenges(int playerLordId)
-        {
-            if (State == null || State.clanChallenges == null || playerLordId <= 0) return 0;
-            int count = 0;
-            for (int i = 0; i < State.clanChallenges.Count; i++)
-            {
-                ClanChallengeEvent c = State.clanChallenges[i];
-                if (c != null && !c.resolved && (c.targetLordId == playerLordId || c.challengerLordId == playerLordId))
-                    count++;
-            }
-            return count;
-        }
-
-        private ClanChallengeEvent FindLatestActivePlayerChallenge(int playerLordId)
-        {
-            if (State == null || State.clanChallenges == null || playerLordId <= 0) return null;
-            for (int i = State.clanChallenges.Count - 1; i >= 0; i--)
-            {
-                ClanChallengeEvent c = State.clanChallenges[i];
-                if (c != null && !c.resolved && (c.targetLordId == playerLordId || c.challengerLordId == playerLordId))
-                    return c;
-            }
-            return null;
         }
     }
 }

@@ -131,6 +131,12 @@ namespace CampaignSimTests
                 // Campaign Map Scale, Pacing & Visual LOD Parity
                 MapScaleAndMovementTests.Register(Run, () => _world);
 
+                // Contextual Mechanics Quest System
+                QuestSystemTests.Register(Run, () => _world);
+
+                // Campaign Feature Flags & Autosave Intervals
+                FeatureFlagsTests.Register(Run, () => _world);
+
                 // Action Alerts ("Issues"), State-Signature Dismissal & Progressive Tab Unlocks
                 ActionAlertsTests.Register(Run, () => _world);
 

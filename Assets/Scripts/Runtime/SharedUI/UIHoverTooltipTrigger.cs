@@ -129,7 +129,7 @@ namespace WarGame
             _tooltipLabel.verticalOverflow = VerticalWrapMode.Overflow;
             _tooltipLabel.raycastTarget = false;
 
-            FontSizeScaler.Register(_tooltipLabel, 12);
+            FontSizeScaler.Attach(_tooltipLabel, 12, protectOverflow: false);
             _tooltipObj.SetActive(false);
         }
 

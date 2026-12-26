@@ -142,15 +142,15 @@ namespace WarGame.Campaign
 
         private void BuildBadgeButton(Transform canvasRoot)
         {
-            // Anchored top-left directly under TopStrategicBar so it never collides with
-            // center urgent banner or right-side drawer buttons at 1280x720 + XL (130%) scale.
+            // Anchored top-right row 3 directly below TreasuryBtn so it clears QuestTrackerHUD (top-left),
+            // UrgentPoliticsAlertPill (top-center), and bottom-right map mode strip at 1280x720 + XL (130%).
             _badgeRoot = new GameObject("IssuesAlertBadgeBtn");
             _badgeRoot.transform.SetParent(canvasRoot, false);
             RectTransform rt = _badgeRoot.AddComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0f, 1f);
-            rt.anchorMax = new Vector2(0f, 1f);
-            rt.offsetMin = new Vector2(8f, -106f);
-            rt.offsetMax = new Vector2(180f, -68f);
+            rt.anchorMin = new Vector2(1f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.offsetMin = new Vector2(-182f, -148f);
+            rt.offsetMax = new Vector2(-10f, -110f);
 
             _badgeBg = _badgeRoot.AddComponent<Image>();
             _badgeBg.sprite = _white;
@@ -173,7 +173,7 @@ namespace WarGame.Campaign
             _badgeLabel.resizeTextMinSize = 10;
             _badgeLabel.resizeTextMaxSize = 13;
             _badgeLabel.raycastTarget = false;
-            FontSizeScaler.Register(_badgeLabel, 13);
+            FontSizeScaler.Attach(_badgeLabel, 13);
 
             UIHoverTooltipTrigger.Attach(_badgeRoot, "Left-click to inspect issues • Right-click a row to dismiss.");
         }
@@ -204,24 +204,24 @@ namespace WarGame.Campaign
             cBtn.transition = Selectable.Transition.None;
             cBtn.onClick.AddListener(Close);
 
-            // Dropdown card sized cleanly above the bottom-left Chronicle panel at 1280x720
+            // Dropdown card anchored right beneath Issues badge, clearing bottom-right map bar at 1280x720
             RectTransform panel = BloodlinesUIHelper.CreatePanel(_dropdownRoot.transform, "AlertsDropdownCard",
                 _theme, _white,
-                new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(8f, -444f), new Vector2(414f, -110f),
+                new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-416f, -486f), new Vector2(-10f, -152f),
                 useMainMenuFrame: false, redOutline: true);
 
             Text header = BloodlinesUIHelper.CreateText(panel, "Hdr", "Campaign Issues", 18,
                 TextAnchor.MiddleLeft, BloodlinesUIHelper.GoldAccent,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(12f, -34f), new Vector2(-42f, -4f),
                 _displayFont, FontStyle.Normal);
-            FontSizeScaler.Register(header, 18);
+            FontSizeScaler.Attach(header, 18);
 
             Text hint = BloodlinesUIHelper.CreateText(panel, "Hint",
                 "LMB: Jump  •  RMB: Dismiss", 10, TextAnchor.MiddleRight, BloodlinesUIHelper.MutedGrey,
                 new Vector2(0.45f, 1f), new Vector2(1f, 1f), new Vector2(0f, -34f), new Vector2(-12f, -4f),
                 _bodyFont, FontStyle.Italic);
-            FontSizeScaler.Register(hint, 10);
+            FontSizeScaler.Attach(hint, 10);
 
             BloodlinesUIHelper.CreateScrollView(panel, "AlertsScroll", 4f,
                 new Vector2(0f, 0f), new Vector2(1f, 1f),
@@ -234,7 +234,7 @@ namespace WarGame.Campaign
                 new Vector2(0.05f, 0.25f), new Vector2(0.95f, 0.75f), Vector2.zero, Vector2.zero,
                 _bodyFont, FontStyle.Italic);
             _emptyText.raycastTarget = false;
-            FontSizeScaler.Register(_emptyText, 12);
+            FontSizeScaler.Attach(_emptyText, 12);
 
             // Footer bar hosting "Restore Dismissed (X)" button
             _footerBar = new GameObject("FooterBar");
@@ -251,7 +251,7 @@ namespace WarGame.Campaign
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 HandleRestoreAllClicked);
             if (_restoreBtn.label != null)
-                FontSizeScaler.Register(_restoreBtn.label, 11);
+                FontSizeScaler.Attach(_restoreBtn.label, 11);
         }
 
         private void RefreshBadgeAppearance()
@@ -350,7 +350,7 @@ namespace WarGame.Campaign
                 Vector2.zero, Vector2.one, new Vector2(8f, 0f), new Vector2(-8f, 0f),
                 _bodyFont, FontStyle.Bold);
             txt.raycastTarget = false;
-            FontSizeScaler.Register(txt, 10);
+            FontSizeScaler.Attach(txt, 10);
         }
 
         private void AddAlertRow(CampaignAlertItem item)
@@ -386,14 +386,14 @@ namespace WarGame.Campaign
                 new Vector2(0f, 0.50f), new Vector2(1f, 1f), new Vector2(12f, 0f), new Vector2(-8f, -4f),
                 _bodyFont, FontStyle.Bold);
             title.raycastTarget = false;
-            FontSizeScaler.Register(title, 12);
+            FontSizeScaler.Attach(title, 12);
 
             Text detail = BloodlinesUIHelper.CreateText(go.transform, "Detail", item.detail, 10,
                 TextAnchor.LowerLeft, BloodlinesUIHelper.MainWhite,
                 new Vector2(0f, 0f), new Vector2(1f, 0.52f), new Vector2(12f, 4f), new Vector2(-8f, 0f),
                 _bodyFont, FontStyle.Normal);
             detail.raycastTarget = false;
-            FontSizeScaler.Register(detail, 10);
+            FontSizeScaler.Attach(detail, 10);
 
             AlertRowClickHandler handler = go.AddComponent<AlertRowClickHandler>();
             handler.owner = this;

@@ -122,7 +122,7 @@ namespace CampaignSimTests
             SeedMultiTierAlerts(state, out _);
 
             List<CampaignAlertItem> alerts = CampaignAlertEvaluator.EvaluateAlerts(
-                state, world, CampaignFeatureFlags.DefaultAllOn);
+                state, world, CampaignFeatureFlags.CreateDefaults());
 
             TestAssert.True(alerts.Count >= 6, $"Expected >= 6 simultaneous alerts, got {alerts.Count}");
 
@@ -148,7 +148,7 @@ namespace CampaignSimTests
             var allOff = new CampaignFeatureFlags
             {
                 enableTournaments = false,
-                enableSpies = false,
+                enableSpyNetworks = false,
                 enableUniversities = false
             };
 
@@ -169,13 +169,13 @@ namespace CampaignSimTests
             CampaignState state = CreateFreshCampaign(world);
             SeedMultiTierAlerts(state, out int child1Id);
 
-            List<CampaignAlertItem> before = CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.DefaultAllOn);
+            List<CampaignAlertItem> before = CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.CreateDefaults());
             CampaignAlertItem tutor1 = before.Find(a => a.kind == AlertKind.ChildNeedsTutor && a.entityId == child1Id);
             TestAssert.NotNull(tutor1, "Expected ChildNeedsTutor alert for first child.");
 
             CampaignAlertEvaluator.DismissAlert(state, tutor1.stateSignature);
 
-            List<CampaignAlertItem> afterDismiss = CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.DefaultAllOn);
+            List<CampaignAlertItem> afterDismiss = CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.CreateDefaults());
             TestAssert.True(!afterDismiss.Exists(a => a.stateSignature == tutor1.stateSignature),
                 "Dismissed alert should stay hidden on subsequent evaluations.");
 
@@ -196,7 +196,7 @@ namespace CampaignSimTests
             });
             if (head != null) head.childCharIds.Add(child2Id);
 
-            List<CampaignAlertItem> afterNewChild = CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.DefaultAllOn);
+            List<CampaignAlertItem> afterNewChild = CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.CreateDefaults());
             TestAssert.True(!afterNewChild.Exists(a => a.entityId == child1Id && a.kind == AlertKind.ChildNeedsTutor),
                 "Original dismissed child alert should stay hidden.");
             TestAssert.True(afterNewChild.Exists(a => a.entityId == child2Id && a.kind == AlertKind.ChildNeedsTutor),
@@ -208,22 +208,22 @@ namespace CampaignSimTests
             CampaignState state = CreateFreshCampaign(world);
             SeedMultiTierAlerts(state, out _);
 
-            List<CampaignAlertItem> all = CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.DefaultAllOn);
+            List<CampaignAlertItem> all = CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.CreateDefaults());
             int initialCount = all.Count;
             CampaignAlertEvaluator.DismissAlert(state, all[0].stateSignature);
             CampaignAlertEvaluator.DismissAlert(state, all[1].stateSignature);
 
-            TestAssert.Equal(2, CampaignAlertEvaluator.CountDismissedActive(state, world, CampaignFeatureFlags.DefaultAllOn),
+            TestAssert.Equal(2, CampaignAlertEvaluator.CountDismissedActive(state, world, CampaignFeatureFlags.CreateDefaults()),
                 "Active dismissed count should equal 2.");
             TestAssert.Equal(initialCount - 2,
-                CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.DefaultAllOn).Count,
+                CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.CreateDefaults()).Count,
                 "Visible alert count should decrease by 2.");
 
             CampaignAlertEvaluator.RestoreAllDismissed(state);
-            TestAssert.Equal(0, CampaignAlertEvaluator.CountDismissedActive(state, world, CampaignFeatureFlags.DefaultAllOn),
+            TestAssert.Equal(0, CampaignAlertEvaluator.CountDismissedActive(state, world, CampaignFeatureFlags.CreateDefaults()),
                 "Dismissed count should reset to 0 after RestoreAllDismissed.");
             TestAssert.Equal(initialCount,
-                CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.DefaultAllOn).Count,
+                CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.CreateDefaults()).Count,
                 "All alerts should reappear immediately after RestoreAllDismissed.");
         }
 
@@ -330,7 +330,7 @@ namespace CampaignSimTests
             TestAssert.NotNull(enemyFief, "Expected at least one enemy fief.");
             enemyFief.siege = new SiegeState { active = true, siegeProgress = 50f, wallIntegrity = 40f };
 
-            List<CampaignAlertItem> alerts = CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.DefaultAllOn);
+            List<CampaignAlertItem> alerts = CampaignAlertEvaluator.EvaluateAlerts(state, world, CampaignFeatureFlags.CreateDefaults());
             TestAssert.True(!alerts.Exists(a => a.kind == AlertKind.FiefUnderSiege && a.entityId == enemyFief.fiefId),
                 "Alert evaluator must never leak Fog-of-War siege intel on non-owned fiefs.");
         }

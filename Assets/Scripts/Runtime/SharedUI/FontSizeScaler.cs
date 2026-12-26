@@ -1,83 +1,104 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace WarGame
 {
     /// <summary>
-    /// Registers uGUI Text elements with their baseline font size and applies the player's
-    /// selected UI Font Scale (e.g., 100% / 115% / 130%) cleanly at runtime.
+    /// Attaches to uGUI Text elements and caches their immutable base font size so repeated
+    /// FontSizePreset changes (Small 85% / Normal 100% / Large 115% / XL 130%) never compound.
+    /// Also applies safe best-fit clamping on fixed-height button and tab header labels.
     /// </summary>
-    public sealed class FontSizeScaler : MonoBehaviour
+    [DisallowMultipleComponent]
+    public class FontSizeScaler : MonoBehaviour
     {
+        [SerializeField] private int _baseFontSize;
+        [SerializeField] private bool _initialized;
+        [SerializeField] private bool _protectOverflow;
+
         private Text _text;
-        private int _baseFontSize;
-        private bool _initialized;
 
-        private static readonly List<FontSizeScaler> ActiveScalers = new List<FontSizeScaler>(64);
+        public int BaseFontSize => _baseFontSize;
 
-        public static FontSizeScaler Register(Text text, int baseFontSize = -1)
+        public static float GetMultiplier(FontSizePreset preset)
+        {
+            switch (preset)
+            {
+                case FontSizePreset.Small: return 0.85f;
+                case FontSizePreset.Large: return 1.15f;
+                case FontSizePreset.XL: return 1.30f;
+                default: return 1.00f;
+            }
+        }
+
+        public static FontSizeScaler Attach(Text text, int baseSize, bool protectOverflow = false)
         {
             if (text == null) return null;
-            FontSizeScaler existing = text.GetComponent<FontSizeScaler>();
-            if (existing != null)
-            {
-                if (baseFontSize > 0) existing._baseFontSize = baseFontSize;
-                existing.ApplyScale(GameSettingsData.UiFontScale);
-                return existing;
-            }
+            FontSizeScaler scaler = text.GetComponent<FontSizeScaler>();
+            if (scaler == null)
+                scaler = text.gameObject.AddComponent<FontSizeScaler>();
 
-            FontSizeScaler scaler = text.gameObject.AddComponent<FontSizeScaler>();
-            scaler._text = text;
-            scaler._baseFontSize = baseFontSize > 0 ? baseFontSize : text.fontSize;
-            scaler._initialized = true;
-            scaler.ApplyScale(GameSettingsData.UiFontScale);
+            scaler.Configure(text, baseSize, protectOverflow);
+            scaler.Apply(GetMultiplier(GameSettingsStore.Current.fontSizePreset));
             return scaler;
         }
 
-        public static void ApplyGlobalScale(float scale)
+        public static void ApplyToAllActive(FontSizePreset preset)
         {
-            for (int i = ActiveScalers.Count - 1; i >= 0; i--)
+            float mult = GetMultiplier(preset);
+            Text[] texts = Object.FindObjectsByType<Text>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < texts.Length; i++)
             {
-                FontSizeScaler s = ActiveScalers[i];
-                if (s == null || s._text == null)
+                Text t = texts[i];
+                if (t == null) continue;
+                FontSizeScaler scaler = t.GetComponent<FontSizeScaler>();
+                if (scaler == null)
                 {
-                    ActiveScalers.RemoveAt(i);
-                    continue;
+                    scaler = t.gameObject.AddComponent<FontSizeScaler>();
+                    scaler.Configure(t, t.fontSize, t.resizeTextForBestFit);
                 }
-                s.ApplyScale(scale);
+                scaler.Apply(mult);
             }
         }
 
-        private void Awake()
+        public void Configure(Text text, int baseSize, bool protectOverflow)
         {
-            if (_text == null) _text = GetComponent<Text>();
-            if (!_initialized && _text != null)
+            _text = text;
+            if (!_initialized)
             {
-                _baseFontSize = _text.fontSize;
+                _baseFontSize = Mathf.Max(8, baseSize > 0 ? baseSize : (text != null ? text.fontSize : 14));
                 _initialized = true;
             }
+            if (protectOverflow)
+                _protectOverflow = true;
         }
 
-        private void OnEnable()
+        public void SetOverflowProtection(bool protectOverflow)
         {
-            if (!ActiveScalers.Contains(this))
-                ActiveScalers.Add(this);
-            ApplyScale(GameSettingsData.UiFontScale);
+            _protectOverflow = protectOverflow;
+            Apply(GetMultiplier(GameSettingsStore.Current.fontSizePreset));
         }
 
-        private void OnDisable()
+        public void Apply(float multiplier)
         {
-            ActiveScalers.Remove(this);
-        }
-
-        public void ApplyScale(float scale)
-        {
+            if (_text == null)
+                _text = GetComponent<Text>();
             if (_text == null) return;
-            int scaled = Mathf.Max(8, Mathf.RoundToInt(_baseFontSize * Mathf.Clamp(scale, 0.9f, 1.4f)));
+
+            if (!_initialized)
+            {
+                _baseFontSize = Mathf.Max(8, _text.fontSize);
+                _initialized = true;
+            }
+
+            int scaled = Mathf.Clamp(Mathf.RoundToInt(_baseFontSize * multiplier), 8, 96);
             _text.fontSize = scaled;
-            if (_text.resizeTextForBestFit)
-                _text.resizeTextMaxSize = scaled;
+
+            if (_protectOverflow || _text.resizeTextForBestFit)
+            {
+                _text.resizeTextForBestFit = true;
+                _text.resizeTextMinSize = Mathf.Max(8, Mathf.Min(scaled, Mathf.RoundToInt(_baseFontSize * 0.65f)));
+                _text.resizeTextMaxSize = Mathf.Max(_text.resizeTextMinSize, scaled);
+            }
         }
     }
 }

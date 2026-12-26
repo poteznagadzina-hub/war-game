@@ -1,94 +1,125 @@
 using System;
 using UnityEngine;
+using WarGame.Campaign;
 
 namespace WarGame
 {
+    public enum FontSizePreset
+    {
+        Small = 0,   // 85%
+        Normal = 1,  // 100%
+        Large = 2,   // 115%
+        XL = 3       // 130%
+    }
+
+    public enum WindowModeSetting
+    {
+        Fullscreen = 0,
+        Borderless = 1,
+        Windowed = 2
+    }
+
+    public enum AutosaveIntervalSetting
+    {
+        Off = 0,
+        Monthly = 1,
+        Quarterly = 2,
+        Yearly = 3
+    }
+
     /// <summary>
-    /// Persistent player settings (Gameplay + UI accessibility) stored in PlayerPrefs.
+    /// Serializable user preferences persisted to Application.persistentDataPath/wargame_settings.json.
+    /// Uses flat public fields for 100% Unity JsonUtility compatibility.
     /// </summary>
     [Serializable]
-    public sealed class GameSettingsData
+    public class GameSettingsData
     {
-        public const string KeyUnlockAllTabsFromDayOne = "WarGame.Settings.UnlockAllTabsFromDayOne";
-        public const string KeyUiFontScale = "WarGame.Settings.UiFontScale";
+        // Tab 1 — Display & Readability
+        public FontSizePreset fontSizePreset = FontSizePreset.Normal;
+        public float uiScale = 1.0f;
+        public WindowModeSetting windowMode = WindowModeSetting.Fullscreen;
+        public int resolutionWidth = 1920;
+        public int resolutionHeight = 1080;
+        public bool vSync = true;
 
-        public static readonly float[] FontScalePresets = { 1.0f, 1.15f, 1.30f };
-        public static readonly string[] FontScaleLabels = { "M (100%)", "L (115%)", "XL (130%)" };
+        // Tab 2 — Audio
+        public float masterVolume = 1.0f;
+        public float musicVolume = 0.45f;
+        public float sfxVolume = 0.80f;
+        public bool muteAll = false;
 
-        public bool unlockAllTabsFromDayOne;
-        public float uiFontScale = 1.0f;
+        // Tab 3 — Camera & Controls
+        public float cameraPanSpeed = 1.0f;
+        public float cameraZoomSensitivity = 1.0f;
+        public bool edgeScrolling = false;
+        public bool invertZoom = false;
 
-        private static GameSettingsData _current;
+        // Tab 4 — Gameplay & Campaign Module Toggles
+        public AutosaveIntervalSetting autosaveInterval = AutosaveIntervalSetting.Monthly;
+        public bool pauseOnMajorPopups = true;
+        public bool guidedQuestsEnabled = true;
+        public bool unlockAllTabsFromDayOne = false;
 
-        public static event Action OnSettingsChanged;
+        public bool enableFogOfWar = true;
+        public bool enableSpyNetworks = true;
+        public bool enableFrontierRogues = true;
+        public bool enableTournaments = true;
+        public bool enableUniversities = true;
 
-        public static GameSettingsData Current
+        public static GameSettingsData CreateDefaults() => new GameSettingsData();
+
+        public void Clamp()
         {
-            get
+            if ((int)fontSizePreset < 0 || (int)fontSizePreset > 3)
+                fontSizePreset = FontSizePreset.Normal;
+            if ((int)windowMode < 0 || (int)windowMode > 2)
+                windowMode = WindowModeSetting.Fullscreen;
+            if ((int)autosaveInterval < 0 || (int)autosaveInterval > 3)
+                autosaveInterval = AutosaveIntervalSetting.Monthly;
+
+            uiScale = Mathf.Clamp(uiScale, 0.80f, 1.30f);
+            if (resolutionWidth < 640) resolutionWidth = 1280;
+            if (resolutionHeight < 480) resolutionHeight = 720;
+
+            masterVolume = Mathf.Clamp01(masterVolume);
+            musicVolume = Mathf.Clamp01(musicVolume);
+            sfxVolume = Mathf.Clamp01(sfxVolume);
+
+            cameraPanSpeed = Mathf.Clamp(cameraPanSpeed, 0.50f, 2.50f);
+            cameraZoomSensitivity = Mathf.Clamp(cameraZoomSensitivity, 0.50f, 2.50f);
+        }
+
+        public int GetAutosaveIntervalDays()
+        {
+            switch (autosaveInterval)
             {
-                if (_current == null)
-                    _current = Load();
-                return _current;
+                case AutosaveIntervalSetting.Off: return 0;
+                case AutosaveIntervalSetting.Quarterly: return 90;
+                case AutosaveIntervalSetting.Yearly: return 360;
+                default: return 30;
             }
         }
 
-        public static bool UnlockAllTabsFromDayOne
+        public CampaignFeatureFlags ToFeatureFlags()
         {
-            get => Current.unlockAllTabsFromDayOne;
-            set
+            return new CampaignFeatureFlags
             {
-                GameSettingsData cur = Current;
-                if (cur.unlockAllTabsFromDayOne == value) return;
-                cur.unlockAllTabsFromDayOne = value;
-                Save(cur);
-                OnSettingsChanged?.Invoke();
-            }
+                enableFogOfWar = enableFogOfWar,
+                enableSpyNetworks = enableSpyNetworks,
+                enableFrontierRogues = enableFrontierRogues,
+                enableTournaments = enableTournaments,
+                enableUniversities = enableUniversities
+            };
         }
 
-        public static float UiFontScale
+        public void CopyFeatureFlagsFrom(CampaignFeatureFlags flags)
         {
-            get => Mathf.Clamp(Current.uiFontScale, 0.9f, 1.4f);
-            set
-            {
-                float clamped = Mathf.Clamp(value, 0.9f, 1.4f);
-                GameSettingsData cur = Current;
-                if (Mathf.Approximately(cur.uiFontScale, clamped)) return;
-                cur.uiFontScale = clamped;
-                Save(cur);
-                FontSizeScaler.ApplyGlobalScale(clamped);
-                OnSettingsChanged?.Invoke();
-            }
-        }
-
-        public static GameSettingsData Load()
-        {
-            var data = new GameSettingsData();
-            try
-            {
-                data.unlockAllTabsFromDayOne = PlayerPrefs.GetInt(KeyUnlockAllTabsFromDayOne, 0) != 0;
-                data.uiFontScale = Mathf.Clamp(PlayerPrefs.GetFloat(KeyUiFontScale, 1.0f), 0.9f, 1.4f);
-            }
-            catch
-            {
-                data.unlockAllTabsFromDayOne = false;
-                data.uiFontScale = 1.0f;
-            }
-            return data;
-        }
-
-        public static void Save(GameSettingsData data)
-        {
-            if (data == null) return;
-            try
-            {
-                PlayerPrefs.SetInt(KeyUnlockAllTabsFromDayOne, data.unlockAllTabsFromDayOne ? 1 : 0);
-                PlayerPrefs.SetFloat(KeyUiFontScale, Mathf.Clamp(data.uiFontScale, 0.9f, 1.4f));
-                PlayerPrefs.Save();
-            }
-            catch
-            {
-                // Safe fallback outside full Unity runtime
-            }
+            if (flags == null) return;
+            enableFogOfWar = flags.enableFogOfWar;
+            enableSpyNetworks = flags.enableSpyNetworks;
+            enableFrontierRogues = flags.enableFrontierRogues;
+            enableTournaments = flags.enableTournaments;
+            enableUniversities = flags.enableUniversities;
         }
     }
 }

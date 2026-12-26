@@ -137,9 +137,33 @@ namespace WarGame.Campaign
 
         private void UpdateIntelFogOverlays(CampaignState state, float zoom)
         {
-            UpdateShroudOverlay(state);
-            UpdateGhostMarkers(state, zoom);
-            UpdateRevealedEnemyOrders(state, zoom);
+            CampaignFeatureFlags flags = CampaignFeatureFlagsRegistry.Get(state);
+            if (!flags.enableFogOfWar)
+            {
+                if (_shroudQuadGo != null && _shroudQuadGo.activeSelf)
+                    _shroudQuadGo.SetActive(false);
+                _lastShroudSignature = int.MinValue;
+                for (int i = 0; i < _ghostPool.Count; i++)
+                {
+                    _ghostPool[i].boundLordId = -1;
+                    if (_ghostPool[i].root.activeSelf) _ghostPool[i].root.SetActive(false);
+                }
+            }
+            else
+            {
+                UpdateShroudOverlay(state);
+                UpdateGhostMarkers(state, zoom);
+            }
+
+            if (!flags.enableSpyNetworks)
+            {
+                for (int i = 0; i < _revealedOrderLines.Count; i++)
+                    _revealedOrderLines[i].enabled = false;
+            }
+            else
+            {
+                UpdateRevealedEnemyOrders(state, zoom);
+            }
         }
 
         private void UpdateShroudOverlay(CampaignState state)

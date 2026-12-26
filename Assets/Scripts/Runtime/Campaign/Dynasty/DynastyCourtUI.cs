@@ -69,15 +69,15 @@ namespace WarGame.Campaign
 
         private void OnEnable()
         {
-            GameSettingsData.OnSettingsChanged += HandleSettingsChanged;
+            GameSettingsStore.OnSettingsChanged += HandleSettingsChanged;
         }
 
         private void OnDisable()
         {
-            GameSettingsData.OnSettingsChanged -= HandleSettingsChanged;
+            GameSettingsStore.OnSettingsChanged -= HandleSettingsChanged;
         }
 
-        private void HandleSettingsChanged()
+        private void HandleSettingsChanged(GameSettingsData _)
         {
             if (IsOpen) RefreshNow();
         }
@@ -201,7 +201,7 @@ namespace WarGame.Campaign
 
         private void RefreshTabUnlockCache(CampaignState state)
         {
-            _tabUnlocks = CampaignAlertEvaluator.EvaluateTabUnlocks(state, GameSettingsData.UnlockAllTabsFromDayOne);
+            _tabUnlocks = CampaignAlertEvaluator.EvaluateTabUnlocks(state, GameSettingsStore.Current.unlockAllTabsFromDayOne);
         }
 
         private bool IsProgressiveTabUnlocked(ProgressiveTabId tabId)

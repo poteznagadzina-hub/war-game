@@ -108,6 +108,37 @@ namespace WarGame
 
         private void HandleHotkeys(BattleManager mgr)
         {
+            if (Campaign.CampaignInputGuard.IsTypingInInputField()) return;
+
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (OptionsMenuUI.IsOpen)
+                {
+                    OptionsMenuUI.Instance.Close();
+                    return;
+                }
+
+                if (ActiveAreaOrderMode != SquadOrderType.MoveOrAttack || _isDrawingArea)
+                {
+                    ActiveAreaOrderMode = SquadOrderType.MoveOrAttack;
+                    _isDrawingArea = false;
+                    _drawnArea.Clear();
+                    if (_areaDrawLine != null) _areaDrawLine.enabled = false;
+                    return;
+                }
+
+                BattleHUD hud = Object.FindAnyObjectByType<BattleHUD>();
+                if (hud != null)
+                {
+                    hud.TogglePauseMenu();
+                }
+                return;
+            }
+
+            BattleHUD activeHud = Object.FindAnyObjectByType<BattleHUD>();
+            if (OptionsMenuUI.IsOpen || (activeHud != null && activeHud.IsPauseMenuOpen))
+                return;
+
             if (Input.GetKeyDown(KeyCode.Space) && mgr.Phase == BattlePhase.Battle)
             {
                 mgr.IsPaused = !mgr.IsPaused;
@@ -126,13 +157,6 @@ namespace WarGame
                 ActiveAreaOrderMode = ActiveAreaOrderMode == SquadOrderType.AreaProtection
                     ? SquadOrderType.MoveOrAttack
                     : SquadOrderType.AreaProtection;
-            }
-            if (Input.GetKeyDown(KeyCode.Escape))
-            {
-                ActiveAreaOrderMode = SquadOrderType.MoveOrAttack;
-                _isDrawingArea = false;
-                _drawnArea.Clear();
-                if (_areaDrawLine != null) _areaDrawLine.enabled = false;
             }
             if (Input.GetKeyDown(KeyCode.X)) mgr.RequestSplitSelectedSquads();
             if (Input.GetKeyDown(KeyCode.M)) mgr.RequestMergeSelectedSquads();

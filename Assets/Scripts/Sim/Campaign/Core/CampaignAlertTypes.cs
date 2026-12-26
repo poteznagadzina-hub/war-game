@@ -58,21 +58,6 @@ namespace WarGame.Campaign
         Universities = 3
     }
 
-    [Serializable]
-    public struct CampaignFeatureFlags
-    {
-        public bool enableTournaments;
-        public bool enableSpies;
-        public bool enableUniversities;
-
-        public static CampaignFeatureFlags DefaultAllOn => new CampaignFeatureFlags
-        {
-            enableTournaments = true,
-            enableSpies = true,
-            enableUniversities = true
-        };
-    }
-
     public sealed class CampaignActionRoute
     {
         public CampaignActionTarget target = CampaignActionTarget.None;
@@ -187,14 +172,6 @@ namespace WarGame.Campaign
         private static readonly ConditionalWeakTable<CampaignState, CampaignAlertStateData> Table =
             new ConditionalWeakTable<CampaignState, CampaignAlertStateData>();
 
-        private static readonly ConditionalWeakTable<CampaignState, BoxedFeatureFlags> FlagsTable =
-            new ConditionalWeakTable<CampaignState, BoxedFeatureFlags>();
-
-        private sealed class BoxedFeatureFlags
-        {
-            public CampaignFeatureFlags value;
-        }
-
         public static CampaignAlertStateData GetOrCreate(CampaignState state)
         {
             if (state == null) return new CampaignAlertStateData();
@@ -219,21 +196,6 @@ namespace WarGame.Campaign
             if (clean.seenUnlockedTabs == null) clean.seenUnlockedTabs = new List<int>();
             Table.Remove(state);
             Table.Add(state, clean);
-        }
-
-        public static CampaignFeatureFlags GetFeatureFlags(CampaignState state)
-        {
-            if (state == null) return CampaignFeatureFlags.DefaultAllOn;
-            if (FlagsTable.TryGetValue(state, out BoxedFeatureFlags boxed) && boxed != null)
-                return boxed.value;
-            return CampaignFeatureFlags.DefaultAllOn;
-        }
-
-        public static void SetFeatureFlags(CampaignState state, CampaignFeatureFlags flags)
-        {
-            if (state == null) return;
-            FlagsTable.Remove(state);
-            FlagsTable.Add(state, new BoxedFeatureFlags { value = flags });
         }
     }
 }

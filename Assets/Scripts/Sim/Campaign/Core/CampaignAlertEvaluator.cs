@@ -23,7 +23,7 @@ namespace WarGame.Campaign
         public static List<CampaignAlertItem> EvaluateAlerts(
             CampaignState state,
             CongiaWorldBlueprint world,
-            CampaignFeatureFlags? flagsOverride = null,
+            CampaignFeatureFlags flagsOverride = null,
             bool includeDismissed = false)
         {
             var results = new List<CampaignAlertItem>(16);
@@ -32,7 +32,7 @@ namespace WarGame.Campaign
             LordState player = state.GetPlayerLord();
             if (player == null) return results;
 
-            CampaignFeatureFlags flags = flagsOverride ?? CampaignAlertTracker.GetFeatureFlags(state);
+            CampaignFeatureFlags flags = flagsOverride ?? CampaignFeatureFlagsRegistry.Get(state);
             CampaignAlertStateData alertData = CampaignAlertTracker.GetOrCreate(state);
             DynastyCharacter head = state.dynasty != null ? state.dynasty.GetHouseHead(player.id) : null;
 
@@ -52,7 +52,7 @@ namespace WarGame.Campaign
             // --- Tier 3: Opportunity (Gold) ---
             if (flags.enableTournaments)
                 EvaluateTournamentAlerts(state, player, results);
-            if (flags.enableSpies)
+            if (flags.enableSpyNetworks)
                 EvaluateSpyNetworkAlerts(state, player, results);
             EvaluateManorUpgradeAlert(state, player, results);
             if (flags.enableUniversities)
@@ -75,7 +75,7 @@ namespace WarGame.Campaign
         public static int CountDismissedActive(
             CampaignState state,
             CongiaWorldBlueprint world,
-            CampaignFeatureFlags? flagsOverride = null)
+            CampaignFeatureFlags flagsOverride = null)
         {
             if (state == null) return 0;
             CampaignAlertStateData data = CampaignAlertTracker.GetOrCreate(state);

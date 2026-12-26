@@ -91,6 +91,7 @@ namespace WarGame.Campaign
 
             BuildHUD(canvasRoot);
             BuildQuickSaveModal(canvasRoot);
+            BuildCampaignPauseMenu(canvasRoot);
 
             _hudRoot.SetActive(false);
             _saveModalRoot.SetActive(false);
@@ -142,6 +143,8 @@ namespace WarGame.Campaign
             {
                 if (_saveModalRoot != null && _saveModalRoot.activeSelf)
                     _saveModalRoot.SetActive(false);
+                if (_pauseMenuRoot != null && _pauseMenuRoot.activeSelf)
+                    _pauseMenuRoot.SetActive(false);
                 _wasCampaignMap = false;
                 return;
             }
@@ -152,12 +155,7 @@ namespace WarGame.Campaign
                 RefreshNow();
             }
 
-            // Close Save Modal on Escape (unless typing in a text field or Options is open above it)
-            bool optionsOpen = _manager.OptionsUI != null && _manager.OptionsUI.IsOpen;
-            if (_saveModalRoot != null && _saveModalRoot.activeSelf && !optionsOpen && !CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
-            {
-                _saveModalRoot.SetActive(false);
-            }
+            // Escape precedence is handled centrally in CampaignManager.Update() to avoid double-triggers.
 
             // Keep speed button highlights synced even if hotkeys toggled pause/speed without advancing a day
             if (_manager.Sim != null && _manager.Sim.SpeedLevel != _lastSeenSpeedLevel)
@@ -365,7 +363,7 @@ namespace WarGame.Campaign
 
             BloodlinesUIHelper.CreateButton(bar, "MenuBtn", "Menu", 15, _bodyFont, b3, _white, false,
                 new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-94f, -21f), new Vector2(-10f, 21f),
-                () => _manager?.ReturnToMainMenu());
+                TogglePauseMenu);
         }
 
         private void BuildTopCenterBanners(Transform parent)
@@ -678,7 +676,7 @@ namespace WarGame.Campaign
 
             BloodlinesUIHelper.CreateButton(card, "OptionsBtn", "Options", 15, _bodyFont, b1, _white, false,
                 new Vector2(0.37f, 0f), new Vector2(0.60f, 0f), new Vector2(4f, 18f), new Vector2(-4f, 62f),
-                () => _manager?.OptionsUI?.Open());
+                () => OptionsMenuUI.Instance?.Open(3));
 
             BloodlinesUIHelper.CreateButton(card, "ExitMenuBtn", "Return to Main Menu", 15, _bodyFont, b3, _white, true,
                 new Vector2(0.61f, 0f), new Vector2(1f, 0f), new Vector2(6f, 18f), new Vector2(-26f, 62f),
