@@ -96,6 +96,7 @@ namespace WarGame.Campaign
                 Sim.OnEncounterTriggered -= HandleEncounterTriggered;
                 Sim.OnUrgentNotification -= HandleUrgentNotification;
                 Sim.OnPlayerDiedNatural -= HandlePlayerDiedNatural;
+                Sim.OnGrandStoryEventQueued -= HandleGrandStoryEventQueued;
             }
 
             GameSettingsStore.OnSettingsChanged -= HandleGameSettingsChanged;
@@ -153,6 +154,7 @@ namespace WarGame.Campaign
             Sim.OnEncounterTriggered += HandleEncounterTriggered;
             Sim.OnUrgentNotification += HandleUrgentNotification;
             Sim.OnPlayerDiedNatural += HandlePlayerDiedNatural;
+            Sim.OnGrandStoryEventQueued += HandleGrandStoryEventQueued;
 
             // 3. Initialize GPU WorldMapRenderer & WorldMapCameraController
             MapRenderer = gameObject.AddComponent<WorldMapRenderer>();
@@ -220,6 +222,7 @@ namespace WarGame.Campaign
             AlertsUI.Initialize(canvasRoot, theme, this);
 
             InitializeQuestUI(canvasRoot, theme);
+            InitializeGrandStoryUI(canvasRoot, theme);
 
             MarchPreviewPill = gameObject.AddComponent<WorldMapMarchPreviewPill>();
             MarchPreviewPill.Initialize(canvasRoot, theme);
@@ -229,6 +232,8 @@ namespace WarGame.Campaign
 
             TooltipUI = gameObject.AddComponent<HoverTooltipUI>();
             TooltipUI.Initialize(canvasRoot, theme);
+
+            InitializeQuickSearchUI(canvasRoot, theme);
 
             GameSettingsStore.OnSettingsChanged += HandleGameSettingsChanged;
             ApplySettingsToCampaign(GameSettingsStore.Current, refreshVisuals: false);
@@ -272,12 +277,18 @@ namespace WarGame.Campaign
             if (!isMap || Sim == null || State == null)
                 return;
 
-            // Escape precedence: InputField -> OptionsMenu -> Glossary -> AlertsDropdown -> EncounterModal -> TournamentMiniGame -> SaveModal -> PauseMenu -> Drawers -> Open PauseMenu
-            if (!CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
+            // Escape precedence: InputField/ModalEsc -> OptionsMenu -> QuickSearch -> Glossary -> AlertsDropdown -> EncounterModal -> TournamentMiniGame -> SaveModal -> PauseMenu -> Drawers -> Open PauseMenu
+            bool escConsumedThisFrame = QuickSearchOverlayUI.LastEscHandledFrame == Time.frameCount ||
+                                        SaveSlotModalUI.LastEscHandledFrame == Time.frameCount;
+            if (!escConsumedThisFrame && !CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
             {
                 if (OptionsMenuUI.IsOpen)
                 {
                     OptionsMenuUI.Instance.Close();
+                }
+                else if (QuickSearchOverlayUI.IsOpen)
+                {
+                    QuickSearchOverlayUI.Instance.Close();
                 }
                 else if (GlossaryUI != null && GlossaryUI.IsOpen)
                 {
@@ -311,6 +322,7 @@ namespace WarGame.Campaign
                          (DynastyUI != null && DynastyUI.IsOpen) ||
                          (CharacterSheet != null && CharacterSheet.IsOpen) ||
                          (QuestJournal != null && QuestJournal.IsOpen) ||
+                         (GrandStoryModal != null && GrandStoryModal.IsOpen) ||
                          (FiefPanel != null && FiefPanel.IsOpen))
                 {
                     CloseAllModals();
@@ -321,14 +333,18 @@ namespace WarGame.Campaign
                 }
             }
 
+            HandleQuickSearchHotkeyInput();
             HandleQuestHotkeyInput();
             FlushQueuedPopupsIfReady();
 
-            // Advance real-time simulation clock when not blocked by an encounter, pause menu, or options modal
+            // Advance real-time simulation clock when not blocked by an encounter, pause menu, or options/search/save modal
             float dt = Time.unscaledDeltaTime;
             bool uiBlocking = (EncounterModal != null && EncounterModal.IsOpen) ||
+                              (GrandStoryModal != null && GrandStoryModal.IsOpen) ||
                               State.hasActiveEncounter ||
                               OptionsMenuUI.IsOpen ||
+                              QuickSearchOverlayUI.IsOpen ||
+                              SaveSlotModalUI.IsOpen ||
                               (HudUI != null && HudUI.IsPauseMenuOpen);
             if (!uiBlocking)
             {
@@ -417,28 +433,27 @@ namespace WarGame.Campaign
         {
             if (SaveStore == null) return;
 
-            if (SaveStore.HasAutosave())
+            SaveSlotMetadata latest = SaveStore.GetLatestValidSave();
+            if (latest != null && LoadCampaignSlot(latest.slotId))
+                return;
+
+            List<SaveSlotMetadata> all = SaveStore.ListAllSlotMetadata();
+            for (int i = 0; i < all.Count; i++)
             {
-                if (LoadCampaignSlot(CampaignSaveStore.AutosaveSlotName))
+                if (all[i] == null || all[i].isCorrupt) continue;
+                if (LoadCampaignSlot(all[i].slotId))
                     return;
             }
 
-            List<string> slots = SaveStore.ListSlots();
-            for (int i = 0; i < slots.Count; i++)
-            {
-                if (LoadCampaignSlot(slots[i]))
-                    return;
-            }
-
-            OpenCampaignSetup(showLoadTab: true);
+            if (SaveSlotModalUI.Instance != null)
+                SaveSlotModalUI.Instance.OpenLoadMode();
+            else
+                OpenCampaignSetup(showLoadTab: true);
         }
 
         public bool HasAnySavedCampaign()
         {
-            if (SaveStore == null) return false;
-            if (SaveStore.HasAutosave()) return true;
-            List<string> slots = SaveStore.ListSlots();
-            return slots != null && slots.Count > 0;
+            return HasAnyValidSavedCampaign();
         }
 
         public void LaunchNewCampaign(

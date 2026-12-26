@@ -58,6 +58,7 @@ namespace WarGame.Campaign
             bool guidedQuestsEnabled = true)
         {
             State = CampaignWorldInitializer.CreateNewCampaign(World, kingdomId, startingFiefId, lordName, houseName, bannerHex, seed, playerCharacter);
+            CampaignRunRegistry.InitializeNew(State, houseName);
             Rng = new Random(seed ^ 0x5A3C91);
             RogueBandEngine.EnsureInitialized(State, World, null);
             _dayAccumulator = 0f;
@@ -66,6 +67,7 @@ namespace WarGame.Campaign
             CampaignIntelEngine.EnsureInitialized(State, World);
             KingdomAiDirector.EnsureInitialized(State, World, Rng);
             InitQuestsForNewCampaign(guidedQuestsEnabled);
+            InitGrandStoryForNewCampaign();
             OnStateChanged?.Invoke();
         }
 
@@ -79,6 +81,7 @@ namespace WarGame.Campaign
             CampaignIntelEngine.EnsureInitialized(State, World);
             KingdomAiDirector.EnsureInitialized(State, World, Rng);
             EnsureQuestsOnLoad();
+            EnsureGrandStoryOnLoad();
             _dayAccumulator = 0f;
             SpeedLevel = 0;
             _lastNonZeroSpeed = 1;
@@ -282,6 +285,9 @@ namespace WarGame.Campaign
 
             // 6b. Contextual Mechanics Quests
             PollQuestsDaily();
+
+            // 6c. Multi-Generational Grand Storyline (non-destructive when flag disabled)
+            TickGrandStoryDaily();
 
             // 7. Periodic Autosave (0=Off, 30=Monthly, 90=Quarterly, 360=Yearly)
             if (SaveStore != null && AutosaveIntervalDays > 0 && State.totalDays > 0 && State.totalDays % AutosaveIntervalDays == 0)

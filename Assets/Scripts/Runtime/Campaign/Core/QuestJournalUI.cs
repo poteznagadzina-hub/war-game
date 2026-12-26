@@ -82,6 +82,9 @@ namespace WarGame.Campaign
 
             ClearChildren(_listContent);
 
+            // Compact Dynasty Saga summary — strictly hidden until Gen 1 clues reveal the crisis
+            BuildDynastySagaCardIfRevealed(state);
+
             if (!enabled)
             {
                 if (_emptyText != null)
@@ -106,6 +109,56 @@ namespace WarGame.Campaign
                 QuestDefinition def = QuestCatalog.Get(list[i].questId);
                 if (def != null)
                     BuildJournalRow(def, list[i]);
+            }
+        }
+
+        private void BuildDynastySagaCardIfRevealed(CampaignState state)
+        {
+            if (state == null || _listContent == null) return;
+            if (!GrandStoryStateRegistry.TryGet(state, out GrandStoryState story) ||
+                story == null || !story.isRevealed)
+                return;
+
+            string summary = GrandStoryEngine.GetCompactSagaSummary(state);
+            if (string.IsNullOrEmpty(summary)) return;
+
+            bool hasPending = GrandStoryEngine.GetPendingCount(state) > 0;
+            GameObject cardGo = new GameObject("DynastySagaCard");
+            cardGo.transform.SetParent(_listContent, false);
+            LayoutElement le = cardGo.AddComponent<LayoutElement>();
+            le.minHeight = hasPending ? 82f : 72f;
+            le.preferredHeight = hasPending ? 88f : 78f;
+
+            Image bg = cardGo.AddComponent<Image>();
+            bg.sprite = _white;
+            bg.color = new Color(0.18f, 0.11f, 0.09f, 0.94f);
+
+            Text header = BloodlinesUIHelper.CreateText(cardGo.transform, "SagaTag", "DYNASTY SAGA", 11,
+                TextAnchor.MiddleLeft, BloodlinesUIHelper.RedHover,
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -20f), new Vector2(-140f, -4f),
+                _bodyFont, FontStyle.Bold);
+            header.raycastTarget = false;
+            FontSizeScaler.Attach(header, 11, protectOverflow: true);
+
+            Text body = BloodlinesUIHelper.CreateText(cardGo.transform, "SagaSummary", summary, 13,
+                TextAnchor.UpperLeft, BloodlinesUIHelper.MainWhite,
+                new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(14f, 6f), new Vector2(hasPending ? -150f : -14f, -22f),
+                _bodyFont, FontStyle.Normal);
+            body.raycastTarget = false;
+            FontSizeScaler.Attach(body, 13, protectOverflow: true);
+
+            if (hasPending)
+            {
+                BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
+                StyledButton revBtn = BloodlinesUIHelper.CreateButton(cardGo.transform, "ReviewSagaBtn", "Review Dispatch", 12,
+                    _bodyFont, b3, _white, true,
+                    new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-140f, -18f), new Vector2(-12f, 18f),
+                    () =>
+                    {
+                        Close();
+                        _manager?.OpenPendingGrandStory();
+                    });
+                if (revBtn.label != null) FontSizeScaler.Attach(revBtn.label, 12, protectOverflow: true);
             }
         }
 

@@ -18,6 +18,7 @@ namespace WarGame.Campaign
         FiefUnderSiege = 1,
         RulerImprisoned = 2,
         LoanDefaultRisk = 3,
+        GrandStoryPendingDecision = 4,
 
         // Action (Amber)
         UnmarriedRulerOrNoHeir = 10,
@@ -47,7 +48,9 @@ namespace WarGame.Campaign
         OpenDiplomacyTab = 9,
         OpenStatistics = 10,
         SwitchMapView = 11,
-        OpenCharacterSheet = 12
+        OpenCharacterSheet = 12,
+        OpenGrandStory = 13,
+        FocusMarketEconomy = 14
     }
 
     public enum ProgressiveTabId
@@ -63,6 +66,7 @@ namespace WarGame.Campaign
         public CampaignActionTarget target = CampaignActionTarget.None;
         public int tabIndex;
         public int entityId = -1;
+        public int goodId = -1;
         public CampaignMapView mapView = CampaignMapView.Campaign;
         public bool focusCamera;
 
@@ -111,6 +115,22 @@ namespace WarGame.Campaign
             entityId = focusFiefId
         };
 
+        public static CampaignActionRoute OpenMarketEconomy(int focusFiefId, int goodId) => new CampaignActionRoute
+        {
+            target = CampaignActionTarget.FocusMarketEconomy,
+            tabIndex = 0,
+            entityId = focusFiefId,
+            goodId = goodId,
+            mapView = CampaignMapView.Economy,
+            focusCamera = true
+        };
+
+        public static CampaignActionRoute OpenCharacterSheet(int lordId) => new CampaignActionRoute
+        {
+            target = CampaignActionTarget.OpenCharacterSheet,
+            entityId = lordId
+        };
+
         public static CampaignActionRoute OpenPolitics(int tabIndex = 0) => new CampaignActionRoute
         {
             target = CampaignActionTarget.OpenPoliticsTab,
@@ -133,6 +153,12 @@ namespace WarGame.Campaign
         public static CampaignActionRoute Statistics() => new CampaignActionRoute
         {
             target = CampaignActionTarget.OpenStatistics
+        };
+
+        public static CampaignActionRoute OpenGrandStory(int eventId = -1) => new CampaignActionRoute
+        {
+            target = CampaignActionTarget.OpenGrandStory,
+            entityId = eventId
         };
     }
 

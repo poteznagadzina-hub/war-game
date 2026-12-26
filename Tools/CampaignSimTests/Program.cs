@@ -146,6 +146,15 @@ namespace CampaignSimTests
                 // Math-Breakdown Tooltips, March Preview Calculator & Glossary Catalog
                 TooltipsAndGlossaryTests.Register(Run, () => _world);
 
+                // Multi-Generational Grand Storyline System
+                GrandStorylinesTests.Register(Run, () => _world);
+
+                // Save Slot Manager (Grouped by Dynasty + 3 Rolling Autosaves) & Spotlight Quick-Search
+                SaveSlotsAndQuickSearchTests.Register(Run, () => _world);
+
+                // In-Game Glossary / Codex Catalog (63 deep guides + 16 quick-reference terms)
+                GlossaryCatalogTests.Register(Run, () => _world);
+
                 // Autonomous Kingdom AI Director (Postures, Pacing, Economy, Coalitions, 30-Year Observer)
                 KingdomAiTests.Register(Run, () => _world);
 

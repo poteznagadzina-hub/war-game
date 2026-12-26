@@ -53,6 +53,16 @@ namespace WarGame.Campaign
                     _manager.OpenEconomyModal(route.tabIndex, route.entityId);
                     return true;
 
+                case CampaignActionTarget.FocusMarketEconomy:
+                    _manager.CloseAllModals();
+                    _manager.SetMapView(CampaignMapView.Economy);
+                    if (route.goodId > 0)
+                        _manager.SetSelectedEconomyGood(route.goodId);
+                    if (route.entityId > 0)
+                        TryFocusAndSelectFiefSafe(route.entityId, route.focusCamera);
+                    _manager.OpenEconomyModal(route.tabIndex, route.entityId);
+                    return true;
+
                 case CampaignActionTarget.OpenTreasuryTab:
                     _manager.OpenTreasuryModal(route.tabIndex);
                     return true;
@@ -83,6 +93,10 @@ namespace WarGame.Campaign
                 case CampaignActionTarget.OpenStatistics:
                     _manager.HudUI?.ShowToast("Statistics panel is not available in this build yet.", BloodlinesUIHelper.GoldAccent);
                     return false;
+
+                case CampaignActionTarget.OpenGrandStory:
+                    _manager.OpenPendingGrandStory();
+                    return true;
 
                 default:
                     return false;

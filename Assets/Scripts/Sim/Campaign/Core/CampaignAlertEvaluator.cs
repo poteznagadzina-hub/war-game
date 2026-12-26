@@ -41,6 +41,7 @@ namespace WarGame.Campaign
             EvaluateSiegeAlerts(state, world, player, results);
             EvaluateImprisonmentAlert(state, player, head, results);
             EvaluateLoanDefaultAlerts(state, player, results);
+            EvaluateGrandStoryAlerts(state, flags, results);
 
             // --- Tier 2: Action (Amber) ---
             EvaluateHeirAndMarriageAlert(state, player, head, results);
@@ -641,6 +642,38 @@ namespace WarGame.Campaign
                     });
                     break;
                 }
+            }
+        }
+
+        private static void EvaluateGrandStoryAlerts(
+            CampaignState state,
+            CampaignFeatureFlags flags,
+            List<CampaignAlertItem> outList)
+        {
+            if (state == null || outList == null || flags == null || !flags.enableGrandStorylines)
+                return;
+            if (!GrandStoryStateRegistry.TryGet(state, out GrandStoryState story) ||
+                story == null || !story.isRevealed || story.pendingEvents == null)
+                return;
+
+            for (int i = 0; i < story.pendingEvents.Count; i++)
+            {
+                GrandStoryEvent ev = story.pendingEvents[i];
+                if (ev == null) continue;
+                AlertSeverity sev = ev.IsMajor ? AlertSeverity.Urgent : AlertSeverity.Action;
+                string prefix = ev.kind == GrandStoryEventKind.SuccessionHandoff
+                    ? "Passing the Torch"
+                    : (ev.kind == GrandStoryEventKind.Finale ? "Finale" : (ev.IsMajor ? "Urgent Dispatch" : "Dispatch"));
+                outList.Add(new CampaignAlertItem
+                {
+                    severity = sev,
+                    kind = AlertKind.GrandStoryPendingDecision,
+                    title = $"{prefix}: {ev.title}",
+                    detail = ev.threadNote ?? "A decision awaits your House.",
+                    stateSignature = $"GrandStory:ev={ev.eventId}:era={ev.era}",
+                    entityId = ev.eventId,
+                    route = CampaignActionRoute.OpenGrandStory(ev.eventId)
+                });
             }
         }
 
