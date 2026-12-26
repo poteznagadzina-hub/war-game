@@ -14,9 +14,13 @@ namespace WarGame
         private static Sprite _selectionFrame;
         private static Sprite _facingChevron;
         private static Sprite _courierDiamond;
+        private static Sprite _courierDot;
+        private static Sprite _pulseRing;
         private static Sprite _arrowStreak;
         private static Sprite _circleRing;
         private static Sprite _solidDisc;
+        private static Material _solidLineMat;
+        private static Material _dashedLineMat;
         private static readonly Dictionary<UnitType, Sprite> _unitIcons = new Dictionary<UnitType, Sprite>();
         private static Font _cachedFont;
 
@@ -173,6 +177,109 @@ namespace WarGame
             tex.Apply();
             _courierDiamond = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 32f);
             return _courierDiamond;
+        }
+
+        /// <summary>
+        /// High-contrast rimmed circular dot sprite for minimalist moving couriers (no text timers).
+        /// </summary>
+        public static Sprite GetCourierDotSprite()
+        {
+            if (_courierDot != null) return _courierDot;
+            const int s = 32;
+            Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+
+            Color[] px = new Color[s * s];
+            for (int y = 0; y < s; y++)
+            {
+                float dy = ((y + 0.5f) / s - 0.5f) * 2f;
+                for (int x = 0; x < s; x++)
+                {
+                    float dx = ((x + 0.5f) / s - 0.5f) * 2f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (r <= 0.62f)
+                        px[y * s + x] = Color.white;
+                    else if (r <= 0.88f)
+                        px[y * s + x] = new Color(0.08f, 0.06f, 0.05f, 1f);
+                    else if (r <= 0.98f)
+                        px[y * s + x] = new Color(1f, 1f, 1f, 0.35f);
+                    else
+                        px[y * s + x] = Color.clear;
+                }
+            }
+
+            tex.SetPixels(px);
+            tex.Apply();
+            _courierDot = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 32f);
+            return _courierDot;
+        }
+
+        /// <summary>
+        /// Clean continuous ring sprite for subtle courier-arrival confirmation pulse.
+        /// </summary>
+        public static Sprite GetPulseRingSprite()
+        {
+            if (_pulseRing != null) return _pulseRing;
+            const int s = 64;
+            Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+
+            Color[] px = new Color[s * s];
+            for (int y = 0; y < s; y++)
+            {
+                float dy = ((y + 0.5f) / s - 0.5f) * 2f;
+                for (int x = 0; x < s; x++)
+                {
+                    float dx = ((x + 0.5f) / s - 0.5f) * 2f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float dist = Mathf.Abs(r - 0.88f);
+                    float alpha = Mathf.Clamp01(1f - dist / 0.11f);
+                    px[y * s + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            tex.SetPixels(px);
+            tex.Apply();
+            _pulseRing = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 32f);
+            return _pulseRing;
+        }
+
+        public static Material GetSolidLineMaterial()
+        {
+            if (_solidLineMat != null) return _solidLineMat;
+            Shader sh = Shader.Find("Sprites/Default");
+            _solidLineMat = new Material(sh);
+            return _solidLineMat;
+        }
+
+        /// <summary>
+        /// Repeating dashed texture material for pending courier orders and polygon area outlines.
+        /// Use with LineRenderer.textureMode = LineTextureMode.Tile.
+        /// </summary>
+        public static Material GetDashedLineMaterial()
+        {
+            if (_dashedLineMat != null) return _dashedLineMat;
+            const int w = 16;
+            const int h = 2;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Repeat;
+
+            Color[] px = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    px[y * w + x] = x < 9 ? Color.white : Color.clear;
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+
+            Shader sh = Shader.Find("Sprites/Default");
+            _dashedLineMat = new Material(sh);
+            _dashedLineMat.mainTexture = tex;
+            return _dashedLineMat;
         }
 
         public static Sprite GetArrowStreakSprite()

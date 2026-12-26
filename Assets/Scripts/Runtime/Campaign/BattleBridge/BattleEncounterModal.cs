@@ -28,6 +28,7 @@ namespace WarGame.Campaign
         private Text _terrainPreviewText;
         private Image _oddsPlayerFill;
         private Text _oddsLabelText;
+        private Text _forecastLossText;
         private Text _playerColHeader;
         private Text _enemyColHeader;
         private RectTransform _playerListContent;
@@ -35,13 +36,15 @@ namespace WarGame.Campaign
         private StyledButton _fightLiveBtn;
         private StyledButton _withdrawBtn;
 
-        // Post-Auto-Resolve Summary Card
+        // Post-Auto-Resolve / Post-Battle Summary Card
         private GameObject _resultCardObj;
         private Text _resultOutcomeText;
         private Text _resultSubtitleText;
         private Text _resultSummaryText;
         private Text _resultRewardsText;
         private Text _resultCasualtiesText;
+        private bool _resultIsPreCommitPending;
+        private bool _resultShowRetry;
 
         private bool _isOpen;
         private CampaignBattleContext _activeCtx;
@@ -83,6 +86,15 @@ namespace WarGame.Campaign
 
         public void ShowAutoResolveResult(CampaignBattleContext ctx, CampaignBattleResult result)
         {
+            ShowPostBattleResult(ctx, result, showRetryButton: false, isPreCommitPending: false);
+        }
+
+        public void ShowPostBattleResult(
+            CampaignBattleContext ctx,
+            CampaignBattleResult result,
+            bool showRetryButton,
+            bool isPreCommitPending)
+        {
             if (_modalRoot == null || result == null)
             {
                 Hide();
@@ -90,6 +102,8 @@ namespace WarGame.Campaign
             }
 
             _activeCtx = ctx ?? _activeCtx;
+            _resultShowRetry = showRetryButton;
+            _resultIsPreCommitPending = isPreCommitPending;
             _isOpen = true;
             _modalRoot.SetActive(true);
             _modalRoot.transform.SetAsLastSibling();
@@ -170,25 +184,29 @@ namespace WarGame.Campaign
                 Vector2.zero, Vector2.one, new Vector2(14f, 4f), new Vector2(-14f, -4f),
                 _bodyFont, FontStyle.Normal);
 
-            // Estimated Odds Bar
+            // Estimated Odds & Pre-Battle Forecast Bar
             GameObject oddsBox = new GameObject("OddsBox");
             oddsBox.transform.SetParent(card, false);
             RectTransform oRt = oddsBox.AddComponent<RectTransform>();
             oRt.anchorMin = new Vector2(0f, 1f);
             oRt.anchorMax = new Vector2(1f, 1f);
-            oRt.offsetMin = new Vector2(24f, -210f);
-            oRt.offsetMax = new Vector2(-24f, -166f);
+            oRt.offsetMin = new Vector2(24f, -220f);
+            oRt.offsetMax = new Vector2(-24f, -162f);
 
-            _oddsLabelText = BloodlinesUIHelper.CreateText(oRt, "OddsLabel", "Estimated Balance of Power", 13,
+            _oddsLabelText = BloodlinesUIHelper.CreateText(oRt, "OddsLabel", "Win Odds: Even (50%)   •   Est. Losses: 25%–35%", 13,
                 TextAnchor.MiddleCenter, BloodlinesUIHelper.GoldAccent,
-                new Vector2(0f, 0.52f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
+                new Vector2(0f, 0.56f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
                 _bodyFont, FontStyle.Bold);
+            _oddsLabelText.resizeTextForBestFit = true;
+            _oddsLabelText.resizeTextMinSize = 10;
+            _oddsLabelText.resizeTextMaxSize = 13;
+            FontSizeScaler.Attach(_oddsLabelText, 13);
 
             GameObject barBg = new GameObject("OddsBarBg");
             barBg.transform.SetParent(oRt, false);
             RectTransform bBgRt = barBg.AddComponent<RectTransform>();
-            bBgRt.anchorMin = new Vector2(0f, 0.06f);
-            bBgRt.anchorMax = new Vector2(1f, 0.48f);
+            bBgRt.anchorMin = new Vector2(0f, 0.14f);
+            bBgRt.anchorMax = new Vector2(1f, 0.52f);
             bBgRt.offsetMin = Vector2.zero;
             bBgRt.offsetMax = Vector2.zero;
             Image enemyBg = barBg.AddComponent<Image>();
@@ -222,9 +240,19 @@ namespace WarGame.Campaign
             mImg.sprite = _white;
             mImg.color = BloodlinesUIHelper.GoldAccent;
 
+            _forecastLossText = BloodlinesUIHelper.CreateText(bBgRt, "StrengthOverlay", "", 12,
+                TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
+                Vector2.zero, Vector2.one, new Vector2(8f, 0f), new Vector2(-8f, 0f),
+                _bodyFont, FontStyle.Bold);
+            _forecastLossText.raycastTarget = false;
+            _forecastLossText.resizeTextForBestFit = true;
+            _forecastLossText.resizeTextMinSize = 10;
+            _forecastLossText.resizeTextMaxSize = 12;
+            FontSizeScaler.Attach(_forecastLossText, 12);
+
             // Left Column — Player Warhost
             RectTransform leftCol = BloodlinesUIHelper.CreatePanel(card, "PlayerForceCol", _theme, _white,
-                new Vector2(0f, 0f), new Vector2(0.49f, 1f), new Vector2(24f, 94f), new Vector2(-6f, -218f),
+                new Vector2(0f, 0f), new Vector2(0.49f, 1f), new Vector2(24f, 94f), new Vector2(-6f, -226f),
                 useMainMenuFrame: false);
 
             RectTransform pHdr = BloodlinesUIHelper.CreateNoticeHeader(leftCol, "PlayerHdr", "Your Warhost",
@@ -238,7 +266,7 @@ namespace WarGame.Campaign
 
             // Right Column — Enemy Force / Garrison
             RectTransform rightCol = BloodlinesUIHelper.CreatePanel(card, "EnemyForceCol", _theme, _white,
-                new Vector2(0.51f, 0f), new Vector2(1f, 1f), new Vector2(6f, 94f), new Vector2(-24f, -218f),
+                new Vector2(0.51f, 0f), new Vector2(1f, 1f), new Vector2(6f, 94f), new Vector2(-24f, -226f),
                 useMainMenuFrame: false);
 
             RectTransform eHdr = BloodlinesUIHelper.CreateNoticeHeader(rightCol, "EnemyHdr", "Opposing Host",
@@ -291,11 +319,13 @@ namespace WarGame.Campaign
                 TextAnchor.MiddleCenter, BloodlinesUIHelper.GoldAccent,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -74f), new Vector2(-24f, -12f),
                 _displayFont, FontStyle.Normal);
+            FontSizeScaler.Attach(_resultOutcomeText, 44);
 
             _resultSubtitleText = BloodlinesUIHelper.CreateText(card, "OutcomeSub", "", 16,
                 TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -104f), new Vector2(-24f, -74f),
                 _bodyFont, FontStyle.Bold);
+            FontSizeScaler.Attach(_resultSubtitleText, 16);
 
             // Summary Narrative Box
             RectTransform sumBox = BloodlinesUIHelper.CreatePanel(card, "SummaryBox", _theme, _white,
@@ -305,6 +335,7 @@ namespace WarGame.Campaign
                 TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
                 Vector2.zero, Vector2.one, new Vector2(14f, 8f), new Vector2(-14f, -8f),
                 _bodyFont, FontStyle.Normal);
+            FontSizeScaler.Attach(_resultSummaryText, 14);
 
             // Spoils & Rewards Box
             RectTransform rewBox = BloodlinesUIHelper.CreatePanel(card, "RewardsBox", _theme, _white,
@@ -318,6 +349,7 @@ namespace WarGame.Campaign
                 BloodlinesUIHelper.MainWhite,
                 new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(14f, 8f), new Vector2(-14f, -28f),
                 _bodyFont, FontStyle.Normal);
+            FontSizeScaler.Attach(_resultRewardsText, 14);
 
             // Casualties Breakdown Box
             RectTransform casBox = BloodlinesUIHelper.CreatePanel(card, "CasualtiesBox", _theme, _white,
@@ -331,11 +363,19 @@ namespace WarGame.Campaign
                 BloodlinesUIHelper.MainWhite,
                 new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(14f, 8f), new Vector2(-14f, -28f),
                 _bodyFont, FontStyle.Normal);
+            FontSizeScaler.Attach(_resultCasualtiesText, 13);
 
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
-            _resultContinueBtn = BloodlinesUIHelper.CreateButton(card, "ContinueBtn", "Continue", 24, _displayFont, b3, _white, true,
-                new Vector2(0.28f, 0f), new Vector2(0.72f, 0f), new Vector2(0f, 22f), new Vector2(0f, 74f),
-                Hide);
+            _resultContinueBtn = BloodlinesUIHelper.CreateButton(card, "ContinueBtn", "Continue", 22, _displayFont, b3, _white, true,
+                new Vector2(0.24f, 0f), new Vector2(0.76f, 0f), new Vector2(0f, 22f), new Vector2(0f, 74f),
+                () =>
+                {
+                    if (_resultIsPreCommitPending)
+                        _manager?.CommitPendingBattleResult();
+                    else
+                        Hide();
+                });
+            FontSizeScaler.Attach(_resultContinueBtn.label, 22);
 
             BuildRogueResultExtras(card);
             _resultCardObj.SetActive(false);
@@ -373,25 +413,18 @@ namespace WarGame.Campaign
                 $"Sea <color=#7EC4F2>{seaStr}</color>   |   " +
                 $"Roads <color=#E8C257>{Mathf.RoundToInt(cfg.roadDensity * 100f)}%</color>{fortPart}";
 
-            // Estimated Odds Calculation (mirrors CampaignBattleBridge power math)
+            // Honest Pre-Battle Forecast (shared pure-Sim math with AutoResolve)
             SkillTreeStore skills = BattleManager.Instance != null ? BattleManager.Instance.Skills : null;
-            float pPower = EstimatePower(ctx.playerPreset, ctx.playerSquadHpRatios, ctx.playerCommanderHpRatio, cfg);
-            float ePower = EstimatePower(ctx.enemyPreset, ctx.enemySquadHpRatios, ctx.enemyCommanderHpRatio, cfg);
+            BattleForecast forecast = BattleForecastEstimator.Estimate(ctx, skills);
 
-            float skillBonus = EstimateSkillBonus(skills);
-            pPower *= (1f + skillBonus);
-
-            float fortBonus = Mathf.Clamp(ctx.defenderFortificationBonus, 0f, 0.35f);
-            if (ctx.playerIsAttacker) ePower *= (1f + fortBonus);
-            else pPower *= (1f + fortBonus);
-
-            float pShare = Mathf.Clamp01(pPower / Mathf.Max(1f, pPower + ePower));
-            _oddsPlayerFill.fillAmount = pShare;
-            string verdict = pShare >= 0.62f ? "<color=#78D872>Favorable</color>"
-                : (pShare >= 0.44f ? "<color=#E8C257>Contested</color>" : "<color=#F05A4A>Dangerous</color>");
+            _oddsPlayerFill.fillAmount = forecast.playerShare;
             _oddsLabelText.text =
-                $"Estimated Odds: <b>{Mathf.RoundToInt(pShare * 100f)}%</b> ({verdict})   —   " +
-                $"Your Power {Mathf.RoundToInt(pPower):N0} vs Enemy {Mathf.RoundToInt(ePower):N0}";
+                $"Win Odds: <color={forecast.BandColorHex}><b>{forecast.BandLabel}</b></color> ({Mathf.RoundToInt(forecast.playerShare * 100f)}%)   •   {forecast.LossRangeText}";
+            if (_forecastLossText != null)
+            {
+                _forecastLossText.text =
+                    $"Your Power: {Mathf.RoundToInt(forecast.playerPower):N0}   vs   Enemy Power: {Mathf.RoundToInt(forecast.enemyPower):N0}";
+            }
 
             // Side-by-side Force Breakdown
             int pCount = ctx.playerPreset != null && ctx.playerPreset.squads != null ? ctx.playerPreset.squads.Count : 0;
@@ -548,6 +581,7 @@ namespace WarGame.Campaign
                     ? "<b>Outcome:</b> <color=#78D872>Victory by First Blood!</color>  |  <b>Rival Suitor:</b> Forced to withdraw &amp; wounded (25d)"
                     : "<b>Outcome:</b> <color=#F05A4A>Yielded at First Blood</color>  |  <b>Status:</b> Wounded (25d, strictly non-lethal)";
                 _resultCasualtiesText.text = "<b>Duel Consequences:</b> No warhost casualties, no fief transfers, no captures. A lasting <b>Rival</b> bond has been forged between the duelists.";
+                LayoutResultFooterButtons(showHire: false, _resultShowRetry);
                 return;
             }
 
@@ -673,57 +707,6 @@ namespace WarGame.Campaign
         // =========================================================================
         // HELPERS
         // =========================================================================
-
-        private static float EstimatePower(ArmyPreset preset, List<float> hpRatios, float cmdHp, MapGenerationConfig terrain)
-        {
-            if (preset == null) return 50f;
-            float total = 0f;
-            float forest = terrain != null ? terrain.forestDensity : 0.2f;
-            float hills = terrain != null ? terrain.hillIntensity : 0.3f;
-
-            if (preset.commander != null)
-            {
-                ComputedSquadStats cs = EquipmentDatabase.ComputeStats(preset.commander);
-                total += (70f + cs.maxHP * 0.45f + cs.baseStrength * 2.8f + cs.armor * 0.65f + cs.goldCost * 0.35f) * Mathf.Clamp(cmdHp, 0.1f, 1f);
-            }
-
-            if (preset.squads != null)
-            {
-                for (int i = 0; i < preset.squads.Count; i++)
-                {
-                    SquadLoadout sl = preset.squads[i];
-                    if (sl == null) continue;
-                    float ratio = (hpRatios != null && i < hpRatios.Count) ? Mathf.Clamp01(hpRatios[i]) : 1f;
-                    if (ratio <= 0.01f) continue;
-
-                    ComputedSquadStats st = EquipmentDatabase.ComputeStats(sl);
-                    float sq = st.maxHP * 0.55f + st.baseStrength * 3.4f + st.meleeStrength * 1.15f +
-                               st.armor * 0.75f + (st.shieldBlockMelee + st.shieldBlockRanged) * 32f +
-                               st.armorPiercing * 26f + st.goldCost * 0.45f;
-
-                    if (st.isMounted)
-                    {
-                        if (forest >= 0.36f) sq *= 0.84f;
-                        else if (forest <= 0.16f && hills <= 0.35f) sq *= 1.14f;
-                    }
-                    else if (sl.unitType == UnitType.Archers && hills >= 0.48f) sq *= 1.12f;
-                    else if (sl.unitType == UnitType.Infantry && forest >= 0.36f) sq *= 1.05f;
-
-                    total += sq * (0.25f + 0.75f * ratio);
-                }
-            }
-            return Mathf.Max(40f, total);
-        }
-
-        private static float EstimateSkillBonus(SkillTreeStore skills)
-        {
-            if (skills == null) return 0f;
-            float aura = (skills.GetAuraStrengthMultiplier() - 1f) * 0.65f;
-            float disc = (1f - skills.GetOrgDamageMultiplier()) * 0.35f;
-            float tac = (skills.HasCustomPathDrawing ? 0.03f : 0f) + skills.GetMaxSplitGeneration() * 0.03f;
-            float vis = (skills.GetVisionRangeMultiplier() - 1f) * 0.08f;
-            return Mathf.Clamp(aura + disc + tac + vis, 0f, 0.40f);
-        }
 
         private static int CountSurviving(List<float> ratios)
         {

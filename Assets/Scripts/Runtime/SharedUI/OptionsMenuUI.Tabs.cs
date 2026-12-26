@@ -35,6 +35,7 @@ namespace WarGame
         // Tab 4 — Gameplay & Campaign Module Toggles
         private Dropdown _autosaveDropdown;
         private StyledButton _pausePopupsBtn;
+        private StyledButton _autoPauseBattleBtn;
         private StyledButton _guidedQuestsBtn;
         private StyledButton _unlockAllTabsBtn;
         private StyledButton _fogToggleBtn;
@@ -269,6 +270,15 @@ namespace WarGame
                     SyncControlsFromSettings(GameSettingsStore.Current);
                 });
 
+            _autoPauseBattleBtn = AddToggleRow(root.transform, "AutoPauseBattleRow", "Auto-Pause on Battle Start",
+                "Start every live tactical battle paused to inspect terrain and issue opening orders.", () =>
+                {
+                    if (_syncingUI) return;
+                    GameSettingsStore.Current.autoPauseBattleStart = !GameSettingsStore.Current.autoPauseBattleStart;
+                    GameSettingsStore.NotifyChanged(saveToDisk: true, applyDisplay: false);
+                    SyncControlsFromSettings(GameSettingsStore.Current);
+                });
+
             _guidedQuestsBtn = AddToggleRow(root.transform, "GuidedQuestsRow", "Guided Quests",
                 "Show quest guidance (hook ready for QuestEngine / QuestTrackerHUD).", () =>
                 {
@@ -383,6 +393,7 @@ namespace WarGame
             // Tab 4 — Gameplay
             if (_autosaveDropdown != null) _autosaveDropdown.SetValueWithoutNotify(Mathf.Clamp((int)s.autosaveInterval, 0, 3));
             SetToggleButtonState(_pausePopupsBtn, s.pauseOnMajorPopups);
+            SetToggleButtonState(_autoPauseBattleBtn, s.autoPauseBattleStart);
             SetToggleButtonState(_guidedQuestsBtn, s.guidedQuestsEnabled);
             SetToggleButtonState(_unlockAllTabsBtn, s.unlockAllTabsFromDayOne);
             SetToggleButtonState(_fogToggleBtn, s.enableFogOfWar);

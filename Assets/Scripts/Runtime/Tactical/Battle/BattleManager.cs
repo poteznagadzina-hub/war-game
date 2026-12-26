@@ -30,11 +30,13 @@ namespace WarGame
         public float BattleTime { get; private set; }
         public float TimeScale { get; set; } = 1f;
         public bool IsPaused { get; set; }
+        public bool ShowAutoPauseBanner { get; private set; }
         public bool RevealAll { get; set; }
         public int LastBattlePointsAwarded { get; private set; }
 
         public Campaign.CampaignBattleContext ActiveCampaignBattle { get; private set; }
         public bool IsCampaignBattle => ActiveCampaignBattle != null;
+        public bool CanRetryActiveBattle => IsCampaignBattle && _campaignRetryEligible && _onCampaignBattleRetry != null;
 
         public readonly List<Squad> Squads = new List<Squad>();
         public readonly List<DispatchMessage> DispatchLog = new List<DispatchMessage>();
@@ -56,6 +58,8 @@ namespace WarGame
         private bool _battleOutcomeRewarded;
         private BattlePhase _skillTreeReturnPhase = BattlePhase.MainMenu;
         private System.Action<Campaign.CampaignBattleResult> _onCampaignBattleFinished;
+        private bool _campaignRetryEligible;
+        private System.Action _onCampaignBattleRetry;
         private readonly Dictionary<int, int> _campaignPlayerSlotBySquadId = new Dictionary<int, int>();
         private readonly Dictionary<int, int> _campaignEnemySlotBySquadId = new Dictionary<int, int>();
         private int _campaignPlayerCommanderId = -1;
@@ -100,6 +104,9 @@ namespace WarGame
         {
             ActiveCampaignBattle = null;
             _onCampaignBattleFinished = null;
+            _campaignRetryEligible = false;
+            _onCampaignBattleRetry = null;
+            ShowAutoPauseBanner = false;
             _campaignPlayerSlotBySquadId.Clear();
             _campaignEnemySlotBySquadId.Clear();
             _campaignPlayerCommanderId = -1;
@@ -127,6 +134,9 @@ namespace WarGame
 
             ActiveCampaignBattle = null;
             _onCampaignBattleFinished = null;
+            _campaignRetryEligible = false;
+            _onCampaignBattleRetry = null;
+            ShowAutoPauseBanner = false;
             _campaignPlayerSlotBySquadId.Clear();
             _campaignEnemySlotBySquadId.Clear();
             _campaignPlayerCommanderId = -1;
@@ -191,6 +201,9 @@ namespace WarGame
         {
             ActiveCampaignBattle = null;
             _onCampaignBattleFinished = null;
+            _campaignRetryEligible = false;
+            _onCampaignBattleRetry = null;
+            ShowAutoPauseBanner = false;
             _campaignPlayerSlotBySquadId.Clear();
             _campaignEnemySlotBySquadId.Clear();
             _campaignPlayerCommanderId = -1;
@@ -241,14 +254,34 @@ namespace WarGame
             FogRenderer?.RefreshNow();
         }
 
+        public void RetryActiveCampaignBattle()
+        {
+            if (!CanRetryActiveBattle) return;
+            System.Action retry = _onCampaignBattleRetry;
+            retry?.Invoke();
+        }
+
+        public void AwardDeferredCampaignSkillPoints(bool playerWon)
+        {
+            if (Skills != null)
+            {
+                Skills.AwardBattleOutcome(playerWon);
+            }
+        }
+
         public void StartCampaignBattle(
             Campaign.CampaignBattleContext ctx,
-            System.Action<Campaign.CampaignBattleResult> onFinished)
+            System.Action<Campaign.CampaignBattleResult> onFinished,
+            bool retryEligible = false,
+            System.Action onRetry = null)
         {
             if (ctx == null) return;
 
             ActiveCampaignBattle = ctx;
             _onCampaignBattleFinished = onFinished;
+            _campaignRetryEligible = retryEligible;
+            _onCampaignBattleRetry = onRetry;
+            ShowAutoPauseBanner = false;
             _campaignPlayerSlotBySquadId.Clear();
             _campaignEnemySlotBySquadId.Clear();
             _campaignPlayerCommanderId = -1;
@@ -457,6 +490,9 @@ namespace WarGame
 
             ActiveCampaignBattle = null;
             _onCampaignBattleFinished = null;
+            _campaignRetryEligible = false;
+            _onCampaignBattleRetry = null;
+            ShowAutoPauseBanner = false;
             _campaignPlayerSlotBySquadId.Clear();
             _campaignEnemySlotBySquadId.Clear();
             _campaignPlayerCommanderId = -1;

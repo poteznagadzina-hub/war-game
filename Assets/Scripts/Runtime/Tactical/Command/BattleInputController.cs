@@ -141,7 +141,7 @@ namespace WarGame
 
             if (Input.GetKeyDown(KeyCode.Space) && mgr.Phase == BattlePhase.Battle)
             {
-                mgr.IsPaused = !mgr.IsPaused;
+                mgr.ToggleBattlePause();
             }
             if (Input.GetKeyDown(KeyCode.Alpha1)) { ActiveStance = OrderStance.Hold; ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; }
             if (Input.GetKeyDown(KeyCode.Alpha2)) { ActiveStance = OrderStance.Advance; ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; }
