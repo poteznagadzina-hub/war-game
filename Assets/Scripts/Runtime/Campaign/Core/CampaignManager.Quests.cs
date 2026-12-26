@@ -38,7 +38,7 @@ namespace WarGame.Campaign
 
         private void HandleQuestHotkeyInput()
         {
-            if (CampaignInputGuard.IsTypingInInputField()) return;
+            if (CampaignInputGuard.IsHotkeyBlocked()) return;
             if (EncounterModal != null && EncounterModal.IsOpen) return;
             if (TournamentMiniGame != null && TournamentMiniGame.IsOpen) return;
 

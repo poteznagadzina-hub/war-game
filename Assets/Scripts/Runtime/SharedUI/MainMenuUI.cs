@@ -83,12 +83,29 @@ namespace WarGame
             _lastPhase = mgr.Phase;
         }
 
+        private void OnEnable()
+        {
+            SaveSlotModalUI.OnSavesChanged += RefreshMainMenuCampaignButtons;
+        }
+
+        private void OnDisable()
+        {
+            SaveSlotModalUI.OnSavesChanged -= RefreshMainMenuCampaignButtons;
+        }
+
         private void RefreshMainMenuCampaignButtons()
         {
             if (_continueCampaignBtn.button == null) return;
             Campaign.CampaignManager cm = Campaign.CampaignManager.Instance;
-            bool hasSave = cm != null && cm.HasAnySavedCampaign();
-            _continueCampaignBtn.button.gameObject.SetActive(hasSave);
+            bool hasValidSave = cm != null && cm.HasAnyValidSavedCampaign();
+            _continueCampaignBtn.button.gameObject.SetActive(true);
+            _continueCampaignBtn.button.interactable = hasValidSave;
+            if (_continueCampaignBtn.label != null)
+            {
+                _continueCampaignBtn.label.color = hasValidSave
+                    ? BloodlinesUIHelper.MainWhite
+                    : BloodlinesUIHelper.MutedGrey;
+            }
         }
 
         private void BuildMainMenu(Transform root)
@@ -110,10 +127,10 @@ namespace WarGame
                 new Vector2(-330f, -350f), new Vector2(330f, 350f), useMainMenuFrame: true, redOutline: true);
 
             BloodlinesUIHelper.CreateText(card, "Title", "Oakhaven Kriegsspiel", 48, TextAnchor.MiddleCenter, BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 0.81f), new Vector2(1f, 0.96f), Vector2.zero, Vector2.zero, _displayFont, FontStyle.Normal);
+                new Vector2(0f, 0.81f), new Vector2(1f, 0.96f), Vector2.zero, Vector2.zero, _displayFont, FontStyle.Normal, protectOverflow: true);
 
             BloodlinesUIHelper.CreateText(card, "Subtitle", "Medieval Command, Couriers & Tactical Battle Simulator", 17, TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
-                new Vector2(0.06f, 0.73f), new Vector2(0.94f, 0.82f), Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Normal);
+                new Vector2(0.06f, 0.73f), new Vector2(0.94f, 0.82f), Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Normal, protectOverflow: true);
 
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
@@ -121,41 +138,47 @@ namespace WarGame
             GameObject btnStackGo = new GameObject("MainMenuButtons");
             btnStackGo.transform.SetParent(card, false);
             RectTransform stackRt = btnStackGo.AddComponent<RectTransform>();
-            stackRt.anchorMin = new Vector2(0.13f, 0.08f);
-            stackRt.anchorMax = new Vector2(0.87f, 0.69f);
+            stackRt.anchorMin = new Vector2(0.13f, 0.07f);
+            stackRt.anchorMax = new Vector2(0.87f, 0.71f);
             stackRt.offsetMin = Vector2.zero;
             stackRt.offsetMax = Vector2.zero;
 
             VerticalLayoutGroup vlg = btnStackGo.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 14f;
+            vlg.spacing = 10f;
             vlg.childAlignment = TextAnchor.MiddleCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
 
-            StyledButton worldCampaignBtn = BloodlinesUIHelper.CreateButton(stackRt, "WorldCampaignBtn", "World Campaign (Congia)", 25, _displayFont, b3, _white, true,
+            StyledButton worldCampaignBtn = BloodlinesUIHelper.CreateButton(stackRt, "WorldCampaignBtn", "World Campaign (Congia)", 24, _displayFont, b3, _white, true,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => Campaign.CampaignManager.Instance?.OpenCampaignSetup(false));
-            AddMenuButtonHeight(worldCampaignBtn, 66f);
+            AddMenuButtonHeight(worldCampaignBtn, 56f);
 
-            _continueCampaignBtn = BloodlinesUIHelper.CreateButton(stackRt, "ContinueCampaignBtn", "Continue Campaign", 23, _displayFont, b1, _white, false,
+            _continueCampaignBtn = BloodlinesUIHelper.CreateButton(stackRt, "ContinueCampaignBtn", "Continue Campaign", 22, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => Campaign.CampaignManager.Instance?.ContinueLatestCampaign());
-            AddMenuButtonHeight(_continueCampaignBtn, 58f);
-            _continueCampaignBtn.button.gameObject.SetActive(false);
+            AddMenuButtonHeight(_continueCampaignBtn, 48f);
+            if (_continueCampaignBtn.button != null)
+                _continueCampaignBtn.button.interactable = false;
 
-            StyledButton customBattleBtn = BloodlinesUIHelper.CreateButton(stackRt, "PlayCustomBtn", "Play Custom Battle", 23, _displayFont, b1, _white, false,
+            StyledButton loadGameBtn = BloodlinesUIHelper.CreateButton(stackRt, "LoadGameBtn", "Load Game", 21, _displayFont, b1, _white, false,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+                () => SaveSlotModalUI.Instance?.OpenLoadMode());
+            AddMenuButtonHeight(loadGameBtn, 46f);
+
+            StyledButton customBattleBtn = BloodlinesUIHelper.CreateButton(stackRt, "PlayCustomBtn", "Play Custom Battle", 21, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.OpenPresetSelect());
-            AddMenuButtonHeight(customBattleBtn, 58f);
+            AddMenuButtonHeight(customBattleBtn, 46f);
 
-            StyledButton armyCreatorBtn = BloodlinesUIHelper.CreateButton(stackRt, "ArmyCreatorBtn", "Army Creator", 21, _displayFont, b1, _white, false,
+            StyledButton armyCreatorBtn = BloodlinesUIHelper.CreateButton(stackRt, "ArmyCreatorBtn", "Army Creator", 20, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.OpenArmyCreator(null));
-            AddMenuButtonHeight(armyCreatorBtn, 56f);
+            AddMenuButtonHeight(armyCreatorBtn, 44f);
 
-            StyledButton optionsBtn = BloodlinesUIHelper.CreateButton(stackRt, "OptionsBtn", "Options", 21, _displayFont, b1, _white, false,
+            StyledButton optionsBtn = BloodlinesUIHelper.CreateButton(stackRt, "OptionsBtn", "Options", 20, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () =>
                 {
@@ -164,9 +187,9 @@ namespace WarGame
                     else
                         _hud?.ToggleAudioSettings();
                 });
-            AddMenuButtonHeight(optionsBtn, 54f);
+            AddMenuButtonHeight(optionsBtn, 42f);
 
-            StyledButton exitBtn = BloodlinesUIHelper.CreateButton(stackRt, "ExitBtn", "Exit", 19, _displayFont, b1, _white, false,
+            StyledButton exitBtn = BloodlinesUIHelper.CreateButton(stackRt, "ExitBtn", "Exit", 18, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () =>
                 {
@@ -176,7 +199,7 @@ namespace WarGame
                     Application.Quit();
 #endif
                 });
-            AddMenuButtonHeight(exitBtn, 50f);
+            AddMenuButtonHeight(exitBtn, 40f);
         }
 
         private static void AddMenuButtonHeight(StyledButton btn, float height)

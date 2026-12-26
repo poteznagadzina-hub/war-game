@@ -58,6 +58,7 @@ namespace WarGame.Campaign
             bool guidedQuestsEnabled = true)
         {
             State = CampaignWorldInitializer.CreateNewCampaign(World, kingdomId, startingFiefId, lordName, houseName, bannerHex, seed, playerCharacter);
+            CampaignRunRegistry.InitializeNew(State, houseName);
             Rng = new Random(seed ^ 0x5A3C91);
             RogueBandEngine.EnsureInitialized(State, World, null);
             _dayAccumulator = 0f;

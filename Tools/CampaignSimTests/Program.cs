@@ -149,6 +149,9 @@ namespace CampaignSimTests
                 // Multi-Generational Grand Storyline System
                 GrandStorylinesTests.Register(Run, () => _world);
 
+                // Save Slot Manager (Grouped by Dynasty + 3 Rolling Autosaves) & Spotlight Quick-Search
+                SaveSlotsAndQuickSearchTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

@@ -49,7 +49,8 @@ namespace WarGame.Campaign
         OpenStatistics = 10,
         SwitchMapView = 11,
         OpenCharacterSheet = 12,
-        OpenGrandStory = 13
+        OpenGrandStory = 13,
+        FocusMarketEconomy = 14
     }
 
     public enum ProgressiveTabId
@@ -65,6 +66,7 @@ namespace WarGame.Campaign
         public CampaignActionTarget target = CampaignActionTarget.None;
         public int tabIndex;
         public int entityId = -1;
+        public int goodId = -1;
         public CampaignMapView mapView = CampaignMapView.Campaign;
         public bool focusCamera;
 
@@ -111,6 +113,22 @@ namespace WarGame.Campaign
             target = CampaignActionTarget.OpenEconomyTab,
             tabIndex = tabIndex,
             entityId = focusFiefId
+        };
+
+        public static CampaignActionRoute OpenMarketEconomy(int focusFiefId, int goodId) => new CampaignActionRoute
+        {
+            target = CampaignActionTarget.FocusMarketEconomy,
+            tabIndex = 0,
+            entityId = focusFiefId,
+            goodId = goodId,
+            mapView = CampaignMapView.Economy,
+            focusCamera = true
+        };
+
+        public static CampaignActionRoute OpenCharacterSheet(int lordId) => new CampaignActionRoute
+        {
+            target = CampaignActionTarget.OpenCharacterSheet,
+            entityId = lordId
         };
 
         public static CampaignActionRoute OpenPolitics(int tabIndex = 0) => new CampaignActionRoute

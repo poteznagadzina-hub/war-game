@@ -89,29 +89,10 @@ namespace WarGame.Campaign
         public bool SaveSlot(string slotName, CampaignState state)
         {
             if (state == null) return false;
-            try
-            {
-                if (!Directory.Exists(SaveDirectory))
-                    Directory.CreateDirectory(SaveDirectory);
-
-                string safeSlot = SanitizeSlotName(slotName);
-                if (string.IsNullOrEmpty(state.saveName))
-                    state.saveName = safeSlot;
-
-                string path = Path.Combine(SaveDirectory, safeSlot + FileExtension);
-                string tempPath = path + ".tmp";
-                string json = SerializeToJson(state, true);
-
-                File.WriteAllText(tempPath, json, Encoding.UTF8);
-                if (File.Exists(path))
-                    File.Delete(path);
-                File.Move(tempPath, path);
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
+            string safeSlot = SanitizeSlotName(slotName);
+            string display = !string.IsNullOrWhiteSpace(state.saveName) ? state.saveName.Trim() : safeSlot;
+            bool isAuto = string.Equals(safeSlot, AutosaveSlotName, StringComparison.OrdinalIgnoreCase);
+            return SaveSlotInternal(safeSlot, display, state, isAutosave: isAuto, autosaveSlotIndex: 0);
         }
 
         public CampaignState LoadSlot(string slotName)
@@ -121,6 +102,7 @@ namespace WarGame.Campaign
                 string path = GetSlotFilePath(slotName);
                 if (!File.Exists(path)) return null;
                 string json = File.ReadAllText(path, Encoding.UTF8);
+                if (!ValidateJsonSyntax(json)) return null;
                 CampaignState state = DeserializeFromJson(json);
                 if (state != null)
                 {
@@ -150,7 +132,10 @@ namespace WarGame.Campaign
                 Array.Sort(files, (a, b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
                 for (int i = 0; i < files.Length; i++)
                 {
-                    string name = Path.GetFileNameWithoutExtension(files[i].Name);
+                    string fileName = files[i].Name;
+                    if (fileName.EndsWith(MetaFileExtension, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    string name = Path.GetFileNameWithoutExtension(fileName);
                     if (!string.IsNullOrEmpty(name))
                         result.Add(name);
                 }
@@ -164,36 +149,12 @@ namespace WarGame.Campaign
 
         public List<CampaignSaveSlotMeta> ListSlotMetadata()
         {
-            var metas = new List<CampaignSaveSlotMeta>();
-            List<string> slots = ListSlots();
-            for (int i = 0; i < slots.Count; i++)
+            List<SaveSlotMetadata> all = ListAllSlotMetadata();
+            var metas = new List<CampaignSaveSlotMeta>(all.Count);
+            for (int i = 0; i < all.Count; i++)
             {
-                string slot = slots[i];
-                string path = GetSlotFilePath(slot);
-                var meta = new CampaignSaveSlotMeta
-                {
-                    slotName = slot,
-                    saveName = slot,
-                    dateString = string.Empty,
-                    playerName = string.Empty,
-                    kingdomName = string.Empty,
-                    lastWriteUtc = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue
-                };
-
-                CampaignState st = LoadSlot(slot);
-                if (st != null)
-                {
-                    meta.saveName = string.IsNullOrEmpty(st.saveName) ? slot : st.saveName;
-                    meta.dateString = st.GetDateString();
-                    LordState player = st.GetPlayerLord();
-                    if (player != null)
-                    {
-                        meta.playerName = player.name;
-                        KingdomState k = st.GetKingdom(player.kingdomId);
-                        if (k != null) meta.kingdomName = k.name;
-                    }
-                }
-                metas.Add(meta);
+                if (all[i] != null)
+                    metas.Add(all[i].ToLegacyMeta());
             }
             return metas;
         }
@@ -203,9 +164,18 @@ namespace WarGame.Campaign
             try
             {
                 string path = GetSlotFilePath(slotName);
-                if (!File.Exists(path)) return false;
-                File.Delete(path);
-                return true;
+                string metaPath = GetMetaFilePath(slotName);
+                bool deleted = false;
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                    deleted = true;
+                }
+                if (File.Exists(metaPath))
+                {
+                    File.Delete(metaPath);
+                }
+                return deleted;
             }
             catch
             {
@@ -213,11 +183,11 @@ namespace WarGame.Campaign
             }
         }
 
-        public bool HasAutosave() => SlotExists(AutosaveSlotName);
+        public bool HasAutosave() => HasAnyAutosave();
 
-        public bool SaveAutosave(CampaignState state) => SaveSlot(AutosaveSlotName, state);
+        public bool SaveAutosave(CampaignState state) => SaveRollingAutosave(state, out _);
 
-        public CampaignState LoadAutosave() => LoadSlot(AutosaveSlotName);
+        public CampaignState LoadAutosave() => LoadLatestAutosaveInternal();
 
         public static string SerializeToJson(CampaignState state, bool prettyPrint = true)
         {
@@ -229,7 +199,8 @@ namespace WarGame.Campaign
             string withQuests = InjectQuestsJson(withStats, state, prettyPrint);
             string withFlags = InjectFeatureFlagsJson(withQuests, state, prettyPrint);
             string withAlerts = InjectAlertsJson(withFlags, state, prettyPrint);
-            return InjectGrandStoryJson(withAlerts, state, prettyPrint);
+            string withGrandStory = InjectGrandStoryJson(withAlerts, state, prettyPrint);
+            return InjectCampaignRunJson(withGrandStory, state, prettyPrint);
         }
 
         public static CampaignState DeserializeFromJson(string json)
@@ -248,6 +219,7 @@ namespace WarGame.Campaign
                 RestoreFeatureFlagsJson(json, state);
                 RestoreAlertsJson(json, state);
                 RestoreGrandStoryJson(json, state);
+                RestoreCampaignRunJson(json, state);
 
                 // Phase 2: resolve cross-references & prune unreferenced dead low-born NPCs/logs
                 ResolveLoadedCrossReferences(state);
