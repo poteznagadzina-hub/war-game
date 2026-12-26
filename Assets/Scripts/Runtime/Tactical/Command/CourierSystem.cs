@@ -309,6 +309,14 @@ namespace WarGame
                     }
                 }
 
+                // Clear pending dashed preview immediately as the squad receives and executes the order,
+                // and trigger a brief subtle arrival pulse (no text ETA timers).
+                mgr.GetIntel(c.Faction)?.ClearPendingOrder(destSquad.SquadId, c.OrderPayload.orderId);
+                if (c.Faction == Faction.Player && destSquad.IsAlive)
+                {
+                    destSquad.TriggerOrderArrivalPulse();
+                }
+
                 // Flip courier into a returning Report courier carrying fresh intel
                 Squad commander = mgr.GetCommander(c.Faction);
                 if (commander != null && commander.IsAlive && commander.State != SquadState.Routing && reportSource != null)
@@ -390,11 +398,11 @@ namespace WarGame
             GameObject go = new GameObject($"Courier_{c.CourierId}");
             go.transform.SetParent(transform, false);
             go.transform.position = new Vector3(c.Position.x, c.Position.y, -0.3f);
-            go.transform.localScale = new Vector3(1.1f, 1.1f, 1f);
+            go.transform.localScale = new Vector3(0.95f, 0.95f, 1f);
 
             SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = ProceduralArt.GetCourierDiamondSprite();
-            sr.sortingOrder = 25;
+            sr.sprite = ProceduralArt.GetCourierDotSprite();
+            sr.sortingOrder = 26;
 
             c.VisualRoot = go;
             c.IconRenderer = sr;
@@ -407,12 +415,12 @@ namespace WarGame
             if (c.Faction == Faction.Player)
             {
                 c.IconRenderer.color = c.Type == CourierType.Order
-                    ? new Color(0.96f, 0.80f, 0.25f, 1f)
-                    : new Color(0.45f, 0.88f, 0.96f, 1f);
+                    ? new Color(1.00f, 0.88f, 0.28f, 1f)
+                    : new Color(0.45f, 0.94f, 1.00f, 1f);
             }
             else
             {
-                c.IconRenderer.color = new Color(0.92f, 0.32f, 0.26f, 1f);
+                c.IconRenderer.color = new Color(0.98f, 0.34f, 0.28f, 1f);
             }
         }
 
@@ -420,13 +428,15 @@ namespace WarGame
         {
             if (c.VisualRoot == null) return;
             c.VisualRoot.transform.position = new Vector3(c.Position.x, c.Position.y, -0.3f);
-            c.VisualRoot.transform.rotation = Quaternion.Euler(0f, 0f, c.HeadingDeg);
+            c.VisualRoot.transform.rotation = Quaternion.identity;
 
             bool inCmdLoS = mgr.RevealAll ||
                             (playerCmd != null && playerCmd.IsAlive &&
                              mgr.Map.HasLineOfSight(playerCmd.Position, c.Position, playerCmd.GetEffectiveVisionRange(mgr.Map)));
 
-            c.VisualRoot.SetActive(inCmdLoS);
+            // Always show player outgoing Order courier dot so the player tracks their click moving from HQ to target.
+            bool show = inCmdLoS || (c.Faction == Faction.Player && c.Type == CourierType.Order);
+            c.VisualRoot.SetActive(show);
         }
 
         private void RemoveAt(int idx)

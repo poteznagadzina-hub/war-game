@@ -137,6 +137,11 @@ namespace WarGame
                 ChargeMomentum = 0f;
                 _chargeImpactCooldown = 3.0f;
 
+                if (arc == ImpactArc.Flank || arc == ImpactArc.Rear)
+                    primaryTarget.EmitCombatTag(CombatTagKind.Flanked, 3.2f);
+                if (mgr.Map != null && mgr.Map.GetElevation(Position) > mgr.Map.GetElevation(primaryTarget.Position) + 0.18f)
+                    EmitCombatTag(CombatTagKind.HighGround, 4.5f);
+
                 if (InOwnCommanderLoS || primaryTarget.InOwnCommanderLoS || mgr.RevealAll)
                 {
                     mgr.Audio?.PlayCavalryCharge();
@@ -178,6 +183,11 @@ namespace WarGame
                 bool wasRouting = primaryTarget.State == SquadState.Routing;
                 primaryTarget.ApplyDamage(hpDmg, orgDmg, Position);
                 RecordDealtDamage(hpDmg, wasAlive && !primaryTarget.IsAlive);
+
+                if (arc == ImpactArc.Flank || arc == ImpactArc.Rear)
+                    primaryTarget.EmitCombatTag(CombatTagKind.Flanked, 3.2f);
+                if (mgr.Map != null && mgr.Map.GetElevation(Position) > mgr.Map.GetElevation(primaryTarget.Position) + 0.18f)
+                    EmitCombatTag(CombatTagKind.HighGround, 4.5f);
 
                 if (InOwnCommanderLoS || primaryTarget.InOwnCommanderLoS || mgr.RevealAll)
                 {
@@ -423,6 +433,11 @@ namespace WarGame
                 bool wasRouting = bestTarget.State == SquadState.Routing;
                 bestTarget.ApplyDamage(hpDmg, orgDmg, Position);
                 RecordDealtDamage(hpDmg, wasAliveRanged && !bestTarget.IsAlive);
+
+                if (arc == ImpactArc.Flank || arc == ImpactArc.Rear)
+                    bestTarget.EmitCombatTag(CombatTagKind.Flanked, 3.2f);
+                if (mgr.Map != null && mgr.Map.GetElevation(Position) > mgr.Map.GetElevation(bestTarget.Position) + 0.18f)
+                    EmitCombatTag(CombatTagKind.HighGround, 4.5f);
 
                 mgr.SpawnArrowVolley(Position, bestTarget.Position, InOwnCommanderLoS || bestTarget.InOwnCommanderLoS);
                 if (InOwnCommanderLoS || bestTarget.InOwnCommanderLoS || mgr.RevealAll)

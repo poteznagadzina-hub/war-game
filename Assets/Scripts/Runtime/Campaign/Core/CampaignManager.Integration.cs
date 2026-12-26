@@ -11,6 +11,11 @@ namespace WarGame.Campaign
         // Battle Encounter & Tactical Bridge Integration
         // ----------------------------------------------------------------
 
+        private BattleRetrySession _activeBattleRetrySession;
+
+        public bool CanRetryActiveCampaignBattle =>
+            _activeBattleRetrySession != null && _activeBattleRetrySession.IsRetryEligible && !_activeBattleRetrySession.IsCommitted;
+
         public void LaunchTacticalBattleForActiveEncounter()
         {
             if (Sim == null || BattleManager.Instance == null) return;
@@ -22,39 +27,117 @@ namespace WarGame.Campaign
                 return;
             }
 
+            int campaignYear = State != null ? State.year : 1;
+            bool guidedQuests = State != null ? Sim.GuidedQuestsEnabled : GameSettingsStore.Current.guidedQuestsEnabled;
+            _activeBattleRetrySession = BattleRetrySession.Create(ctx, campaignYear, guidedQuests);
+            CampaignBattleContext launchCtx = _activeBattleRetrySession.CreateFreshLaunchContext();
+
             Sim.SetPaused(true);
             CloseAllModals();
             EncounterModal?.Hide();
             MapRenderer?.ClearHoveredPathPreview();
             MapRenderer?.SetVisible(false);
 
-            _activeTacticalBattleCtx = ctx;
-            BattleManager.Instance.StartCampaignBattle(ctx, OnTacticalBattleFinished);
+            _activeTacticalBattleCtx = launchCtx;
+            BattleManager.Instance.StartCampaignBattle(
+                launchCtx,
+                OnTacticalBattleFinished,
+                _activeBattleRetrySession.IsRetryEligible,
+                RetryPendingBattleFromSummary);
         }
 
         private void OnTacticalBattleFinished(CampaignBattleResult result)
         {
-            CampaignBattleContext ctx = _activeTacticalBattleCtx;
-            _activeTacticalBattleCtx = null;
+            CampaignBattleContext ctx = _activeBattleRetrySession != null
+                ? _activeBattleRetrySession.CreateFreshLaunchContext()
+                : _activeTacticalBattleCtx;
 
             MapRenderer?.SetVisible(true);
 
-            if (Sim != null && ctx != null && result != null)
+            if (State != null && ctx != null && result != null)
             {
-                Sim.ApplyLiveBattleResult(ctx, result);
-                SaveAutosave();
-
-                if (result.capturedNobles != null && result.capturedNobles.Count > 0)
+                if (_activeBattleRetrySession != null && EncounterModal != null)
                 {
-                    EncounterModal?.ShowAutoResolveResult(ctx, result);
+                    _activeBattleRetrySession.SetPendingResult(result);
+                    EncounterModal.ShowPostBattleResult(
+                        ctx,
+                        result,
+                        showRetryButton: _activeBattleRetrySession.IsRetryEligible,
+                        isPreCommitPending: true);
+                    RefreshCampaignMapVisuals();
+                    HudUI?.RefreshNow();
+                    return;
                 }
 
-                Color color = result.playerWon ? ToastGreen : ToastRed;
-                string summary = !string.IsNullOrEmpty(result.summaryText)
-                    ? result.summaryText
-                    : (result.playerWon ? "Victory on the field!" : "Warhost defeated.");
-                HudUI?.ShowToast(summary, color);
+                if (_activeBattleRetrySession != null)
+                {
+                    _activeBattleRetrySession.SetPendingResult(result);
+                    CommitPendingBattleResult();
+                    return;
+                }
+
+                Sim?.ApplyLiveBattleResult(ctx, result);
+                SaveAutosave();
             }
+
+            _activeTacticalBattleCtx = null;
+            RefreshCampaignMapVisuals();
+            HudUI?.RefreshNow();
+            if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.RefreshNow();
+        }
+
+        public void RetryPendingBattleFromSummary()
+        {
+            if (_activeBattleRetrySession == null || !_activeBattleRetrySession.IsRetryEligible || BattleManager.Instance == null)
+                return;
+
+            CampaignBattleContext freshCtx = _activeBattleRetrySession.DiscardAndPrepareRetry();
+            if (freshCtx == null) return;
+
+            Sim?.SetPaused(true);
+            CloseAllModals();
+            EncounterModal?.Hide();
+            MapRenderer?.ClearHoveredPathPreview();
+            MapRenderer?.SetVisible(false);
+
+            _activeTacticalBattleCtx = freshCtx;
+            BattleManager.Instance.StartCampaignBattle(
+                freshCtx,
+                OnTacticalBattleFinished,
+                _activeBattleRetrySession.IsRetryEligible,
+                RetryPendingBattleFromSummary);
+        }
+
+        public void CommitPendingBattleResult()
+        {
+            BattleRetrySession session = _activeBattleRetrySession;
+            if (session == null)
+            {
+                EncounterModal?.Hide();
+                return;
+            }
+
+            if (State != null && session.TryCommit(State, World, out CampaignBattleResult committed))
+            {
+                if (committed != null && committed.skillPointsAwarded > 0 && BattleManager.Instance != null)
+                {
+                    BattleManager.Instance.AwardDeferredCampaignSkillPoints(committed.playerWon);
+                }
+
+                SaveAutosave();
+                if (committed != null)
+                {
+                    Color color = committed.playerWon ? ToastGreen : ToastRed;
+                    string summary = !string.IsNullOrEmpty(committed.summaryText)
+                        ? committed.summaryText
+                        : (committed.playerWon ? "Victory on the field!" : "Warhost defeated.");
+                    HudUI?.ShowToast(summary, color);
+                }
+            }
+
+            _activeBattleRetrySession = null;
+            _activeTacticalBattleCtx = null;
+            EncounterModal?.Hide();
 
             RefreshCampaignMapVisuals();
             HudUI?.RefreshNow();

@@ -13,8 +13,9 @@ namespace WarGame.Campaign
         private StyledButton _smugglerArrestBtn;
         private StyledButton _smugglerBribeBtn;
 
-        // Post-battle Deserter Hire / Press-Gang button on Result Card
+        // Post-battle Deserter Hire / Press-Gang & Onboarding Retry buttons on Result Card
         private StyledButton _hireDesertersBtn;
+        private StyledButton _resultRetryBtn;
         private StyledButton _resultContinueBtn;
 
         private void BuildRogueBriefingExtras(Transform card)
@@ -51,11 +52,68 @@ namespace WarGame.Campaign
         private void BuildRogueResultExtras(Transform card)
         {
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            _hireDesertersBtn = BloodlinesUIHelper.CreateButton(card, "HireDesertersBtn", "Hire Survivors", 16,
+            _hireDesertersBtn = BloodlinesUIHelper.CreateButton(card, "HireDesertersBtn", "Hire Survivors", 15,
                 _bodyFont, b1, _white, false,
                 new Vector2(0.05f, 0f), new Vector2(0.49f, 0f), new Vector2(0f, 22f), new Vector2(0f, 74f),
                 OnHireDesertersClicked);
+            FontSizeScaler.Attach(_hireDesertersBtn.label, 15);
             _hireDesertersBtn.button.gameObject.SetActive(false);
+
+            _resultRetryBtn = BloodlinesUIHelper.CreateButton(card, "RetryBattleBtn", "Retry Battle", 19,
+                _displayFont, b1, _white, false,
+                new Vector2(0.05f, 0f), new Vector2(0.42f, 0f), new Vector2(0f, 22f), new Vector2(0f, 74f),
+                () => _manager?.RetryPendingBattleFromSummary());
+            FontSizeScaler.Attach(_resultRetryBtn.label, 19);
+            _resultRetryBtn.button.gameObject.SetActive(false);
+        }
+
+        private void LayoutResultFooterButtons(bool showHire, bool showRetry)
+        {
+            if (_hireDesertersBtn.button != null) _hireDesertersBtn.button.gameObject.SetActive(showHire);
+            if (_resultRetryBtn.button != null) _resultRetryBtn.button.gameObject.SetActive(showRetry);
+
+            if (_resultContinueBtn.button == null) return;
+            RectTransform cRt = _resultContinueBtn.button.GetComponent<RectTransform>();
+            if (cRt == null) return;
+
+            if (_resultContinueBtn.label != null)
+            {
+                _resultContinueBtn.label.text = _resultIsPreCommitPending ? "Continue to Campaign" : "Continue";
+            }
+
+            if (showHire && showRetry)
+            {
+                SetAnchorsX(_hireDesertersBtn.button, 0.04f, 0.36f);
+                SetAnchorsX(_resultRetryBtn.button, 0.38f, 0.62f);
+                cRt.anchorMin = new Vector2(0.64f, 0f);
+                cRt.anchorMax = new Vector2(0.96f, 0f);
+            }
+            else if (showHire)
+            {
+                SetAnchorsX(_hireDesertersBtn.button, 0.05f, 0.49f);
+                cRt.anchorMin = new Vector2(0.53f, 0f);
+                cRt.anchorMax = new Vector2(0.95f, 0f);
+            }
+            else if (showRetry)
+            {
+                SetAnchorsX(_resultRetryBtn.button, 0.06f, 0.42f);
+                cRt.anchorMin = new Vector2(0.46f, 0f);
+                cRt.anchorMax = new Vector2(0.94f, 0f);
+            }
+            else
+            {
+                cRt.anchorMin = new Vector2(0.24f, 0f);
+                cRt.anchorMax = new Vector2(0.76f, 0f);
+            }
+        }
+
+        private static void SetAnchorsX(Button btn, float xMin, float xMax)
+        {
+            if (btn == null) return;
+            RectTransform rt = btn.GetComponent<RectTransform>();
+            if (rt == null) return;
+            rt.anchorMin = new Vector2(xMin, 0f);
+            rt.anchorMax = new Vector2(xMax, 0f);
         }
 
         private void PopulateRogueBriefingExtras(CampaignBattleContext ctx)
@@ -135,25 +193,13 @@ namespace WarGame.Campaign
 
             bool showHire = rs?.deserterOffer != null && !rs.deserterOffer.claimed &&
                             rs.deserterOffer.offeredSquads != null && rs.deserterOffer.offeredSquads.Count > 0;
-            if (_hireDesertersBtn.button != null)
+            if (showHire && _hireDesertersBtn.label != null)
             {
-                _hireDesertersBtn.button.gameObject.SetActive(showHire);
-                if (showHire && _hireDesertersBtn.label != null)
-                {
-                    int n = rs.deserterOffer.offeredSquads.Count;
-                    _hireDesertersBtn.label.text = $"Hire {n} Deserter Squad(s) ({rs.deserterOffer.hireCostUncia} u, -{rs.deserterOffer.moralePenalty} Morale)";
-                }
+                int n = rs.deserterOffer.offeredSquads.Count;
+                _hireDesertersBtn.label.text = $"Hire {n} Deserter Squad(s) ({rs.deserterOffer.hireCostUncia} u, -{rs.deserterOffer.moralePenalty} Morale)";
             }
 
-            if (_resultContinueBtn.button != null)
-            {
-                RectTransform cRt = _resultContinueBtn.button.GetComponent<RectTransform>();
-                if (cRt != null)
-                {
-                    cRt.anchorMin = new Vector2(showHire ? 0.53f : 0.28f, 0f);
-                    cRt.anchorMax = new Vector2(showHire ? 0.95f : 0.72f, 0f);
-                }
-            }
+            LayoutResultFooterButtons(showHire, _resultShowRetry);
         }
 
         private void OnHireDesertersClicked()
@@ -161,17 +207,7 @@ namespace WarGame.Campaign
             if (_manager == null) return;
             if (_manager.HireDefeatedDeserters(out string msg))
             {
-                if (_hireDesertersBtn.button != null)
-                    _hireDesertersBtn.button.gameObject.SetActive(false);
-                if (_resultContinueBtn.button != null)
-                {
-                    RectTransform cRt = _resultContinueBtn.button.GetComponent<RectTransform>();
-                    if (cRt != null)
-                    {
-                        cRt.anchorMin = new Vector2(0.28f, 0f);
-                        cRt.anchorMax = new Vector2(0.72f, 0f);
-                    }
-                }
+                LayoutResultFooterButtons(showHire: false, _resultShowRetry);
                 if (!string.IsNullOrEmpty(msg) && _resultCasualtiesText != null)
                     _resultCasualtiesText.text += $"\n<color=#8CD97A>{msg}</color>";
             }

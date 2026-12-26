@@ -140,6 +140,9 @@ namespace CampaignSimTests
                 // Action Alerts ("Issues"), State-Signature Dismissal & Progressive Tab Unlocks
                 ActionAlertsTests.Register(Run, () => _world);
 
+                // First-Battle Readability: Forecast Bands, Modifier Caps, Retry Eligibility & Single-Commit Isolation
+                BattleReadabilityTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

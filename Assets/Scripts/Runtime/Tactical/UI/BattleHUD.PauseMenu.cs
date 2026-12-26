@@ -6,6 +6,9 @@ namespace WarGame
     public partial class BattleHUD
     {
         private GameObject _pauseMenuRoot;
+        private StyledButton _pauseRetryBtn;
+        private StyledButton _pauseRestartBtn;
+        private StyledButton _pauseLeaveBtn;
         private bool _capturedPauseMenuState;
         private bool _priorPauseMenuPaused;
         private float _priorPauseMenuTimeScale = 1f;
@@ -57,14 +60,14 @@ namespace WarGame
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
 
             AddTacticalPauseBtn(stackRt, "ResumeBattleBtn", "Resume Battle", 20, _displayFont, b3, true, 54f, ClosePauseMenu);
-            AddTacticalPauseBtn(stackRt, "BattleOptionsBtn", "Options", 18, _bodyFont, b1, false, 48f, () =>
+            _pauseRetryBtn = AddTacticalPauseBtn(stackRt, "BattleRetryBtn", "Retry Battle", 18, _bodyFont, b1, false, 48f, () =>
             {
-                if (OptionsMenuUI.Instance != null)
-                    OptionsMenuUI.Instance.Open();
-                else
-                    ToggleAudioSettings();
+                _capturedPauseMenuState = false;
+                if (_pauseMenuRoot != null) _pauseMenuRoot.SetActive(false);
+                _modalDismissed = false;
+                BattleManager.Instance?.RetryActiveCampaignBattle();
             });
-            AddTacticalPauseBtn(stackRt, "BattleRestartBtn", "Restart Battle", 18, _bodyFont, b1, false, 48f, () =>
+            _pauseRestartBtn = AddTacticalPauseBtn(stackRt, "BattleRestartBtn", "Restart Battle", 18, _bodyFont, b1, false, 48f, () =>
             {
                 ClosePauseMenu();
                 _modalDismissed = false;
@@ -72,7 +75,14 @@ namespace WarGame
                 if (mgr != null && !mgr.IsCampaignBattle)
                     mgr.SetupNewBattle(newMap: false);
             });
-            AddTacticalPauseBtn(stackRt, "BattleLeaveBtn", "Main Menu / Retreat", 17, _bodyFont, b1, false, 48f, () =>
+            AddTacticalPauseBtn(stackRt, "BattleOptionsBtn", "Options", 18, _bodyFont, b1, false, 48f, () =>
+            {
+                if (OptionsMenuUI.Instance != null)
+                    OptionsMenuUI.Instance.Open();
+                else
+                    ToggleAudioSettings();
+            });
+            _pauseLeaveBtn = AddTacticalPauseBtn(stackRt, "BattleLeaveBtn", "Main Menu / Retreat", 17, _bodyFont, b1, false, 48f, () =>
             {
                 ClosePauseMenu();
                 _modalDismissed = false;
@@ -87,7 +97,7 @@ namespace WarGame
             _pauseMenuRoot.SetActive(false);
         }
 
-        private void AddTacticalPauseBtn(Transform parent, string name, string label, int fontSize, Font font,
+        private StyledButton AddTacticalPauseBtn(Transform parent, string name, string label, int fontSize, Font font,
             BloodlinesButtonSprites set, bool activeRed, float height, UnityEngine.Events.UnityAction onClick)
         {
             StyledButton sb = BloodlinesUIHelper.CreateButton(parent, name, label, fontSize, font, set, _white, activeRed,
@@ -98,6 +108,7 @@ namespace WarGame
                 le.preferredHeight = height;
                 le.minHeight = height;
             }
+            return sb;
         }
 
         public void OpenPauseMenu()
@@ -112,6 +123,13 @@ namespace WarGame
                 _priorPauseMenuTimeScale = mgr.TimeScale;
                 if (mgr.Phase == BattlePhase.Battle)
                     mgr.IsPaused = true;
+
+                bool isCampaign = mgr.IsCampaignBattle;
+                bool showRetry = isCampaign && mgr.CanRetryActiveBattle;
+                if (_pauseRetryBtn.button != null) _pauseRetryBtn.button.gameObject.SetActive(showRetry);
+                if (_pauseRestartBtn.button != null) _pauseRestartBtn.button.gameObject.SetActive(!isCampaign);
+                if (_pauseLeaveBtn.label != null)
+                    _pauseLeaveBtn.label.text = isCampaign ? "Retreat to Campaign" : "Main Menu";
             }
             else
             {

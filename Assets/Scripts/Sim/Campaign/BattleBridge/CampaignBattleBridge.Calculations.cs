@@ -286,7 +286,7 @@ namespace WarGame.Campaign
             }
         }
 
-        private static float ComputePresetCombatPower(
+        internal static float ComputePresetCombatPower(
             ArmyPreset preset,
             List<float> hpRatios,
             List<SquadOriginBonuses> originBonuses,
@@ -414,7 +414,7 @@ namespace WarGame.Campaign
             return Math.Max(40f, total);
         }
 
-        private static float ComputeSkillPowerBonusPct(SkillTreeStore skills)
+        internal static float ComputeSkillPowerBonusPct(SkillTreeStore skills)
         {
             if (skills == null) return 0f;
 

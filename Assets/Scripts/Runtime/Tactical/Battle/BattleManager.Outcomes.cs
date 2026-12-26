@@ -86,10 +86,13 @@ namespace WarGame
                 Phase = BattlePhase.Victory;
                 RevealAll = true;
                 IsPaused = true;
+                ShowAutoPauseBanner = false;
                 if (!_battleOutcomeRewarded && Skills != null)
                 {
                     _battleOutcomeRewarded = true;
-                    LastBattlePointsAwarded = Skills.AwardBattleOutcome(true);
+                    LastBattlePointsAwarded = IsCampaignBattle
+                        ? SkillTreeStore.PointsPerVictory
+                        : Skills.AwardBattleOutcome(true);
                 }
                 RefreshIntelFromCommanders();
                 Audio?.PlayHorn();
@@ -101,16 +104,36 @@ namespace WarGame
                 Phase = BattlePhase.Defeat;
                 RevealAll = true;
                 IsPaused = true;
+                ShowAutoPauseBanner = false;
                 if (!_battleOutcomeRewarded && Skills != null)
                 {
                     _battleOutcomeRewarded = true;
-                    LastBattlePointsAwarded = Skills.AwardBattleOutcome(false);
+                    LastBattlePointsAwarded = IsCampaignBattle
+                        ? SkillTreeStore.PointsPerDefeat
+                        : Skills.AwardBattleOutcome(false);
                 }
                 RefreshIntelFromCommanders();
                 Audio?.PlayRoutAlert();
                 Audio?.SetMusicPhase(BattlePhase.Defeat);
                 LogDispatch($"DEFEAT — +{LastBattlePointsAwarded} Skill Point earned from battle.", new Color(0.98f, 0.35f, 0.35f));
             }
+        }
+
+        public float ComputeLiveArmyPower(Faction faction)
+        {
+            float total = 0f;
+            for (int i = 0; i < Squads.Count; i++)
+            {
+                Squad s = Squads[i];
+                if (s == null || s.Faction != faction || !s.IsAlive || s.State == SquadState.Routing)
+                    continue;
+                float hpRatio = Mathf.Clamp01(s.CurrentHP / Mathf.Max(1f, s.Archetype.maxHP));
+                float orgRatio = Mathf.Clamp01(s.CurrentOrg / Mathf.Max(1f, s.Archetype.maxOrg));
+                float unitBase = s.Archetype.maxHP * 0.45f + s.Archetype.baseStrength * 3.0f + s.Stats.armor * 0.65f;
+                float weight = s.Archetype.unitType == UnitType.Commander ? 0.55f : 1.0f;
+                total += unitBase * (0.25f + 0.75f * hpRatio) * (0.60f + 0.40f * orgRatio) * weight;
+            }
+            return Mathf.Max(0f, total);
         }
 
         public int CountActiveCombatSquads(Faction faction)

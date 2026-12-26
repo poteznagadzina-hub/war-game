@@ -6,7 +6,7 @@ namespace WarGame
     /// Renders a live tactical squad rectangle with heraldic icon, facing chevron,
     /// upright HP/Organisation bars, Commander aura ring, and order path preview.
     /// </summary>
-    public class SquadView : MonoBehaviour
+    public partial class SquadView : MonoBehaviour
     {
         private Transform _counterPivot;
         private SpriteRenderer _bodyRenderer;
@@ -84,6 +84,7 @@ namespace WarGame
 
             CreateBarsAndLabel(squad);
             CreateOrderPreview(squad);
+            CreateReadabilityOverlays(squad);
         }
 
         private void CreateBarsAndLabel(Squad squad)
@@ -252,7 +253,9 @@ namespace WarGame
             if (!isVisible || !squad.IsAlive)
             {
                 if (_orderLine != null) _orderLine.enabled = false;
+                if (_areaOrderLine != null) _areaOrderLine.enabled = false;
                 if (_orderTargetGhost != null) _orderTargetGhost.gameObject.SetActive(false);
+                HideReadabilityOverlays();
                 return;
             }
 
@@ -313,6 +316,7 @@ namespace WarGame
             }
 
             RefreshOrderPreview(squad, isSelected, mgr);
+            RefreshReadabilityOverlays(squad, isSelected, isVisible, mgr);
         }
 
         private void RefreshOrderPreview(Squad squad, bool isSelected, BattleManager mgr)
@@ -338,13 +342,14 @@ namespace WarGame
                 bool isPendingArea = pending.order.orderType == SquadOrderType.SearchAndDestroy ||
                                      pending.order.orderType == SquadOrderType.AreaProtection;
                 Color pendingCol = pending.order.orderType == SquadOrderType.SearchAndDestroy
-                    ? new Color(0.96f, 0.45f, 0.25f, 0.80f)
+                    ? new Color(0.96f, 0.45f, 0.25f, 0.88f)
                     : (pending.order.orderType == SquadOrderType.AreaProtection
-                        ? new Color(0.32f, 0.85f, 0.92f, 0.80f)
-                        : new Color(1f, 0.82f, 0.28f, 0.75f));
+                        ? new Color(0.32f, 0.85f, 0.92f, 0.88f)
+                        : new Color(1f, 0.86f, 0.30f, 0.85f));
 
-                UpdateAreaOutline(isPendingArea ? pending.order.areaVertices : null, pendingCol);
+                UpdateAreaOutline(isPendingArea ? pending.order.areaVertices : null, pendingCol, dashed: true);
 
+                ApplyOrderLineStyle(_orderLine, dashed: true);
                 _orderLine.enabled = true;
                 _orderLine.startColor = pendingCol;
                 _orderLine.endColor = pendingCol;
@@ -368,19 +373,20 @@ namespace WarGame
                 _orderTargetGhost.gameObject.SetActive(true);
                 _orderTargetGhost.position = new Vector3(pending.order.destination.x, pending.order.destination.y, -0.05f);
                 _orderTargetGhost.rotation = Quaternion.Euler(0f, 0f, pending.order.targetFacingDeg);
-                _orderTargetBody.color = new Color(pendingCol.r, pendingCol.g, pendingCol.b, 0.30f);
+                _orderTargetBody.color = new Color(pendingCol.r, pendingCol.g, pendingCol.b, 0.28f);
                 return;
             }
 
             if (squad.HasAreaOrder)
             {
                 Color areaCol = squad.ActiveOrder.orderType == SquadOrderType.SearchAndDestroy
-                    ? new Color(0.96f, 0.45f, 0.25f, 0.82f)
-                    : new Color(0.32f, 0.85f, 0.92f, 0.82f);
-                UpdateAreaOutline(squad.ActiveOrder.areaVertices, areaCol);
+                    ? new Color(0.96f, 0.45f, 0.25f, 0.85f)
+                    : new Color(0.32f, 0.85f, 0.92f, 0.85f);
+                UpdateAreaOutline(squad.ActiveOrder.areaVertices, areaCol, dashed: false);
 
                 if (squad.Waypoints.Count > 0)
                 {
+                    ApplyOrderLineStyle(_orderLine, dashed: false);
                     _orderLine.enabled = true;
                     _orderLine.positionCount = squad.Waypoints.Count + 1;
                     _orderLine.startColor = areaCol;
@@ -405,17 +411,18 @@ namespace WarGame
                 return;
             }
 
-            UpdateAreaOutline(null, Color.clear);
+            UpdateAreaOutline(null, Color.clear, dashed: false);
 
             if (squad.HasActiveOrder && squad.Waypoints.Count > 0)
             {
+                ApplyOrderLineStyle(_orderLine, dashed: false);
                 _orderLine.enabled = true;
                 _orderLine.positionCount = squad.Waypoints.Count + 1;
                 Color c = squad.ActiveStance == OrderStance.Advance
-                    ? new Color(0.95f, 0.45f, 0.35f, 0.80f)
+                    ? new Color(0.95f, 0.45f, 0.35f, 0.84f)
                     : (squad.ActiveStance == OrderStance.Retreat
-                        ? new Color(0.50f, 0.82f, 0.96f, 0.80f)
-                        : new Color(0.88f, 0.92f, 0.78f, 0.75f));
+                        ? new Color(0.50f, 0.82f, 0.96f, 0.84f)
+                        : new Color(0.88f, 0.92f, 0.78f, 0.80f));
                 _orderLine.startColor = c;
                 _orderLine.endColor = c;
                 _orderLine.SetPosition(0, new Vector3(squad.Position.x, squad.Position.y, -0.05f));
@@ -436,7 +443,7 @@ namespace WarGame
             _orderTargetGhost.gameObject.SetActive(false);
         }
 
-        private void UpdateAreaOutline(Vector2[] vertices, Color color)
+        private void UpdateAreaOutline(Vector2[] vertices, Color color, bool dashed)
         {
             if (_areaOrderLine == null) return;
             if (vertices == null || vertices.Length < 3)
@@ -444,6 +451,7 @@ namespace WarGame
                 _areaOrderLine.enabled = false;
                 return;
             }
+            ApplyOrderLineStyle(_areaOrderLine, dashed);
             _areaOrderLine.enabled = true;
             _areaOrderLine.startColor = color;
             _areaOrderLine.endColor = color;

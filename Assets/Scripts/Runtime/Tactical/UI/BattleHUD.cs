@@ -5,9 +5,10 @@ using UnityEngine.UI;
 namespace WarGame
 {
     /// <summary>
-    /// In-battle Bloodlines HUD (Top Bar, scrollable Army Roster up to 11 squads,
-    /// Bottom Squad & Gear Inspector, Terrain/Dispatch Right Panel, Audio Settings Modal,
-    /// and Victory/Defeat Outcome Modal).
+    /// In-battle Bloodlines HUD (core init, update loop, scrollable Army Roster,
+    /// Bottom Squad & Gear Inspector, and Right Terrain/Dispatch Panel).
+    /// Top bar, Balance-of-Power bar, auto-pause banner, Outcome Modal, Audio Modal,
+    /// and Tactical Pause Menu live in partial files.
     /// </summary>
     public partial class BattleHUD : MonoBehaviour
     {
@@ -21,20 +22,6 @@ namespace WarGame
         public Transform CanvasTransform { get; private set; }
 
         private GameObject _battleHudRoot;
-
-        // Top bar
-        private Text _phaseText;
-        private Text _clockText;
-        private Text _tallyText;
-        private StyledButton _pauseBtn;
-        private StyledButton _speed05Btn;
-        private StyledButton _speed1Btn;
-        private StyledButton _speed2Btn;
-        private Image _muteIconImg;
-        private GameObject _topMenuBtnObj;
-        private GameObject _topNewFieldBtnObj;
-        private GameObject _topRestartBtnObj;
-        private StyledButton _topCampaignReturnBtn;
 
         // Left Roster (supports up to 11 squads: 1 Commander + 10 combat squads inside ScrollRect)
         private class RosterRowUI
@@ -67,7 +54,7 @@ namespace WarGame
         private Text _dispatchText;
         private Text _controlsBodyText;
 
-        // Audio Settings Modal (shared across Main Menu & Battle)
+        // Audio Settings Modal (shared across Main Menu & Battle via PR #12 partial)
         private GameObject _settingsModalRoot;
         private Text _trackNameText;
         private Slider _musicSlider;
@@ -77,13 +64,6 @@ namespace WarGame
         private Text _sfxPctText;
         private Image _sfxMuteIcon;
 
-        // Outcome Modal
-        private GameObject _outcomeModalRoot;
-        private Text _modalTitle;
-        private Text _modalBody;
-        private GameObject _outcomeMenuBtnObj;
-        private GameObject _outcomePlayAgainBtnObj;
-        private StyledButton _returnToWorldMapBtn;
         private bool _modalDismissed;
         private BattlePhase _lastPhase = (BattlePhase)(-1);
 
@@ -121,6 +101,8 @@ namespace WarGame
             hudRt.offsetMax = Vector2.zero;
 
             BuildTopBar(_battleHudRoot.transform);
+            BuildBalanceOfPowerBar(_battleHudRoot.transform);
+            BuildAutoPauseBanner(_battleHudRoot.transform);
             BuildLeftRoster(_battleHudRoot.transform);
             BuildRightPanel(_battleHudRoot.transform);
             BuildBottomBar(_battleHudRoot.transform);
@@ -168,122 +150,12 @@ namespace WarGame
             if (!showBattleHud) return;
 
             RefreshTopBar(mgr);
+            RefreshBalanceOfPowerBar(mgr);
+            RefreshAutoPauseBanner(mgr);
             RefreshRoster(mgr);
             RefreshBottomBar(mgr);
             RefreshRightPanel(mgr);
             RefreshOutcomeModal(mgr);
-        }
-
-        private void BuildTopBar(Transform root)
-        {
-            RectTransform bar = BloodlinesUIHelper.CreatePanel(root, "TopBar", _theme, _white,
-                new Vector2(0f, 1f), new Vector2(1f, 1f),
-                new Vector2(6f, -60f), new Vector2(-6f, -4f), useMainMenuFrame: false);
-
-            _phaseText = BloodlinesUIHelper.CreateText(bar, "PhaseText", "Deployment Phase", 26, TextAnchor.MiddleLeft, BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(18f, 0f), new Vector2(300f, 0f),
-                _displayFont, FontStyle.Normal);
-
-            _clockText = BloodlinesUIHelper.CreateText(bar, "ClockText", "00:00", 22, TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
-                new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(300f, 0f), new Vector2(390f, 0f),
-                _bodyFont, FontStyle.Bold);
-
-            BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
-
-            _pauseBtn = BloodlinesUIHelper.CreateButton(bar, "PauseBtn", "||", 16, _bodyFont, b1, _white, false,
-                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(400f, -20f), new Vector2(462f, 20f),
-                () =>
-                {
-                    if (BattleManager.Instance != null && BattleManager.Instance.Phase == BattlePhase.Battle)
-                        BattleManager.Instance.IsPaused = !BattleManager.Instance.IsPaused;
-                });
-
-            _speed05Btn = BloodlinesUIHelper.CreateButton(bar, "Spd05", "0.5x", 15, _bodyFont, b1, _white, false,
-                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(468f, -20f), new Vector2(530f, 20f),
-                () => { if (BattleManager.Instance != null) { BattleManager.Instance.TimeScale = 0.5f; BattleManager.Instance.IsPaused = false; } });
-
-            _speed1Btn = BloodlinesUIHelper.CreateButton(bar, "Spd1", "1x", 15, _bodyFont, b1, _white, false,
-                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(536f, -20f), new Vector2(592f, 20f),
-                () => { if (BattleManager.Instance != null) { BattleManager.Instance.TimeScale = 1f; BattleManager.Instance.IsPaused = false; } });
-
-            _speed2Btn = BloodlinesUIHelper.CreateButton(bar, "Spd2", "2x", 15, _bodyFont, b1, _white, false,
-                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(598f, -20f), new Vector2(654f, 20f),
-                () => { if (BattleManager.Instance != null) { BattleManager.Instance.TimeScale = 2f; BattleManager.Instance.IsPaused = false; } });
-
-            _tallyText = BloodlinesUIHelper.CreateText(bar, "TallyText", "Ours: 7/7  |  Enemy: 7/7", 19, TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
-                new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(-170f, 0f), new Vector2(150f, 0f),
-                _bodyFont, FontStyle.Bold);
-
-            BloodlinesUIHelper.CreateButton(bar, "CmdBtn", "Commander", 15, _bodyFont, b1, _white, false,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-636f, -20f), new Vector2(-516f, 20f),
-                () => _camCtrl?.FocusOnCommander());
-
-            BloodlinesUIHelper.CreateButton(bar, "AudioBtn", "Options", 15, _bodyFont, b1, _white, false,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-508f, -20f), new Vector2(-422f, 20f),
-                () =>
-                {
-                    if (OptionsMenuUI.Instance != null)
-                        OptionsMenuUI.Instance.Open();
-                    else
-                        ToggleAudioSettings();
-                });
-
-            // Quick mute icon button
-            GameObject muteGo = new GameObject("MuteIconBtn");
-            muteGo.transform.SetParent(bar, false);
-            RectTransform muteRt = muteGo.AddComponent<RectTransform>();
-            muteRt.anchorMin = new Vector2(1f, 0.5f);
-            muteRt.anchorMax = new Vector2(1f, 0.5f);
-            muteRt.offsetMin = new Vector2(-414f, -20f);
-            muteRt.offsetMax = new Vector2(-374f, 20f);
-            _muteIconImg = muteGo.AddComponent<Image>();
-            _muteIconImg.sprite = _theme != null && _theme.soundOnRed != null ? _theme.soundOnRed : _white;
-            _muteIconImg.preserveAspect = true;
-            Button muteBtn = muteGo.AddComponent<Button>();
-            muteBtn.targetGraphic = _muteIconImg;
-            muteBtn.onClick.AddListener(() =>
-            {
-                BattleManager mgr = BattleManager.Instance;
-                if (mgr != null && mgr.Audio != null) mgr.Audio.IsMuted = !mgr.Audio.IsMuted;
-            });
-            muteGo.AddComponent<UIButtonSound>();
-
-            StyledButton topMenuBtn = BloodlinesUIHelper.CreateButton(bar, "MenuBtn", "Menu", 15, _bodyFont, b1, _white, false,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-366f, -20f), new Vector2(-272f, 20f),
-                () =>
-                {
-                    _modalDismissed = false;
-                    BattleManager.Instance?.OpenMainMenu();
-                });
-            _topMenuBtnObj = topMenuBtn.button.gameObject;
-
-            StyledButton topNewFieldBtn = BloodlinesUIHelper.CreateButton(bar, "NewFieldBtn", "New Field", 15, _bodyFont, b1, _white, false,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-264f, -21f), new Vector2(-146f, 21f),
-                () =>
-                {
-                    _modalDismissed = false;
-                    BattleManager.Instance?.SetupNewBattle(newMap: true);
-                });
-            _topNewFieldBtnObj = topNewFieldBtn.button.gameObject;
-
-            StyledButton topRestartBtn = BloodlinesUIHelper.CreateButton(bar, "RestartBtn", "Restart", 16, _bodyFont, b3, _white, true,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-138f, -21f), new Vector2(-14f, 21f),
-                () =>
-                {
-                    _modalDismissed = false;
-                    BattleManager.Instance?.SetupNewBattle(newMap: false);
-                });
-            _topRestartBtnObj = topRestartBtn.button.gameObject;
-
-            _topCampaignReturnBtn = BloodlinesUIHelper.CreateButton(bar, "CampaignReturnTopBtn", "Retreat to Map", 16, _bodyFont, b3, _white, true,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-232f, -21f), new Vector2(-14f, 21f),
-                () =>
-                {
-                    _modalDismissed = false;
-                    BattleManager.Instance?.CompleteCampaignBattleAndReturn();
-                });
-            _topCampaignReturnBtn.button.gameObject.SetActive(false);
         }
 
         private void BuildLeftRoster(Transform root)
@@ -373,7 +245,7 @@ namespace WarGame
                 _displayFont, FontStyle.Normal);
 
             _controlsBodyText = BloodlinesUIHelper.CreateText(panel, "ControlsBody",
-                "LMB: Select / Box / Deploy Drag\nRMB Drag: Order + Facing | RMB Enemy: Attack\n[1] Hold  [2] Advance  [3] Retreat\nSpace: Pause | WASD/Wheel: Camera | Tab: Cmd",
+                "LMB: Select / Box / Deploy Drag\nRMB Drag: Order + Facing | RMB Enemy: Attack\n[1] Hold  [2] Advance  [3] Retreat\nSpace: Pause | Esc: Menu | Tab: Cmd",
                 12, TextAnchor.UpperLeft, BloodlinesUIHelper.MutedGrey,
                 new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(14f, 8f), new Vector2(-14f, 96f),
                 _bodyFont, FontStyle.Normal);
@@ -442,68 +314,6 @@ namespace WarGame
             _startBattleBtnObj = startBtn.button.gameObject;
         }
 
-        private void BuildOutcomeModal(Transform root)
-        {
-            RectTransform modal = BloodlinesUIHelper.CreatePanel(root, "OutcomeModal", _theme, _white,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-330f, -225f), new Vector2(330f, 225f), useMainMenuFrame: true, redOutline: true);
-            _outcomeModalRoot = modal.gameObject;
-
-            BloodlinesUIHelper.CreateCloseButton(modal, _theme, _white, () => _modalDismissed = true);
-
-            _modalTitle = BloodlinesUIHelper.CreateText(modal, "ModalTitle", "Victory", 44, TextAnchor.MiddleCenter, BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 0.72f), new Vector2(1f, 0.95f), Vector2.zero, Vector2.zero,
-                _displayFont, FontStyle.Normal);
-
-            _modalBody = BloodlinesUIHelper.CreateText(modal, "ModalBody", "", 17, TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
-                new Vector2(0.08f, 0.25f), new Vector2(0.92f, 0.72f), Vector2.zero, Vector2.zero,
-                _bodyFont, FontStyle.Normal);
-
-            BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
-
-            BloodlinesUIHelper.CreateButton(modal, "InspectBtn", "Inspect Field", 14, _bodyFont, b1, _white, false,
-                new Vector2(0.05f, 0.06f), new Vector2(0.27f, 0.20f), Vector2.zero, Vector2.zero,
-                () => _modalDismissed = true);
-
-            BloodlinesUIHelper.CreateButton(modal, "OutcomeSkillBtn", "Skill Tree", 14, _bodyFont, b1, _white, false,
-                new Vector2(0.285f, 0.06f), new Vector2(0.50f, 0.20f), Vector2.zero, Vector2.zero,
-                () =>
-                {
-                    if (BattleManager.Instance != null)
-                        BattleManager.Instance.OpenSkillTree(BattleManager.Instance.Phase);
-                });
-
-            StyledButton menuOutBtn = BloodlinesUIHelper.CreateButton(modal, "MenuOutBtn", "Main Menu", 14, _bodyFont, b1, _white, false,
-                new Vector2(0.515f, 0.06f), new Vector2(0.72f, 0.20f), Vector2.zero, Vector2.zero,
-                () =>
-                {
-                    _modalDismissed = false;
-                    BattleManager.Instance?.OpenMainMenu();
-                });
-            _outcomeMenuBtnObj = menuOutBtn.button.gameObject;
-
-            StyledButton playAgainBtn = BloodlinesUIHelper.CreateButton(modal, "PlayAgainBtn", "Play Again", 21, _displayFont, b3, _white, true,
-                new Vector2(0.735f, 0.06f), new Vector2(0.95f, 0.20f), Vector2.zero, Vector2.zero,
-                () =>
-                {
-                    _modalDismissed = false;
-                    BattleManager.Instance?.SetupNewBattle(newMap: true);
-                });
-            _outcomePlayAgainBtnObj = playAgainBtn.button.gameObject;
-
-            _returnToWorldMapBtn = BloodlinesUIHelper.CreateButton(modal, "ReturnToWorldMapBtn", "Return to World Map", 21, _displayFont, b3, _white, true,
-                new Vector2(0.515f, 0.06f), new Vector2(0.95f, 0.20f), Vector2.zero, Vector2.zero,
-                () =>
-                {
-                    _modalDismissed = false;
-                    BattleManager.Instance?.CompleteCampaignBattleAndReturn();
-                });
-            _returnToWorldMapBtn.button.gameObject.SetActive(false);
-
-            _outcomeModalRoot.SetActive(false);
-        }
-
         private Image CreateSmallIconToggle(Transform parent, string name,
             Vector2 anchorMin, Vector2 anchorMax, UnityEngine.Events.UnityAction onClick)
         {
@@ -544,49 +354,6 @@ namespace WarGame
                 _camCtrl?.FocusOn(rep.position);
             else
                 _camCtrl?.FocusOn(sq.Position);
-        }
-
-        private void RefreshTopBar(BattleManager mgr)
-        {
-            _phaseText.text = mgr.Phase == BattlePhase.Deployment ? "Deployment Phase"
-                : mgr.Phase == BattlePhase.Battle ? (mgr.IsPaused ? "Battle (Paused)" : "Battle Joined")
-                : mgr.Phase == BattlePhase.Victory ? "Victory" : "Defeat";
-
-            int mins = Mathf.FloorToInt(mgr.BattleTime / 60f);
-            int secs = Mathf.FloorToInt(mgr.BattleTime % 60f);
-            _clockText.text = $"{mins:00}:{secs:00}";
-
-            int pActive = mgr.CountActiveCombatSquads(Faction.Player);
-            int pTotal = mgr.CountTotalCombatSquads(Faction.Player);
-            int eActive = mgr.CountActiveCombatSquads(Faction.Enemy);
-            int eTotal = mgr.CountTotalCombatSquads(Faction.Enemy);
-            _tallyText.text = $"Ours: {pActive}/{pTotal}  |  Enemy: {eActive}/{eTotal}";
-
-            BloodlinesUIHelper.SetButtonActiveStyle(_pauseBtn, _white, mgr.IsPaused);
-            _pauseBtn.label.text = mgr.IsPaused ? "Play" : "||";
-            BloodlinesUIHelper.SetButtonActiveStyle(_speed05Btn, _white, Mathf.Approximately(mgr.TimeScale, 0.5f) && !mgr.IsPaused);
-            BloodlinesUIHelper.SetButtonActiveStyle(_speed1Btn, _white, Mathf.Approximately(mgr.TimeScale, 1f) && !mgr.IsPaused);
-            BloodlinesUIHelper.SetButtonActiveStyle(_speed2Btn, _white, Mathf.Approximately(mgr.TimeScale, 2f) && !mgr.IsPaused);
-
-            if (mgr.Audio != null && _theme != null)
-            {
-                _muteIconImg.sprite = mgr.Audio.IsMuted ? _theme.soundOffRed : _theme.soundOnRed;
-            }
-
-            bool isCampaign = mgr.IsCampaignBattle;
-            if (_topMenuBtnObj != null) _topMenuBtnObj.SetActive(!isCampaign);
-            if (_topNewFieldBtnObj != null) _topNewFieldBtnObj.SetActive(!isCampaign);
-            if (_topRestartBtnObj != null) _topRestartBtnObj.SetActive(!isCampaign);
-            if (_topCampaignReturnBtn.button != null)
-            {
-                _topCampaignReturnBtn.button.gameObject.SetActive(isCampaign);
-                if (isCampaign && _topCampaignReturnBtn.label != null)
-                {
-                    _topCampaignReturnBtn.label.text = (mgr.Phase == BattlePhase.Victory || mgr.Phase == BattlePhase.Defeat)
-                        ? "Return to Map"
-                        : "Retreat to Map";
-                }
-            }
         }
 
         private void RefreshRoster(BattleManager mgr)
@@ -651,7 +418,6 @@ namespace WarGame
                 ui.orgFill.fillAmount = Mathf.Clamp01(rep.org / Mathf.Max(1f, rep.maxOrg));
             }
 
-            // Hide unused roster slots
             for (int r = row; r < _rosterRows.Count; r++)
             {
                 _rosterRows[r].card.button.gameObject.SetActive(false);
@@ -774,7 +540,7 @@ namespace WarGame
                     ? " | [X] Split | [M] Merge"
                     : (mgr.Skills.GetMaxSplitGeneration() > 0 ? " | [X] Split" : "");
                 _controlsBodyText.text =
-                    $"LMB: Select / Box / Deploy Drag\n{rmbLine}\n[1] Hold  [2] Advance  [3] Retreat{extra}\nSpace: Pause | WASD/Wheel: Camera | Tab: Cmd";
+                    $"LMB: Select / Box / Deploy Drag\n{rmbLine}\n[1] Hold  [2] Advance  [3] Retreat{extra}\nSpace: Pause | Esc: Menu | Tab: Cmd";
             }
 
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
@@ -788,50 +554,6 @@ namespace WarGame
                 sb.AppendLine($"<color=#{hex}>[{m:00}:{s:00}] {msg.text}</color>");
             }
             _dispatchText.text = sb.ToString();
-        }
-
-        private void RefreshOutcomeModal(BattleManager mgr)
-        {
-            bool show = (mgr.Phase == BattlePhase.Victory || mgr.Phase == BattlePhase.Defeat) && !_modalDismissed;
-            _outcomeModalRoot.SetActive(show);
-            if (!show) return;
-
-            _modalTitle.text = mgr.Phase == BattlePhase.Victory ? "Victory" : "Defeat";
-            _modalTitle.color = mgr.Phase == BattlePhase.Victory
-                ? new Color(0.85f, 0.80f, 0.52f, 1f)
-                : BloodlinesUIHelper.RedHover;
-
-            int mins = Mathf.FloorToInt(mgr.BattleTime / 60f);
-            int secs = Mathf.FloorToInt(mgr.BattleTime % 60f);
-            int pActive = mgr.CountActiveCombatSquads(Faction.Player);
-            int pTotal = mgr.CountTotalCombatSquads(Faction.Player);
-            int eActive = mgr.CountActiveCombatSquads(Faction.Enemy);
-            int eTotal = mgr.CountTotalCombatSquads(Faction.Enemy);
-
-            bool isCampaign = mgr.IsCampaignBattle;
-            if (_outcomeMenuBtnObj != null) _outcomeMenuBtnObj.SetActive(!isCampaign);
-            if (_outcomePlayAgainBtnObj != null) _outcomePlayAgainBtnObj.SetActive(!isCampaign);
-            if (_returnToWorldMapBtn.button != null) _returnToWorldMapBtn.button.gameObject.SetActive(isCampaign);
-
-            string titleLine = isCampaign && !string.IsNullOrEmpty(mgr.ActiveCampaignBattle.battleTitle)
-                ? $"{mgr.ActiveCampaignBattle.battleTitle}\n"
-                : "";
-
-            string spLine = mgr.LastBattlePointsAwarded > 0 && mgr.Skills != null
-                ? $"Skill Points Earned: +{mgr.LastBattlePointsAwarded} SP  (Available: {mgr.Skills.AvailablePoints} SP)\n\n"
-                : "";
-
-            _modalBody.text =
-                titleLine +
-                $"Battle Duration: {mins:00}:{secs:00}\n\n" +
-                spLine +
-                $"Your Combat Squads Intact: {pActive} / {pTotal}\n" +
-                $"Enemy Combat Squads Intact: {eActive} / {eTotal}\n\n" +
-                $"Couriers Sent: {mgr.Couriers.PlayerCouriersSent}  |  Delivered: {mgr.Couriers.PlayerCouriersDelivered}\n" +
-                $"Couriers Lost: {mgr.Couriers.PlayerCouriersIntercepted}  |  Enemy Riders Intercepted: {mgr.Couriers.EnemyCouriersIntercepted}\n\n" +
-                (isCampaign
-                    ? "Return to the Congia World Map to record casualties, spoils, and territory changes."
-                    : "Fog of War is lifted so you may inspect the battlefield.");
         }
     }
 }

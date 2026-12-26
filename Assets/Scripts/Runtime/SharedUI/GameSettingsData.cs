@@ -57,6 +57,7 @@ namespace WarGame
         // Tab 4 — Gameplay & Campaign Module Toggles
         public AutosaveIntervalSetting autosaveInterval = AutosaveIntervalSetting.Monthly;
         public bool pauseOnMajorPopups = true;
+        public bool autoPauseBattleStart = true;
         public bool guidedQuestsEnabled = true;
         public bool unlockAllTabsFromDayOne = false;
 

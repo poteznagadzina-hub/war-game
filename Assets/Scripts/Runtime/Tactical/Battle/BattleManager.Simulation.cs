@@ -9,7 +9,10 @@ namespace WarGame
         {
             if (Phase != BattlePhase.Deployment) return;
             Phase = BattlePhase.Battle;
-            IsPaused = false;
+
+            bool autoPause = GameSettingsStore.Current.autoPauseBattleStart;
+            IsPaused = autoPause;
+            ShowAutoPauseBanner = autoPause;
             if (_deployZoneOverlay != null) _deployZoneOverlay.SetActive(false);
 
             PlayerIntel.SeedInitialDeployment(Squads, 0f);
@@ -18,7 +21,27 @@ namespace WarGame
 
             Audio?.PlayHorn();
             Audio?.SetMusicPhase(BattlePhase.Battle);
-            LogDispatch("Battle commenced! Dispatch couriers to command distant squads.", new Color(0.98f, 0.86f, 0.45f));
+            LogDispatch(autoPause
+                ? "Battle ready (paused) — inspect terrain, issue opening orders, then press [Space] to begin."
+                : "Battle commenced! Dispatch couriers to command distant squads.",
+                new Color(0.98f, 0.86f, 0.45f));
+        }
+
+        public void DismissAutoPauseBannerAndResume()
+        {
+            ShowAutoPauseBanner = false;
+            IsPaused = false;
+        }
+
+        public void ToggleBattlePause()
+        {
+            if (Phase != BattlePhase.Battle) return;
+            if (ShowAutoPauseBanner)
+            {
+                DismissAutoPauseBannerAndResume();
+                return;
+            }
+            IsPaused = !IsPaused;
         }
 
         private void Update()

@@ -61,7 +61,38 @@ namespace WarGame
         public int TargetEnemyId { get; private set; } = -1;
 
         public float LastDamageFlashTime { get; private set; } = -10f;
+        public float OrderArrivalPulseTime { get; private set; } = -10f;
         public string PendingCourierNote { get; set; }
+
+        public enum CombatTagKind
+        {
+            Flanked = 0,
+            HighGround = 1,
+            Wavering = 2,
+            Routing = 3
+        }
+
+        public readonly Queue<CombatTagKind> PendingCombatTags = new Queue<CombatTagKind>();
+        private readonly float[] _lastCombatTagTime = { -99f, -99f, -99f, -99f };
+        private bool _wasWavering;
+
+        public void TriggerOrderArrivalPulse()
+        {
+            OrderArrivalPulseTime = Time.unscaledTime;
+        }
+
+        public void EmitCombatTag(CombatTagKind kind, float cooldownSec = 3.2f)
+        {
+            int idx = (int)kind;
+            float now = Time.unscaledTime;
+            if (idx < 0 || idx >= _lastCombatTagTime.Length) return;
+            if (now - _lastCombatTagTime[idx] < cooldownSec) return;
+            _lastCombatTagTime[idx] = now;
+            if (PendingCombatTags.Count < 4)
+            {
+                PendingCombatTags.Enqueue(kind);
+            }
+        }
 
         private float _fireTimer;
         private float _meleeTickTimer;
@@ -501,6 +532,21 @@ namespace WarGame
             {
                 CurrentOrg = 0f;
                 TriggerRout();
+                return;
+            }
+
+            float orgPct = CurrentOrg / Mathf.Max(1f, Archetype.maxOrg);
+            if (orgPct <= 0.35f && State != SquadState.Routing)
+            {
+                if (!_wasWavering)
+                {
+                    _wasWavering = true;
+                    EmitCombatTag(CombatTagKind.Wavering, 6.0f);
+                }
+            }
+            else if (orgPct >= 0.45f)
+            {
+                _wasWavering = false;
             }
         }
 
@@ -577,6 +623,7 @@ namespace WarGame
             TargetEnemyId = -1;
             PendingMergePartnerId = -1;
             ClearAreaOrderState();
+            EmitCombatTag(CombatTagKind.Routing, 1.5f);
         }
 
         public float ComputeEffectiveStrength(bool isRanged, Squad target, BattlefieldMap map)
