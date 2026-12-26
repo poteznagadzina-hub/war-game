@@ -53,6 +53,16 @@ namespace WarGame.Campaign
                     _manager.OpenEconomyModal(route.tabIndex, route.entityId);
                     return true;
 
+                case CampaignActionTarget.FocusMarketEconomy:
+                    _manager.CloseAllModals();
+                    _manager.SetMapView(CampaignMapView.Economy);
+                    if (route.goodId > 0)
+                        _manager.SetSelectedEconomyGood(route.goodId);
+                    if (route.entityId > 0)
+                        TryFocusAndSelectFiefSafe(route.entityId, route.focusCamera);
+                    _manager.OpenEconomyModal(route.tabIndex, route.entityId);
+                    return true;
+
                 case CampaignActionTarget.OpenTreasuryTab:
                     _manager.OpenTreasuryModal(route.tabIndex);
                     return true;

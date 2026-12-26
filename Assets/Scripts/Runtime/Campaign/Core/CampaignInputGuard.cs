@@ -18,5 +18,10 @@ namespace WarGame.Campaign
             InputField field = selected.GetComponentInParent<InputField>();
             return field != null && field.isFocused;
         }
+
+        public static bool IsHotkeyBlocked()
+        {
+            return IsTypingInInputField() || QuickSearchOverlayUI.IsOpen || SaveSlotModalUI.IsOpen;
+        }
     }
 }

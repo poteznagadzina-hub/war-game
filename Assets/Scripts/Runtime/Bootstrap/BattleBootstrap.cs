@@ -80,6 +80,9 @@ namespace WarGame
             Campaign.CampaignManager campaignMgr = root.AddComponent<Campaign.CampaignManager>();
             campaignMgr.Initialize(hud.CanvasTransform, uiTheme, hud);
 
+            SaveSlotModalUI saveSlotModal = root.AddComponent<SaveSlotModalUI>();
+            saveSlotModal.Initialize(hud.CanvasTransform, uiTheme);
+
             GameSettingsStore.ApplyAllOnStartup();
             uiScale.ApplyNow();
         }

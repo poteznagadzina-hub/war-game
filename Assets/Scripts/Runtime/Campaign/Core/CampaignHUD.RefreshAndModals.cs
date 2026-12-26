@@ -379,6 +379,15 @@ namespace WarGame.Campaign
 
         private void ToggleQuickSaveModal()
         {
+            if (SaveSlotModalUI.Instance != null)
+            {
+                if (SaveSlotModalUI.IsOpen)
+                    SaveSlotModalUI.Instance.Close();
+                else
+                    SaveSlotModalUI.Instance.OpenSaveMode();
+                return;
+            }
+
             if (_saveModalRoot == null) return;
             bool next = !_saveModalRoot.activeSelf;
             _saveModalRoot.SetActive(next);

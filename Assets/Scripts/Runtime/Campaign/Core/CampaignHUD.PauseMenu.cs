@@ -10,7 +10,7 @@ namespace WarGame.Campaign
         private int _priorPauseMenuSpeed;
 
         public bool IsPauseMenuOpen => _pauseMenuRoot != null && _pauseMenuRoot.activeSelf;
-        public bool IsSaveModalOpen => _saveModalRoot != null && _saveModalRoot.activeSelf;
+        public bool IsSaveModalOpen => SaveSlotModalUI.IsOpen || (_saveModalRoot != null && _saveModalRoot.activeSelf);
 
         private void BuildCampaignPauseMenu(Transform canvasRoot)
         {
@@ -28,7 +28,7 @@ namespace WarGame.Campaign
 
             RectTransform card = BloodlinesUIHelper.CreatePanel(_pauseMenuRoot.transform, "PauseCard", _theme, _white,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-240f, -210f), new Vector2(240f, 210f), useMainMenuFrame: true, redOutline: true);
+                new Vector2(-240f, -242f), new Vector2(240f, 242f), useMainMenuFrame: true, redOutline: true);
 
             BloodlinesUIHelper.CreateText(card, "Header", "Campaign Paused", 30, TextAnchor.MiddleCenter,
                 BloodlinesUIHelper.RedHover,
@@ -40,13 +40,13 @@ namespace WarGame.Campaign
             GameObject stackGo = new GameObject("Buttons");
             stackGo.transform.SetParent(card, false);
             RectTransform stackRt = stackGo.AddComponent<RectTransform>();
-            stackRt.anchorMin = new Vector2(0.12f, 0.08f);
-            stackRt.anchorMax = new Vector2(0.88f, 0.78f);
+            stackRt.anchorMin = new Vector2(0.12f, 0.07f);
+            stackRt.anchorMax = new Vector2(0.88f, 0.80f);
             stackRt.offsetMin = Vector2.zero;
             stackRt.offsetMax = Vector2.zero;
 
             VerticalLayoutGroup vlg = stackGo.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 12f;
+            vlg.spacing = 10f;
             vlg.childAlignment = TextAnchor.MiddleCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -56,18 +56,29 @@ namespace WarGame.Campaign
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
 
-            AddPauseBtn(stackRt, "ResumeCampaignBtn", "Resume Campaign", 20, _displayFont, b3, true, 54f, ClosePauseMenu);
-            AddPauseBtn(stackRt, "PauseSaveLoadBtn", "Save / Load", 18, _bodyFont, b1, false, 48f, () =>
+            AddPauseBtn(stackRt, "ResumeCampaignBtn", "Resume Campaign", 20, _displayFont, b3, true, 52f, ClosePauseMenu);
+            AddPauseBtn(stackRt, "PauseSaveGameBtn", "Save Game", 18, _bodyFont, b1, false, 46f, () =>
             {
                 ClosePauseMenu();
-                ToggleQuickSaveModal();
+                if (SaveSlotModalUI.Instance != null)
+                    SaveSlotModalUI.Instance.OpenSaveMode();
+                else
+                    ToggleQuickSaveModal();
             });
-            AddPauseBtn(stackRt, "PauseOptionsBtn", "Options", 18, _bodyFont, b1, false, 48f, () =>
+            AddPauseBtn(stackRt, "PauseLoadGameBtn", "Load Game", 18, _bodyFont, b1, false, 46f, () =>
+            {
+                ClosePauseMenu();
+                if (SaveSlotModalUI.Instance != null)
+                    SaveSlotModalUI.Instance.OpenLoadMode();
+                else
+                    ToggleQuickSaveModal();
+            });
+            AddPauseBtn(stackRt, "PauseOptionsBtn", "Options", 18, _bodyFont, b1, false, 46f, () =>
             {
                 if (OptionsMenuUI.Instance != null)
                     OptionsMenuUI.Instance.Open();
             });
-            AddPauseBtn(stackRt, "PauseMainMenuBtn", "Return to Main Menu", 18, _bodyFont, b1, false, 48f, () =>
+            AddPauseBtn(stackRt, "PauseMainMenuBtn", "Return to Main Menu", 18, _bodyFont, b1, false, 46f, () =>
             {
                 ClosePauseMenu();
                 _manager?.ReturnToMainMenu();
@@ -87,6 +98,8 @@ namespace WarGame.Campaign
                 le.preferredHeight = height;
                 le.minHeight = height;
             }
+            if (sb.label != null)
+                FontSizeScaler.Attach(sb.label, fontSize, true);
         }
 
         public void OpenPauseMenu()
@@ -128,6 +141,8 @@ namespace WarGame.Campaign
 
         public void CloseSaveModal()
         {
+            if (SaveSlotModalUI.IsOpen)
+                SaveSlotModalUI.Instance.Close();
             if (_saveModalRoot != null && _saveModalRoot.activeSelf)
                 _saveModalRoot.SetActive(false);
         }
