@@ -46,6 +46,13 @@ namespace WarGame.Campaign
             {
                 ToggleQuestJournal();
             }
+            else if (Input.GetKeyDown(KeyCode.L))
+            {
+                if (EconomyUI != null && EconomyUI.IsOpen)
+                    EconomyUI.Close();
+                else
+                    OpenEconomyModal(0);
+            }
         }
 
         private void RecordQuestMapView(CampaignMapView view)

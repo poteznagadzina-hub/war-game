@@ -113,8 +113,14 @@ namespace WarGame.Campaign
             elopeBtn.button.interactable = canElope;
 
             // Dual Meters: Personal Affection vs House Approval
-            AddInlineMeter(card, "Personal Affection", c.personalAffection, ColPink, -52f, -32f);
-            AddInlineMeter(card, "House Approval", c.houseApproval, ColBlue, -76f, -56f);
+            int courtIdForTip = c.courtshipId;
+            Text affLbl = AddInlineMeter(card, "Personal Affection", c.personalAffection, ColPink, -52f, -32f);
+            affLbl.raycastTarget = true;
+            TooltipTrigger.AttachDynamic(affLbl.gameObject, () => MathBreakdownBuilder.BuildCourtshipApproval(state, _manager?.World, courtIdForTip, forHouseApproval: false));
+
+            Text houseLbl = AddInlineMeter(card, "House Approval", c.houseApproval, ColBlue, -76f, -56f);
+            houseLbl.raycastTarget = true;
+            TooltipTrigger.AttachDynamic(houseLbl.gameObject, () => MathBreakdownBuilder.BuildCourtshipApproval(state, _manager?.World, courtIdForTip, forHouseApproval: true));
 
             // Luxury Gift picker (cargo + warehouse)
             List<LuxuryGiftOption> gifts = CourtshipEngine.GetAvailableLuxuryGifts(state, _manager.World, state.playerLordId, c.courtshipId);
@@ -185,14 +191,15 @@ namespace WarGame.Campaign
             }
         }
 
-        private void AddInlineMeter(Transform parent, string label, float val, Color tint, float yBot, float yTop)
+        private Text AddInlineMeter(Transform parent, string label, float val, Color tint, float yBot, float yTop)
         {
-            BloodlinesUIHelper.CreateText(parent, $"Lbl_{label}", $"{label}: {val:0}/100", 10, TextAnchor.MiddleLeft,
+            Text lbl = BloodlinesUIHelper.CreateText(parent, $"Lbl_{label}", $"{label}: {val:0}/100", 10, TextAnchor.MiddleLeft,
                 BloodlinesUIHelper.MainWhite, new Vector2(0.02f, 1f), new Vector2(0.32f, 1f),
                 new Vector2(0f, yBot), new Vector2(0f, yTop), _bodyFont, FontStyle.Bold);
             Image fill = BloodlinesUIHelper.CreateProgressBar(parent, $"Bar_{label}", _theme, _white,
                 new Vector2(0.33f, 1f), new Vector2(0.98f, 1f), new Vector2(0f, yBot + 4f), new Vector2(0f, yTop - 4f), false, tint);
             fill.fillAmount = Mathf.Clamp01(val / 100f);
+            return lbl;
         }
     }
 }

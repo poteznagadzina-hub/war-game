@@ -103,10 +103,14 @@ namespace WarGame.Campaign
                 (string.IsNullOrEmpty(originTag) ? string.Empty : $"  <size=10><color=#8CD97A>{originTag}</color></size>");
 
             float topOffset = isEditing ? -42f : -8f;
-            BloodlinesUIHelper.CreateText(row, "Info", topLine + "\n" + subLine, 12, TextAnchor.UpperLeft,
+            Text regInfoTxt = BloodlinesUIHelper.CreateText(row, "Info", topLine + "\n" + subLine, 12, TextAnchor.UpperLeft,
                 BloodlinesUIHelper.MainWhite,
                 new Vector2(0f, 1f), new Vector2(0.75f, 1f), new Vector2(10f, topOffset - 40f), new Vector2(-4f, topOffset),
                 _bodyFont, FontStyle.Normal);
+            regInfoTxt.raycastTarget = true;
+            CampaignSquadEntry capturedEntry = entry;
+            TooltipTrigger.AttachDynamic(regInfoTxt.gameObject, () =>
+                MathBreakdownBuilder.BuildRegimentStrength(state, world, player, capturedEntry));
 
             // Optional inline Rename input row
             if (isEditing && reg != null)

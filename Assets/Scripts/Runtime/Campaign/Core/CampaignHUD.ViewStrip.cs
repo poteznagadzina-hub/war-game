@@ -42,9 +42,9 @@ namespace WarGame.Campaign
             vHlg.childForceExpandHeight = true;
 
             _viewButtons.Clear();
-            AddViewButton(vRt, CampaignMapView.Campaign, "[F1] Campaign", b3);
-            AddViewButton(vRt, CampaignMapView.Politics, "[F2] Politics", b3);
-            AddViewButton(vRt, CampaignMapView.Economy, "[F3] Economy", b3);
+            AddViewButton(vRt, CampaignMapView.Campaign, "Campaign", "War fronts, armies, and sieges map view.", "F1", b3);
+            AddViewButton(vRt, CampaignMapView.Politics, "Politics", "Diplomacy, lords, and realm loyalty map view.", "F2", b3);
+            AddViewButton(vRt, CampaignMapView.Economy, "Economy", "Trade prosperity, prices, deficits, and flow map view.", "F3", b3);
 
             // 2. Compact Contextual KPI Strip (with Economy Good Filter & Quick Modal Button)
             _contextStripRt = BloodlinesUIHelper.CreatePanel(parent, "ViewContextStrip", _theme, _white,
@@ -92,11 +92,12 @@ namespace WarGame.Campaign
             _legendText.raycastTarget = false;
         }
 
-        private void AddViewButton(Transform parent, CampaignMapView view, string label, BloodlinesButtonSprites sprites)
+        private void AddViewButton(Transform parent, CampaignMapView view, string label, string tipSummary, string hotkey, BloodlinesButtonSprites sprites)
         {
             StyledButton sb = BloodlinesUIHelper.CreateButton(parent, $"View_{view}", label, 13, _bodyFont,
                 sprites, _white, view == CampaignMapView.Campaign, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => _manager?.SetMapView(view));
+            TooltipTrigger.Attach(sb.button.gameObject, $"{label} View", tipSummary, hotkey);
             _viewButtons[view] = sb;
         }
 

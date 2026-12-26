@@ -353,6 +353,17 @@ namespace WarGame.Campaign
             NotifyStateChanged(msg);
         }
 
+        public void ToggleGlossaryModal()
+        {
+            if (GlossaryUI == null) return;
+            GlossaryUI.Toggle();
+            if (GlossaryUI.IsOpen)
+            {
+                MarchPreviewPill?.Hide();
+                TooltipUI?.HideImmediate();
+            }
+        }
+
         public void CloseAllModals()
         {
             if (PoliticsUI != null && PoliticsUI.IsOpen) PoliticsUI.Close();
@@ -364,8 +375,10 @@ namespace WarGame.Campaign
             if (TournamentMiniGame != null && TournamentMiniGame.IsOpen) TournamentMiniGame.Close();
             if (CharacterSheet != null && CharacterSheet.IsOpen) CharacterSheet.Close();
             if (QuestJournal != null && QuestJournal.IsOpen) QuestJournal.Close();
+            if (GlossaryUI != null && GlossaryUI.IsOpen) GlossaryUI.Close();
             if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.Hide();
             if (AlertsUI != null && AlertsUI.IsOpen) AlertsUI.Close();
+            MarchPreviewPill?.Hide();
             SelectedFiefId = -1;
             _mapRefreshNeeded = true;
         }
@@ -530,8 +543,46 @@ namespace WarGame.Campaign
                 else if (fiefId <= 0)
                     MapRenderer?.ClearHoveredPathPreview();
 
+                UpdateMarchPreviewPill(fiefId);
                 HudUI?.RefreshNow();
             }
+            else
+            {
+                MarchPreviewPill?.Hide();
+            }
+        }
+
+        private void UpdateMarchPreviewPill(int fiefId)
+        {
+            if (MarchPreviewPill == null || State == null || World == null) return;
+
+            bool blocked = fiefId <= 0 ||
+                           IsBlockingOverlayActive ||
+                           (GlossaryUI != null && GlossaryUI.IsOpen) ||
+                           (PoliticsUI != null && PoliticsUI.IsOpen) ||
+                           (DiplomacyUI != null && DiplomacyUI.IsOpen) ||
+                           (WarhostUI != null && WarhostUI.IsOpen) ||
+                           (EconomyUI != null && EconomyUI.IsOpen) ||
+                           (TreasuryUI != null && TreasuryUI.IsOpen) ||
+                           (DynastyUI != null && DynastyUI.IsOpen) ||
+                           (QuestJournal != null && QuestJournal.IsOpen) ||
+                           CaptivitySystem.IsPlayerImprisoned(State);
+
+            if (blocked)
+            {
+                MarchPreviewPill.Hide();
+                return;
+            }
+
+            LordState player = State.GetPlayerLord();
+            if (player == null || player.army == null)
+            {
+                MarchPreviewPill.Hide();
+                return;
+            }
+
+            MarchPreviewData preview = MarchPreviewCalculator.CalculateToFief(State, World, TerrainGrid, player, fiefId);
+            MarchPreviewPill.ShowPreview(preview);
         }
 
         private void HandleFiefClicked(int fiefId)

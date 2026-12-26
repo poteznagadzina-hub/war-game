@@ -53,6 +53,9 @@ namespace WarGame.Campaign
         public LegacySummaryUI LegacySummary { get; private set; }
         public CampaignActionRouter ActionRouter { get; private set; }
         public ActionAlertsDropdownUI AlertsUI { get; private set; }
+        public HoverTooltipUI TooltipUI { get; private set; }
+        public GlossaryModalUI GlossaryUI { get; private set; }
+        public WorldMapMarchPreviewPill MarchPreviewPill { get; private set; }
 
         private BattleHUD _battleHud;
         private CampaignBattleContext _activeTacticalBattleCtx;
@@ -218,6 +221,15 @@ namespace WarGame.Campaign
 
             InitializeQuestUI(canvasRoot, theme);
 
+            MarchPreviewPill = gameObject.AddComponent<WorldMapMarchPreviewPill>();
+            MarchPreviewPill.Initialize(canvasRoot, theme);
+
+            GlossaryUI = gameObject.AddComponent<GlossaryModalUI>();
+            GlossaryUI.Initialize(canvasRoot, theme);
+
+            TooltipUI = gameObject.AddComponent<HoverTooltipUI>();
+            TooltipUI.Initialize(canvasRoot, theme);
+
             GameSettingsStore.OnSettingsChanged += HandleGameSettingsChanged;
             ApplySettingsToCampaign(GameSettingsStore.Current, refreshVisuals: false);
 
@@ -260,12 +272,16 @@ namespace WarGame.Campaign
             if (!isMap || Sim == null || State == null)
                 return;
 
-            // Escape precedence: InputField -> OptionsMenu -> AlertsDropdown -> EncounterModal -> TournamentMiniGame -> SaveModal -> PauseMenu -> Drawers -> Open PauseMenu
+            // Escape precedence: InputField -> OptionsMenu -> Glossary -> AlertsDropdown -> EncounterModal -> TournamentMiniGame -> SaveModal -> PauseMenu -> Drawers -> Open PauseMenu
             if (!CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
             {
                 if (OptionsMenuUI.IsOpen)
                 {
                     OptionsMenuUI.Instance.Close();
+                }
+                else if (GlossaryUI != null && GlossaryUI.IsOpen)
+                {
+                    GlossaryUI.Close();
                 }
                 else if (AlertsUI != null && AlertsUI.IsOpen)
                 {
@@ -348,6 +364,8 @@ namespace WarGame.Campaign
             {
                 MapRenderer?.SetVisible(true);
                 MapRenderer?.ClearHoveredPathPreview();
+                MarchPreviewPill?.Hide();
+                TooltipUI?.HideImmediate();
                 _mapRefreshNeeded = true;
             }
             else if (to == BattlePhase.CampaignMap)
@@ -360,6 +378,8 @@ namespace WarGame.Campaign
             {
                 MapRenderer?.SetVisible(false);
                 MapRenderer?.ClearHoveredPathPreview();
+                MarchPreviewPill?.Hide();
+                TooltipUI?.HideImmediate();
                 if (SetupUI != null && SetupUI.IsOpen) SetupUI.Close();
                 if (CharacterCreation != null && CharacterCreation.IsOpen) CharacterCreation.Close();
                 if (LegacySummary != null && LegacySummary.IsOpen) LegacySummary.Close();

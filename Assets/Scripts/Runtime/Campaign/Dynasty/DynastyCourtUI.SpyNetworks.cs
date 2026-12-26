@@ -134,7 +134,7 @@ namespace WarGame.Campaign
                         SetFeedback(msg);
                     });
 
-                BloodlinesUIHelper.CreateButton(row, "OpGates", $"Bribe Gates ({SpyNetworkEngine.BribeGatesCost:0})", 10, _bodyFont, b1, _white,
+                StyledButton bribeGatesBtn = BloodlinesUIHelper.CreateButton(row, "OpGates", $"Bribe Gates ({SpyNetworkEngine.BribeGatesCost:0})", 10, _bodyFont, b1, _white,
                     strength >= SpyNetworkEngine.BribeGatesCost,
                     new Vector2(0.265f, 0.08f), new Vector2(0.50f, 0.37f), Vector2.zero, Vector2.zero,
                     () =>
@@ -142,6 +142,7 @@ namespace WarGame.Campaign
                         SpyNetworkEngine.ExecuteBribeSiegeGates(state, player.kingdomId, tgtId, -1, out string msg);
                         SetFeedback(msg);
                     });
+                TooltipTrigger.AttachDynamic(bribeGatesBtn.button.gameObject, () => MathBreakdownBuilder.BuildBribeGatesPreview(state, player.kingdomId, tgtId));
 
                 BloodlinesUIHelper.CreateButton(row, "OpPlot", $"Boost Plot ({SpyNetworkEngine.BoostPlotCost:0})", 10, _bodyFont, b1, _white,
                     strength >= SpyNetworkEngine.BorderTierStrength,
