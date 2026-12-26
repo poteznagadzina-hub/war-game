@@ -155,6 +155,9 @@ namespace CampaignSimTests
                 // In-Game Glossary / Codex Catalog (63 deep guides + 16 quick-reference terms)
                 GlossaryCatalogTests.Register(Run, () => _world);
 
+                // Autonomous Kingdom AI Director (Postures, Pacing, Economy, Coalitions, 30-Year Observer)
+                KingdomAiTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

@@ -65,6 +65,7 @@ namespace WarGame.Campaign
             SpeedLevel = 0;
             _lastNonZeroSpeed = 1;
             CampaignIntelEngine.EnsureInitialized(State, World);
+            KingdomAiDirector.EnsureInitialized(State, World, Rng);
             InitQuestsForNewCampaign(guidedQuestsEnabled);
             InitGrandStoryForNewCampaign();
             OnStateChanged?.Invoke();
@@ -78,6 +79,7 @@ namespace WarGame.Campaign
             Rng = new Random(State.seed + State.totalDays * 37 + 17);
             CharacterSystem.EnsureAllLordsHaveProfiles(State, Rng);
             CampaignIntelEngine.EnsureInitialized(State, World);
+            KingdomAiDirector.EnsureInitialized(State, World, Rng);
             EnsureQuestsOnLoad();
             EnsureGrandStoryOnLoad();
             _dayAccumulator = 0f;
@@ -230,6 +232,9 @@ namespace WarGame.Campaign
 
             // 5c. Fog of War, Courier Reports, Ghost Markers & Spy Networks
             CampaignIntelEngine.DailyTick(State, World, Rng);
+
+            // 5c-2. Autonomous Kingdom AI Director (staggered monthly tick: 1 kingdom per 5 days)
+            KingdomAiDirector.DailyTick(State, World, Rng, HandleFiefAnnexed);
 
             // 5d. Frontier Bandits, War Deserters, Smugglers & Hideouts (caps, despawn, discovery, prosperity drain)
             CampaignFeatureFlags flags = CampaignFeatureFlagsRegistry.Get(State);
