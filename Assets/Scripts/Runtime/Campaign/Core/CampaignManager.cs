@@ -55,6 +55,7 @@ namespace WarGame.Campaign
         public ActionAlertsDropdownUI AlertsUI { get; private set; }
         public HoverTooltipUI TooltipUI { get; private set; }
         public GlossaryModalUI GlossaryUI { get; private set; }
+        public DevToolsOverlayUI DevToolsUI { get; private set; }
         public WorldMapMarchPreviewPill MarchPreviewPill { get; private set; }
 
         private BattleHUD _battleHud;
@@ -235,6 +236,9 @@ namespace WarGame.Campaign
 
             InitializeQuickSearchUI(canvasRoot, theme);
 
+            DevToolsUI = gameObject.AddComponent<DevToolsOverlayUI>();
+            DevToolsUI.Initialize(canvasRoot, theme, this);
+
             GameSettingsStore.OnSettingsChanged += HandleGameSettingsChanged;
             ApplySettingsToCampaign(GameSettingsStore.Current, refreshVisuals: false);
 
@@ -277,12 +281,23 @@ namespace WarGame.Campaign
             if (!isMap || Sim == null || State == null)
                 return;
 
-            // Escape precedence: InputField/ModalEsc -> OptionsMenu -> QuickSearch -> Glossary -> AlertsDropdown -> EncounterModal -> TournamentMiniGame -> SaveModal -> PauseMenu -> Drawers -> Open PauseMenu
+            // Developer Tools / Debug Overlay (F12) — guarded against active InputField typing
+            if (DevToolsUI != null && DevToolsOverlayUI.RuntimeEnabled &&
+                !CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.F12))
+            {
+                DevToolsUI.Toggle();
+            }
+
+            // Escape precedence: InputField/ModalEsc -> DevTools -> OptionsMenu -> QuickSearch -> Glossary -> AlertsDropdown -> EncounterModal -> TournamentMiniGame -> SaveModal -> PauseMenu -> Drawers -> Open PauseMenu
             bool escConsumedThisFrame = QuickSearchOverlayUI.LastEscHandledFrame == Time.frameCount ||
                                         SaveSlotModalUI.LastEscHandledFrame == Time.frameCount;
             if (!escConsumedThisFrame && !CampaignInputGuard.IsTypingInInputField() && Input.GetKeyDown(KeyCode.Escape))
             {
-                if (OptionsMenuUI.IsOpen)
+                if (DevToolsOverlayUI.IsOpen)
+                {
+                    DevToolsUI.Close();
+                }
+                else if (OptionsMenuUI.IsOpen)
                 {
                     OptionsMenuUI.Instance.Close();
                 }
@@ -543,7 +558,10 @@ namespace WarGame.Campaign
         {
             if (SaveStore == null || State == null) return false;
 
+            bool fogGuard = DevToolsUI != null && DevToolsUI.BeginSaveSafeFogGuard(State);
             bool ok = SaveStore.SaveSlot(slotName, State);
+            if (fogGuard) DevToolsUI.EndSaveSafeFogGuard(State, true);
+
             if (ok)
                 HudUI?.ShowToast($"Saved campaign to '{CampaignSaveStore.SanitizeSlotName(slotName)}'.", ToastGreen);
             else
@@ -553,8 +571,10 @@ namespace WarGame.Campaign
 
         public void SaveAutosave()
         {
-            if (SaveStore != null && State != null)
-                SaveStore.SaveAutosave(State);
+            if (SaveStore == null || State == null) return;
+            bool fogGuard = DevToolsUI != null && DevToolsUI.BeginSaveSafeFogGuard(State);
+            SaveStore.SaveAutosave(State);
+            if (fogGuard) DevToolsUI.EndSaveSafeFogGuard(State, true);
         }
 
         public void ReturnToMainMenu()
@@ -562,6 +582,8 @@ namespace WarGame.Campaign
             if (State != null)
                 SaveAutosave();
 
+            DevToolsUI?.ResetSessionOverrides();
+            DevToolsUI?.Close();
             Sim?.SetPaused(true);
             SetupUI?.Close();
             CharacterCreation?.Close();

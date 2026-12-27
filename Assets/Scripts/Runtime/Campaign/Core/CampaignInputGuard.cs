@@ -21,7 +21,7 @@ namespace WarGame.Campaign
 
         public static bool IsHotkeyBlocked()
         {
-            return IsTypingInInputField() || QuickSearchOverlayUI.IsOpen || SaveSlotModalUI.IsOpen;
+            return IsTypingInInputField() || QuickSearchOverlayUI.IsOpen || SaveSlotModalUI.IsOpen || DevToolsOverlayUI.IsOpen;
         }
     }
 }
