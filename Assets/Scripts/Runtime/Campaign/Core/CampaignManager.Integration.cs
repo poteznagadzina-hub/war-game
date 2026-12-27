@@ -794,7 +794,7 @@ namespace WarGame.Campaign
             MapRenderer.RefreshVisuals(null, MapMode.Political, startFief, HoveredFiefId, previewKingdom);
         }
 
-        private void RefreshCampaignMapVisuals()
+        public void RefreshCampaignMapVisuals()
         {
             if (MapRenderer == null) return;
             MapRenderer.RefreshVisuals(State, ActiveMapMode, SelectedFiefId, HoveredFiefId, -1, ActiveView, SelectedEconomyGoodId);
