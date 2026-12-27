@@ -27,9 +27,13 @@ namespace WarGame
         private Image _leadershipConnImg;
         private Image _tacticsConnImg;
 
+        private const float DoubleClickWindowSec = 0.32f;
+
         private readonly Dictionary<SkillId, StyledButton> _nodeButtons = new Dictionary<SkillId, StyledButton>();
         private SkillId _selectedSkill = SkillId.InspiringBanner;
         private SkillId _lastSelectedSkill = (SkillId)(-1);
+        private SkillId _lastClickedSkill = (SkillId)(-1);
+        private float _lastClickTime = -10f;
         private BattlePhase _lastPhase = (BattlePhase)(-1);
 
         public void Initialize(Transform canvasRoot, BloodlinesUITheme theme)
@@ -78,7 +82,7 @@ namespace WarGame
 
             RectTransform card = BloodlinesUIHelper.CreatePanel(_root.transform, "SkillTreeCard", _theme, _white,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-610f, -410f), new Vector2(610f, 410f), useMainMenuFrame: true, redOutline: true);
+                new Vector2(-590f, -350f), new Vector2(590f, 350f), useMainMenuFrame: true, redOutline: true);
 
             BloodlinesUIHelper.CreateText(card, "Header", "War College — Commander Skill Tree", 34, TextAnchor.MiddleCenter,
                 BloodlinesUIHelper.RedHover,
@@ -206,8 +210,27 @@ namespace WarGame
                 b2, _white, false, anchorMin, anchorMax, Vector2.zero, Vector2.zero,
                 () =>
                 {
+                    BattleManager mgr = BattleManager.Instance;
+                    float now = Time.unscaledTime;
+                    bool isDoubleClick = id == _lastClickedSkill && (now - _lastClickTime) <= DoubleClickWindowSec;
                     _selectedSkill = id;
-                    RefreshUI(BattleManager.Instance);
+
+                    if (isDoubleClick)
+                    {
+                        _lastClickTime = -10f;
+                        _lastClickedSkill = (SkillId)(-1);
+                        if (mgr?.Skills != null && mgr.Skills.CanUpgrade(id, out _) && mgr.Skills.TryUpgrade(id))
+                        {
+                            mgr.Audio?.PlayHorn();
+                        }
+                    }
+                    else
+                    {
+                        _lastClickedSkill = id;
+                        _lastClickTime = now;
+                    }
+
+                    RefreshUI(mgr);
                 });
             _nodeButtons[id] = btn;
         }
@@ -221,7 +244,8 @@ namespace WarGame
             _pointsBanner.text =
                 $"Available Skill Points: <color=#FFFFFF>{skills.AvailablePoints}</color>   |   " +
                 $"Spent: {skills.SpentPoints} / {SkillTreeStore.MaxTotalPoints}   |   " +
-                $"Battles: {prof.battlesPlayed}  ({prof.victories} Victories)";
+                $"Battles: {prof.battlesPlayed}  ({prof.victories} Victories)   |   " +
+                $"<color=#B8B2A6>Double-click ready node to invest</color>";
 
             _leadershipConnImg.color = skills.GetLevel(SkillId.InspiringBanner) >= 1
                 ? BloodlinesUIHelper.GoldAccent

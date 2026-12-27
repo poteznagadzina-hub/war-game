@@ -39,7 +39,7 @@ namespace WarGame.Campaign
                     {
                         new QuestStepDef("Switch Map Views (F1/F2/F3)", 3, QuestActionTargetKind.SwitchViewEconomy),
                         new QuestStepDef("Inspect warhost supply", 1, QuestActionTargetKind.OpenWarhost),
-                        new QuestStepDef("March to another fief", 1, QuestActionTargetKind.FocusNeighborFief)
+                        new QuestStepDef("Double-click a destination fief to march your warhost", 1, QuestActionTargetKind.FocusNeighborFief)
                     },
                     rewards = new List<QuestRewardDef>
                     {

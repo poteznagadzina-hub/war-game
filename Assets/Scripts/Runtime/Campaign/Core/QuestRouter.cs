@@ -188,7 +188,7 @@ namespace WarGame.Campaign
                 if (targetId > 0)
                 {
                     manager.FocusOnFief(targetId);
-                    manager.HudUI?.ShowToast("Right-click a province to march.", CueGold);
+                    manager.HudUI?.ShowToast("Double-click a destination fief to march your warhost.", CueGold);
                     return;
                 }
             }

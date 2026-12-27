@@ -156,7 +156,7 @@ namespace WarGame
                 () => Campaign.CampaignManager.Instance?.OpenCampaignSetup(false));
             AddMenuButtonHeight(worldCampaignBtn, 56f);
 
-            _continueCampaignBtn = BloodlinesUIHelper.CreateButton(stackRt, "ContinueCampaignBtn", "Continue Campaign", 22, _displayFont, b1, _white, false,
+            _continueCampaignBtn = BloodlinesUIHelper.CreateButton(stackRt, "ContinueCampaignBtn", "Resume Game", 22, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => Campaign.CampaignManager.Instance?.ContinueLatestCampaign());
             AddMenuButtonHeight(_continueCampaignBtn, 48f);

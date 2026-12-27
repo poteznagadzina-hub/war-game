@@ -6,14 +6,16 @@ namespace WarGame.Campaign
 {
     /// <summary>
     /// Compact, collapsible Bloodlines Quest Tracker HUD displaying up to 3 pinned active quests.
-    /// Anchored top-left (x: 8..308, y: -70 downward) so it clears the Chronicle Panel (y: 8..224)
-    /// and Urgent Alert Pill (x: 310..970) cleanly at 1280x720.
+    /// Anchored top-left (x: 8..294, y: -70 downward) so it clears the Chronicle Panel (y: 8..224),
+    /// Urgent Alert Pill, Fief Inspector/Build panels, and Issues dropdown cleanly at 1280x720.
     /// </summary>
     public class QuestTrackerHUD : MonoBehaviour
     {
-        private const float PanelWidth = 300f;
+        private const float PanelWidth = 286f;
         private const float HeaderHeight = 36f;
         private const float MaxBodyHeight = 326f;
+        private const float TopOffset = 70f;
+        private const float BottomReservedHeight = 236f;
 
         private BloodlinesUITheme _theme;
         private CampaignManager _manager;
@@ -21,6 +23,7 @@ namespace WarGame.Campaign
         private Sprite _white;
 
         private GameObject _root;
+        private RectTransform _canvasRt;
         private RectTransform _panelRt;
         private RectTransform _bodyRt;
         private RectTransform _listContent;
@@ -35,12 +38,21 @@ namespace WarGame.Campaign
         {
             _theme = theme;
             _manager = manager;
+            _canvasRt = canvasRoot as RectTransform;
             Font fallback = ProceduralArt.GetGameFont();
             _bodyFont = theme != null && theme.bodyFont != null ? theme.bodyFont : fallback;
             _white = ProceduralArt.GetWhitePixel();
 
             BuildUI(canvasRoot);
-            if (_root != null) _root.SetActive(false);
+            if (_root != null)
+            {
+                // Layer directly above base CampaignHUDRoot so Fief Inspector, Issues dropdown,
+                // modals, and Pause Menu always render cleanly on top of the pinned quest tracker.
+                Transform hudRoot = canvasRoot != null ? canvasRoot.Find("CampaignHUDRoot") : null;
+                if (hudRoot != null)
+                    _root.transform.SetSiblingIndex(hudRoot.GetSiblingIndex() + 1);
+                _root.SetActive(false);
+            }
         }
 
         public void RefreshNow()
@@ -75,11 +87,14 @@ namespace WarGame.Campaign
             if (_bodyRt != null)
                 _bodyRt.gameObject.SetActive(!_collapsed);
 
-            float targetH = _collapsed ? HeaderHeight : (HeaderHeight + (pinned.Count == 0 ? 48f : Mathf.Min(MaxBodyHeight, pinned.Count * 108f + 10f)));
+            float canvasH = (_canvasRt != null && _canvasRt.rect.height > 100f) ? _canvasRt.rect.height : 720f;
+            float maxTotalH = Mathf.Max(HeaderHeight + 48f, canvasH - TopOffset - BottomReservedHeight);
+            float maxAllowedBodyH = Mathf.Min(MaxBodyHeight, Mathf.Max(48f, maxTotalH - HeaderHeight));
+            float targetH = _collapsed ? HeaderHeight : (HeaderHeight + (pinned.Count == 0 ? 48f : Mathf.Min(maxAllowedBodyH, pinned.Count * 116f + 10f)));
             if (_panelRt != null)
             {
-                _panelRt.offsetMin = new Vector2(8f, -70f - targetH);
-                _panelRt.offsetMax = new Vector2(8f + PanelWidth, -70f);
+                _panelRt.offsetMin = new Vector2(8f, -TopOffset - targetH);
+                _panelRt.offsetMax = new Vector2(8f + PanelWidth, -TopOffset);
             }
 
             if (_collapsed) return;
@@ -115,7 +130,7 @@ namespace WarGame.Campaign
         {
             _panelRt = BloodlinesUIHelper.CreatePanel(canvasRoot, "QuestTrackerHUD", _theme, _white,
                 new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(8f, -70f - HeaderHeight), new Vector2(8f + PanelWidth, -70f),
+                new Vector2(8f, -TopOffset - HeaderHeight), new Vector2(8f + PanelWidth, -TopOffset),
                 useMainMenuFrame: false, redOutline: false);
             _root = _panelRt.gameObject;
 
@@ -162,7 +177,7 @@ namespace WarGame.Campaign
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
             int stepCount = def.steps != null ? def.steps.Count : 0;
-            float cardH = 26f + stepCount * 22f + 22f;
+            float cardH = 26f + stepCount * 24f + 22f;
 
             GameObject card = new GameObject($"PinnedQuest_{def.id}");
             card.transform.SetParent(_listContent, false);
@@ -179,7 +194,7 @@ namespace WarGame.Campaign
             Text title = BloodlinesUIHelper.CreateText(card.transform, "Title", $"<b>{def.title}</b>", 12, TextAnchor.MiddleLeft,
                 BloodlinesUIHelper.GoldAccent,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, -24f), new Vector2(-60f, -2f),
-                _bodyFont, FontStyle.Bold);
+                _bodyFont, FontStyle.Bold, protectOverflow: true);
             title.raycastTarget = false;
 
             BloodlinesUIHelper.CreateButton(card.transform, "UnpinBtn", "P", 10, _bodyFont, b1, _white, false,
@@ -208,7 +223,7 @@ namespace WarGame.Campaign
                 QuestStepProgress sProg = i < rec.steps.Count ? rec.steps[i] : null;
                 bool done = sProg != null && sProg.completed;
                 int cur = sProg != null ? sProg.current : 0;
-                float topY = -24f - i * 22f;
+                float topY = -24f - i * 24f;
 
                 string mark = done ? "<color=#78D872>[✓]</color>" : "[ ]";
                 string col = done ? "#8E9E8C" : "#E6E2DC";
@@ -217,8 +232,8 @@ namespace WarGame.Campaign
 
                 Text sTxt = BloodlinesUIHelper.CreateText(card.transform, $"Step_{i}", txt, 10, TextAnchor.MiddleLeft,
                     BloodlinesUIHelper.MainWhite,
-                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, topY - 20f), new Vector2(done ? -8f : -62f, topY),
-                    _bodyFont, FontStyle.Normal);
+                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, topY - 22f), new Vector2(done ? -8f : -62f, topY),
+                    _bodyFont, FontStyle.Normal, protectOverflow: true);
                 sTxt.raycastTarget = false;
                 sTxt.horizontalOverflow = HorizontalWrapMode.Wrap;
 
@@ -226,7 +241,7 @@ namespace WarGame.Campaign
                 {
                     QuestActionTargetKind action = sDef.actionTarget;
                     BloodlinesUIHelper.CreateButton(card.transform, $"Show_{i}", "Show Me", 9, _bodyFont, b1, _white, false,
-                        new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-58f, topY - 19f), new Vector2(-4f, topY - 1f),
+                        new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-58f, topY - 20f), new Vector2(-4f, topY - 2f),
                         () => QuestRouter.ExecuteShowMe(_manager, action));
                 }
             }
@@ -236,7 +251,7 @@ namespace WarGame.Campaign
             Text rTxt = BloodlinesUIHelper.CreateText(card.transform, "Rewards", $"<color=#E8C257>{badges}</color>", 10,
                 TextAnchor.MiddleLeft, BloodlinesUIHelper.GoldAccent,
                 new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(8f, 3f), new Vector2(-8f, 20f),
-                _bodyFont, FontStyle.Bold);
+                _bodyFont, FontStyle.Bold, protectOverflow: true);
             rTxt.raycastTarget = false;
         }
 

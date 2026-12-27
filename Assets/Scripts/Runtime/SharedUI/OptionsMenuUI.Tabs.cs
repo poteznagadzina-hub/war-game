@@ -73,7 +73,7 @@ namespace WarGame
             hlg.childForceExpandHeight = true;
 
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
-            string[] names = { "Small (85%)", "Normal (100%)", "Large (115%)", "XL (130%)" };
+            string[] names = { "Small (90%)", "Normal (100%)", "Large (115%)", "XL (130%)" };
             for (int i = 0; i < 4; i++)
             {
                 FontSizePreset preset = (FontSizePreset)i;
@@ -88,10 +88,11 @@ namespace WarGame
             }
 
             // UI Scale Slider (independent from Font Size)
-            _uiScaleSlider = AddSliderRow(root.transform, "UiScaleRow", "UI Scale (Canvas)", 0.80f, 1.30f, out _uiScaleValText, val =>
+            _uiScaleSlider = AddSliderRow(root.transform, "UiScaleRow", "UI Scale (Canvas)",
+                UiScaleController.MinUiScale, UiScaleController.MaxUiScale, out _uiScaleValText, val =>
             {
                 if (_syncingUI) return;
-                float snapped = Mathf.Round(val * 20f) / 20f;
+                float snapped = Mathf.Clamp(Mathf.Round(val * 20f) / 20f, UiScaleController.MinUiScale, UiScaleController.MaxUiScale);
                 GameSettingsStore.Current.uiScale = snapped;
                 _uiScaleValText.text = $"{Mathf.RoundToInt(snapped * 100f)}%";
                 GameSettingsStore.NotifyChanged(saveToDisk: true, applyDisplay: false);

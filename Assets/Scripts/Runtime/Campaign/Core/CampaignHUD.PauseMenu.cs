@@ -56,7 +56,7 @@ namespace WarGame.Campaign
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
 
-            AddPauseBtn(stackRt, "ResumeCampaignBtn", "Resume Campaign", 20, _displayFont, b3, true, 52f, ClosePauseMenu);
+            AddPauseBtn(stackRt, "ResumeCampaignBtn", "Resume Game", 20, _displayFont, b3, true, 52f, ClosePauseMenu);
             AddPauseBtn(stackRt, "PauseSaveGameBtn", "Save Game", 18, _bodyFont, b1, false, 46f, () =>
             {
                 ClosePauseMenu();

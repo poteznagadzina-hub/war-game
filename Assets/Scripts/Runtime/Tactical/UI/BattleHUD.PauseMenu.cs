@@ -59,7 +59,7 @@ namespace WarGame
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
 
-            AddTacticalPauseBtn(stackRt, "ResumeBattleBtn", "Resume Battle", 20, _displayFont, b3, true, 54f, ClosePauseMenu);
+            AddTacticalPauseBtn(stackRt, "ResumeBattleBtn", "Resume Game", 20, _displayFont, b3, true, 54f, ClosePauseMenu);
             _pauseRetryBtn = AddTacticalPauseBtn(stackRt, "BattleRetryBtn", "Retry Battle", 18, _bodyFont, b1, false, 48f, () =>
             {
                 _capturedPauseMenuState = false;
