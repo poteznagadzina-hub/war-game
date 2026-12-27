@@ -15,7 +15,7 @@ namespace WarGame
                 return;
 
             // Disable default 3D Directional Light from SampleScene if present so 2D sprites stay unlit
-            Light[] lights = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
+            Light[] lights = Object.FindObjectsByType<Light>();
             for (int i = 0; i < lights.Length; i++)
             {
                 if (lights[i].type == LightType.Directional)

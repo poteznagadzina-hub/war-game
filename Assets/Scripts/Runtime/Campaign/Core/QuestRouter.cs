@@ -290,7 +290,7 @@ namespace WarGame.Campaign
                     FiefState f = state.fiefs[i];
                     if (f != null && f.siege != null && f.siege.active &&
                         f.siege.besiegingKingdomId == player.kingdomId &&
-                        CampaignIntelEngine.GetFiefVisibility(state, player.kingdomId, f.fiefId) != IntelVisibility.Unknown)
+                        CampaignIntelEngine.GetFiefVisibility(state, player.kingdomId, f.fiefId) != IntelVisibility.HardShroud)
                     {
                         manager.SetMapMode(MapMode.WarFronts);
                         manager.FocusOnFief(f.fiefId);
@@ -313,7 +313,7 @@ namespace WarGame.Campaign
                     FiefState f = state.fiefs[i];
                     if (f == null) continue;
                     if (DiplomacyTradeSystem.AreAtWar(state, player.kingdomId, f.EffectiveControllerKingdomId) &&
-                        CampaignIntelEngine.GetFiefVisibility(state, player.kingdomId, f.fiefId) != IntelVisibility.Unknown)
+                        CampaignIntelEngine.GetFiefVisibility(state, player.kingdomId, f.fiefId) != IntelVisibility.HardShroud)
                     {
                         manager.FocusOnFief(f.fiefId);
                         return;

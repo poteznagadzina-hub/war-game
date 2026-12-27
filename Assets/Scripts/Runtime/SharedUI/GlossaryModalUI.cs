@@ -222,7 +222,7 @@ namespace WarGame
         private void ApplyFontScale()
         {
             if (_modalRoot == null) return;
-            FontSizeScaler.ApplyToHierarchy(_modalRoot, GameSettingsStore.Current.fontSizePreset);
+            FontSizeScaler.ApplyToAllActive(GameSettingsStore.Current.fontSizePreset);
         }
 
         private CampaignState ResolveState()

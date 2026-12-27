@@ -39,7 +39,7 @@ namespace WarGame
             float clamped = Mathf.Clamp(uiScale, 0.80f, 1.30f);
             Vector2 scaledRef = new Vector2(BaseReferenceResolution.x / clamped, BaseReferenceResolution.y / clamped);
 
-            CanvasScaler[] scalers = Object.FindObjectsByType<CanvasScaler>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            CanvasScaler[] scalers = Object.FindObjectsByType<CanvasScaler>(FindObjectsInactive.Include);
             for (int i = 0; i < scalers.Length; i++)
             {
                 CanvasScaler cs = scalers[i];

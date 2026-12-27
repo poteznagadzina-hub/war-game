@@ -45,7 +45,7 @@ namespace WarGame
         public static void ApplyToAllActive(FontSizePreset preset)
         {
             float mult = GetMultiplier(preset);
-            Text[] texts = Object.FindObjectsByType<Text>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Text[] texts = Object.FindObjectsByType<Text>(FindObjectsInactive.Include);
             for (int i = 0; i < texts.Length; i++)
             {
                 Text t = texts[i];
