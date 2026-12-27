@@ -5,7 +5,7 @@ namespace WarGame
 {
     /// <summary>
     /// Attaches to uGUI Text elements and caches their immutable base font size so repeated
-    /// FontSizePreset changes (Small 85% / Normal 100% / Large 115% / XL 130%) never compound.
+    /// FontSizePreset changes (Small 90% / Normal 100% / Large 115% / XL 130%) never compound.
     /// Also applies safe best-fit clamping on fixed-height button and tab header labels.
     /// </summary>
     [DisallowMultipleComponent]
@@ -23,7 +23,7 @@ namespace WarGame
         {
             switch (preset)
             {
-                case FontSizePreset.Small: return 0.85f;
+                case FontSizePreset.Small: return 0.90f;
                 case FontSizePreset.Large: return 1.15f;
                 case FontSizePreset.XL: return 1.30f;
                 default: return 1.00f;

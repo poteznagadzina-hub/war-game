@@ -344,19 +344,25 @@ namespace WarGame
         private Slider AddSliderRow(Transform parent, string name, string label, float min, float max,
             out Text valueText, UnityAction<float> onChanged)
         {
-            RectTransform row = CreateRow(parent, name, 58f);
+            RectTransform row = CreateRow(parent, name, 64f);
             Text lbl = BloodlinesUIHelper.CreateText(row, "Label", label, 15, TextAnchor.MiddleLeft,
-                BloodlinesUIHelper.MainWhite, new Vector2(0f, 0.50f), new Vector2(0.72f, 1f),
-                new Vector2(14f, 0f), new Vector2(-6f, -2f), _bodyFont, FontStyle.Bold);
+                BloodlinesUIHelper.MainWhite, new Vector2(0f, 0.52f), new Vector2(1f, 1f),
+                new Vector2(14f, 0f), new Vector2(-104f, -4f), _bodyFont, FontStyle.Bold);
             FontSizeScaler.Attach(lbl, 15, protectOverflow: true);
 
             valueText = BloodlinesUIHelper.CreateText(row, "Val", "", 15, TextAnchor.MiddleRight,
-                BloodlinesUIHelper.GoldAccent, new Vector2(0.72f, 0.50f), new Vector2(1f, 1f),
-                new Vector2(6f, 0f), new Vector2(-14f, -2f), _bodyFont, FontStyle.Bold);
+                BloodlinesUIHelper.GoldAccent, new Vector2(1f, 0f), new Vector2(1f, 1f),
+                new Vector2(-96f, 0f), new Vector2(-14f, 0f), _bodyFont, FontStyle.Bold);
             FontSizeScaler.Attach(valueText, 15, protectOverflow: true);
 
             Slider sl = BloodlinesUIHelper.CreateSlider(row, "Slider", _theme, _white,
-                new Vector2(0.02f, 0.08f), new Vector2(0.98f, 0.48f), onChanged);
+                new Vector2(0f, 0.12f), new Vector2(1f, 0.46f), onChanged);
+            RectTransform slRt = sl.GetComponent<RectTransform>();
+            if (slRt != null)
+            {
+                slRt.offsetMin = new Vector2(16f, 0f);
+                slRt.offsetMax = new Vector2(-110f, 0f);
+            }
             sl.minValue = min;
             sl.maxValue = max;
             return sl;

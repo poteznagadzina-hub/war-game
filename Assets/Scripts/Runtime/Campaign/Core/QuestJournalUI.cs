@@ -183,12 +183,12 @@ namespace WarGame.Campaign
             BloodlinesUIHelper.CreateText(card, "Header", "Quest Journal", 30, TextAnchor.MiddleLeft,
                 BloodlinesUIHelper.RedHover,
                 new Vector2(0f, 1f), new Vector2(0.6f, 1f), new Vector2(24f, -58f), new Vector2(0f, -10f),
-                _displayFont, FontStyle.Normal);
+                _displayFont, FontStyle.Normal, protectOverflow: true);
 
             _pinCountText = BloodlinesUIHelper.CreateText(card, "PinCount", "Pinned on HUD: 0/3", 14, TextAnchor.MiddleRight,
                 BloodlinesUIHelper.MainWhite,
                 new Vector2(0.5f, 1f), new Vector2(1f, 1f), new Vector2(0f, -52f), new Vector2(-64f, -18f),
-                _bodyFont, FontStyle.Normal);
+                _bodyFont, FontStyle.Normal, protectOverflow: true);
 
             BloodlinesUIHelper.CreateCloseButton(card, _theme, _white, Close);
 

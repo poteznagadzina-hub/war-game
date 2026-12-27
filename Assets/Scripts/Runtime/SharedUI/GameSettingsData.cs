@@ -6,7 +6,7 @@ namespace WarGame
 {
     public enum FontSizePreset
     {
-        Small = 0,   // 85%
+        Small = 0,   // 90%
         Normal = 1,  // 100%
         Large = 2,   // 115%
         XL = 3       // 130%
@@ -79,7 +79,7 @@ namespace WarGame
             if ((int)autosaveInterval < 0 || (int)autosaveInterval > 3)
                 autosaveInterval = AutosaveIntervalSetting.Monthly;
 
-            uiScale = Mathf.Clamp(uiScale, 0.80f, 1.30f);
+            uiScale = Mathf.Clamp(uiScale, UiScaleController.MinUiScale, UiScaleController.MaxUiScale);
             if (resolutionWidth < 640) resolutionWidth = 1280;
             if (resolutionHeight < 480) resolutionHeight = 720;
 
