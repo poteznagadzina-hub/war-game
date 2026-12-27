@@ -33,6 +33,7 @@ namespace WarGame
         public bool ShowAutoPauseBanner { get; private set; }
         public bool RevealAll { get; set; }
         public int LastBattlePointsAwarded { get; private set; }
+        public bool LastBattleWasRetreat { get; private set; }
 
         public Campaign.CampaignBattleContext ActiveCampaignBattle { get; private set; }
         public bool IsCampaignBattle => ActiveCampaignBattle != null;
@@ -232,6 +233,7 @@ namespace WarGame
             _enemyCommanderShocked = false;
             _battleOutcomeRewarded = false;
             LastBattlePointsAwarded = 0;
+            LastBattleWasRetreat = false;
             _nextSquadId = 1;
             _nextSplitGroupId = 1;
 
@@ -342,7 +344,7 @@ namespace WarGame
             System.Action<Campaign.CampaignBattleResult> callback = _onCampaignBattleFinished;
 
             bool playerWon = Phase == BattlePhase.Victory;
-            bool retreated = Phase != BattlePhase.Victory && Phase != BattlePhase.Defeat;
+            bool retreated = (Phase != BattlePhase.Victory && Phase != BattlePhase.Defeat) || LastBattleWasRetreat;
 
             int pCount = ctx.playerPreset != null && ctx.playerPreset.squads != null ? ctx.playerPreset.squads.Count : 0;
             int eCount = ctx.enemyPreset != null && ctx.enemyPreset.squads != null ? ctx.enemyPreset.squads.Count : 0;

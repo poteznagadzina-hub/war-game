@@ -101,6 +101,9 @@ namespace WarGame
             }
             else if (playerCombatActive == 0)
             {
+                int escapedPlayer = CountEscapedCombatSquads(Faction.Player);
+                int totalPlayer = CountTotalCombatSquads(Faction.Player);
+                LastBattleWasRetreat = TacticalDisciplineRules.EvaluateWithdrawalOutcome(totalPlayer, escapedPlayer, playerCombatActive);
                 Phase = BattlePhase.Defeat;
                 RevealAll = true;
                 IsPaused = true;
@@ -115,7 +118,10 @@ namespace WarGame
                 RefreshIntelFromCommanders();
                 Audio?.PlayRoutAlert();
                 Audio?.SetMusicPhase(BattlePhase.Defeat);
-                LogDispatch($"DEFEAT — +{LastBattlePointsAwarded} Skill Point earned from battle.", new Color(0.98f, 0.35f, 0.35f));
+                LogDispatch(LastBattleWasRetreat
+                    ? $"RETREAT — Remaining squads withdrew safely ({escapedPlayer}/{totalPlayer}). +{LastBattlePointsAwarded} Skill Point."
+                    : $"DEFEAT — +{LastBattlePointsAwarded} Skill Point earned from battle.",
+                    LastBattleWasRetreat ? new Color(0.95f, 0.80f, 0.38f) : new Color(0.98f, 0.35f, 0.35f));
             }
         }
 
@@ -125,7 +131,7 @@ namespace WarGame
             for (int i = 0; i < Squads.Count; i++)
             {
                 Squad s = Squads[i];
-                if (s == null || s.Faction != faction || !s.IsAlive || s.State == SquadState.Routing)
+                if (s == null || s.Faction != faction || !s.IsAlive || s.State == SquadState.Routing || s.HasEscapedBorder)
                     continue;
                 float hpRatio = Mathf.Clamp01(s.CurrentHP / Mathf.Max(1f, s.Archetype.maxHP));
                 float orgRatio = Mathf.Clamp01(s.CurrentOrg / Mathf.Max(1f, s.Archetype.maxOrg));
@@ -143,12 +149,35 @@ namespace WarGame
             {
                 Squad s = Squads[i];
                 if (s.Faction == faction && s.Archetype.unitType != UnitType.Commander &&
-                    s.IsAlive && s.State != SquadState.Routing)
+                    s.IsAlive && s.State != SquadState.Routing && !s.HasEscapedBorder)
                 {
                     count++;
                 }
             }
             return count;
+        }
+
+        public int CountEscapedCombatSquads(Faction faction)
+        {
+            int count = 0;
+            for (int i = 0; i < Squads.Count; i++)
+            {
+                Squad s = Squads[i];
+                if (s != null && s.Faction == faction && s.Archetype.unitType != UnitType.Commander &&
+                    s.IsAlive && s.HasEscapedBorder)
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        public void SetSquadPlacementInvalid(int squadId, bool invalid)
+        {
+            if (_squadViews.TryGetValue(squadId, out SquadView sv) && sv != null)
+            {
+                sv.IsPlacementInvalid = invalid;
+            }
         }
 
         public int CountTotalCombatSquads(Faction faction)

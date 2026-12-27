@@ -284,9 +284,21 @@ namespace WarGame
                 new Vector2(0.685f, 0.52f), new Vector2(0.835f, 0.88f), Vector2.zero, Vector2.zero,
                 () => { if (_input != null) { _input.ActiveStance = OrderStance.Advance; _input.ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; } });
 
-            _stanceRetBtn = BloodlinesUIHelper.CreateButton(bar, "StanceRet", "[3] Retreat / Rally", 14, _bodyFont, b1, _white, false,
+            _stanceRetBtn = BloodlinesUIHelper.CreateButton(bar, "StanceRet", "[3] Retreat (Withdraw)", 14, _bodyFont, b1, _white, false,
                 new Vector2(0.845f, 0.52f), new Vector2(0.985f, 0.88f), Vector2.zero, Vector2.zero,
-                () => { if (_input != null) { _input.ActiveStance = OrderStance.Retreat; _input.ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; } });
+                () =>
+                {
+                    if (_input != null)
+                    {
+                        _input.ActiveStance = OrderStance.Retreat;
+                        _input.ActiveAreaOrderMode = SquadOrderType.MoveOrAttack;
+                    }
+                    BattleManager mgr = BattleManager.Instance;
+                    if (mgr != null && mgr.Phase == BattlePhase.Battle && mgr.SelectedSquads.Count > 0)
+                    {
+                        mgr.IssuePlayerRetreatOrders(mgr.SelectedSquads);
+                    }
+                });
 
             _areaSdBtn = BloodlinesUIHelper.CreateButton(bar, "AreaSdBtn", "[4] Search & Destroy (Draw)", 13, _bodyFont, b1, _white, false,
                 new Vector2(0.53f, 0.12f), new Vector2(0.752f, 0.48f), Vector2.zero, Vector2.zero,
@@ -395,6 +407,11 @@ namespace WarGame
                 {
                     ui.status.text = "DESTROYED";
                     ui.status.color = BloodlinesUIHelper.RedHover;
+                }
+                else if (s.HasEscapedBorder)
+                {
+                    ui.status.text = "WITHDRAWN";
+                    ui.status.color = new Color(0.90f, 0.78f, 0.42f);
                 }
                 else if (rep.state == SquadState.Routing)
                 {

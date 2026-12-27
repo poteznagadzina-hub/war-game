@@ -62,6 +62,7 @@ namespace WarGame
 
         public float LastDamageFlashTime { get; private set; } = -10f;
         public float OrderArrivalPulseTime { get; private set; } = -10f;
+        public float OrderCooldownPulseTime { get; private set; } = -10f;
         public string PendingCourierNote { get; set; }
 
         public enum CombatTagKind
@@ -79,6 +80,11 @@ namespace WarGame
         public void TriggerOrderArrivalPulse()
         {
             OrderArrivalPulseTime = Time.unscaledTime;
+        }
+
+        public void TriggerOrderCooldownPulse()
+        {
+            OrderCooldownPulseTime = Time.unscaledTime;
         }
 
         public void EmitCombatTag(CombatTagKind kind, float cooldownSec = 3.2f)
@@ -409,7 +415,21 @@ namespace WarGame
 
         public void ApplyOrder(SquadOrder order, BattlefieldMap map)
         {
-            if (!IsAlive || State == SquadState.Routing) return;
+            if (!IsAlive || State == SquadState.Routing || HasEscapedBorder) return;
+
+            if (order.stance == OrderStance.Retreat)
+            {
+                Vector2 edge = TacticalDisciplineRules.ComputeFriendlyRetreatEdge(
+                    Faction, Position, BattlefieldMap.MapWidth, BattlefieldMap.MapHeight);
+                order.destination = map != null ? map.ClampToMapAndPassable(edge, edge) : edge;
+                order.targetEnemyId = -1;
+                order.customWaypoints = null;
+                order.orderType = SquadOrderType.MoveOrAttack;
+                order.hasCustomFacing = true;
+                order.targetFacingDeg = Faction == Faction.Player ? 180f : 0f;
+                PendingMergePartnerId = -1;
+                ClearAreaOrderState();
+            }
 
             ActiveOrder = order;
             HasActiveOrder = true;
@@ -422,7 +442,7 @@ namespace WarGame
 
             Waypoints.Clear();
             ResetWaypointProgress();
-            if (InitializeAreaOrder(order, map))
+            if (order.stance != OrderStance.Retreat && InitializeAreaOrder(order, map))
             {
                 return;
             }

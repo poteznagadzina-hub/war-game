@@ -309,7 +309,11 @@ namespace WarGame
                         reason = $"Unexpected non-bridge crossing ({cr.type})";
                         return false;
                     }
-                    if (cr.center.y < 6.0f || cr.center.y > 58.0f || cr.center.x < 15f || cr.center.x > 85f)
+                    float safeYMin = 6.0f;
+                    float safeYMax = BattlefieldConstants.MapHeight - 6.0f;
+                    float safeXMin = BattlefieldConstants.MapWidth * 0.15f;
+                    float safeXMax = BattlefieldConstants.MapWidth * 0.85f;
+                    if (cr.center.y < safeYMin || cr.center.y > safeYMax || cr.center.x < safeXMin || cr.center.x > safeXMax)
                     {
                         reason = $"Crossing {cr.center} outside safe margins";
                         return false;

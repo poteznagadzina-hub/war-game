@@ -108,26 +108,101 @@ namespace WarGame
             _arrows.Add(ap);
         }
 
-        public void IssuePlayerOrders(List<Squad> selected, Vector2 destination, float facingDeg, bool hasCustomFacing, OrderStance stance, int targetEnemyId)
+        private List<TacticalDisciplineRules.FootprintEntry> BuildStationaryFriendlyFootprints(Faction faction, HashSet<int> excludeIds)
+        {
+            var list = new List<TacticalDisciplineRules.FootprintEntry>(Squads.Count);
+            for (int i = 0; i < Squads.Count; i++)
+            {
+                Squad s = Squads[i];
+                if (s == null || s.Faction != faction || !s.IsAlive || s.HasEscapedBorder) continue;
+                if (excludeIds != null && excludeIds.Contains(s.SquadId)) continue;
+                list.Add(new TacticalDisciplineRules.FootprintEntry(s.SquadId, s.Position, s.HitRadius));
+            }
+            return list;
+        }
+
+        public void IssuePlayerRetreatOrders(List<Squad> selected)
         {
             if (Phase != BattlePhase.Battle || selected == null || selected.Count == 0) return;
 
             Squad playerCmd = GetCommander(Faction.Player);
-            bool cmdAlive = playerCmd != null && playerCmd.IsAlive && playerCmd.State != SquadState.Routing;
+            bool cmdAlive = playerCmd != null && playerCmd.IsAlive && playerCmd.State != SquadState.Routing && !playerCmd.HasEscapedBorder;
 
-            // Compute lateral formation spread perpendicular to facing
-            float rad = facingDeg * Mathf.Deg2Rad;
-            Vector2 right = new Vector2(Mathf.Sin(rad), -Mathf.Cos(rad));
-
-            int count = selected.Count;
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < selected.Count; i++)
             {
                 Squad s = selected[i];
-                if (s == null || s.Faction != Faction.Player || !s.IsAlive || s.State == SquadState.Routing)
+                if (s == null || s.Faction != Faction.Player || !s.IsAlive || s.State == SquadState.Routing || s.HasEscapedBorder)
                     continue;
 
-                float lateralOffset = count > 1 ? (i - (count - 1) * 0.5f) * 5.2f : 0f;
-                Vector2 slotPos = Map.ClampToMapAndPassable(destination + right * lateralOffset, destination);
+                Vector2 edgeTarget = TacticalDisciplineRules.ComputeFriendlyRetreatEdge(
+                    Faction.Player, s.Position, BattlefieldMap.MapWidth, BattlefieldMap.MapHeight);
+                Vector2 safeEdge = Map != null ? Map.ClampToMapAndPassable(edgeTarget, edgeTarget) : edgeTarget;
+
+                SquadOrder order = new SquadOrder
+                {
+                    orderId = Couriers.AllocateOrderId(),
+                    orderType = SquadOrderType.MoveOrAttack,
+                    destination = safeEdge,
+                    targetFacingDeg = 180f,
+                    hasCustomFacing = true,
+                    stance = OrderStance.Retreat,
+                    targetEnemyId = -1
+                };
+
+                if (s.Archetype.unitType == UnitType.Commander)
+                {
+                    s.ApplyOrder(order, Map);
+                    LogDispatch("Commander withdrawing to friendly edge.", new Color(0.96f, 0.80f, 0.38f));
+                }
+                else
+                {
+                    if (!cmdAlive)
+                    {
+                        LogDispatch("Cannot dispatch retreat courier — Commander is incapacitated!", new Color(0.95f, 0.38f, 0.32f));
+                        continue;
+                    }
+                    Couriers.DispatchOrder(Faction.Player, playerCmd, s, order, this);
+                }
+            }
+        }
+
+        public void IssuePlayerOrders(List<Squad> selected, Vector2 destination, float facingDeg, bool hasCustomFacing, OrderStance stance, int targetEnemyId)
+        {
+            if (Phase != BattlePhase.Battle || selected == null || selected.Count == 0) return;
+
+            if (stance == OrderStance.Retreat)
+            {
+                IssuePlayerRetreatOrders(selected);
+                return;
+            }
+
+            Squad playerCmd = GetCommander(Faction.Player);
+            bool cmdAlive = playerCmd != null && playerCmd.IsAlive && playerCmd.State != SquadState.Routing && !playerCmd.HasEscapedBorder;
+
+            var eligible = new List<Squad>(selected.Count);
+            var radii = new List<float>(selected.Count);
+            var excludeIds = new HashSet<int>();
+            for (int i = 0; i < selected.Count; i++)
+            {
+                Squad s = selected[i];
+                if (s == null || s.Faction != Faction.Player || !s.IsAlive || s.State == SquadState.Routing || s.HasEscapedBorder)
+                    continue;
+                eligible.Add(s);
+                radii.Add(s.HitRadius);
+                excludeIds.Add(s.SquadId);
+            }
+            if (eligible.Count == 0) return;
+
+            Rect mapBounds = new Rect(0f, 0f, BattlefieldMap.MapWidth, BattlefieldMap.MapHeight);
+            List<TacticalDisciplineRules.FootprintEntry> stationary = BuildStationaryFriendlyFootprints(Faction.Player, excludeIds);
+            Vector2[] slots = TacticalDisciplineRules.SpreadFormationTargets(
+                destination, facingDeg, radii, stationary, mapBounds,
+                Map != null ? (System.Func<Vector2, bool>)Map.IsPassable : null);
+
+            for (int i = 0; i < eligible.Count; i++)
+            {
+                Squad s = eligible[i];
+                Vector2 slotPos = Map != null ? Map.ClampToMapAndPassable(slots[i], destination) : slots[i];
 
                 SquadOrder order = new SquadOrder
                 {
@@ -162,17 +237,45 @@ namespace WarGame
             if (Phase != BattlePhase.Battle || selected == null || selected.Count == 0 || path == null || path.Count == 0)
                 return;
 
-            Squad playerCmd = GetCommander(Faction.Player);
-            bool cmdAlive = playerCmd != null && playerCmd.IsAlive && playerCmd.State != SquadState.Routing;
+            if (stance == OrderStance.Retreat)
+            {
+                IssuePlayerRetreatOrders(selected);
+                return;
+            }
 
-            int count = selected.Count;
-            for (int i = 0; i < count; i++)
+            Squad playerCmd = GetCommander(Faction.Player);
+            bool cmdAlive = playerCmd != null && playerCmd.IsAlive && playerCmd.State != SquadState.Routing && !playerCmd.HasEscapedBorder;
+
+            var eligible = new List<Squad>(selected.Count);
+            var radii = new List<float>(selected.Count);
+            for (int i = 0; i < selected.Count; i++)
             {
                 Squad s = selected[i];
-                if (s == null || s.Faction != Faction.Player || !s.IsAlive || s.State == SquadState.Routing)
+                if (s == null || s.Faction != Faction.Player || !s.IsAlive || s.State == SquadState.Routing || s.HasEscapedBorder)
                     continue;
+                eligible.Add(s);
+                radii.Add(s.HitRadius);
+            }
+            if (eligible.Count == 0) return;
 
-                float lateralOffset = count > 1 ? (i - (count - 1) * 0.5f) * 4.8f : 0f;
+            // Compute lateral offsets proportional to actual squad footprints so paths never stack.
+            var offsets = new float[eligible.Count];
+            if (eligible.Count > 1)
+            {
+                float total = 0f;
+                for (int i = 1; i < eligible.Count; i++)
+                {
+                    total += Mathf.Max(5.0f, radii[i - 1] + radii[i] + TacticalDisciplineRules.FormationGapPadding);
+                    offsets[i] = total;
+                }
+                float half = total * 0.5f;
+                for (int i = 0; i < eligible.Count; i++) offsets[i] -= half;
+            }
+
+            for (int i = 0; i < eligible.Count; i++)
+            {
+                Squad s = eligible[i];
+                float lateralOffset = offsets[i];
                 Vector2[] squadPath = new Vector2[path.Count];
                 for (int p = 0; p < path.Count; p++)
                 {
@@ -232,26 +335,40 @@ namespace WarGame
             }
 
             Squad playerCmd = GetCommander(Faction.Player);
-            bool cmdAlive = playerCmd != null && playerCmd.IsAlive && playerCmd.State != SquadState.Routing;
+            bool cmdAlive = playerCmd != null && playerCmd.IsAlive && playerCmd.State != SquadState.Routing && !playerCmd.HasEscapedBorder;
             string modeName = areaOrderType == SquadOrderType.SearchAndDestroy ? "Search & Destroy" : "Area Protection";
             OrderStance stance = areaOrderType == SquadOrderType.SearchAndDestroy ? OrderStance.Advance : OrderStance.Hold;
 
-            int count = selected.Count;
-            for (int i = 0; i < count; i++)
+            var eligible = new List<Squad>(selected.Count);
+            var radii = new List<float>(selected.Count);
+            var excludeIds = new HashSet<int>();
+            for (int i = 0; i < selected.Count; i++)
             {
                 Squad s = selected[i];
-                if (s == null || s.Faction != Faction.Player || !s.IsAlive || s.State == SquadState.Routing)
+                if (s == null || s.Faction != Faction.Player || !s.IsAlive || s.State == SquadState.Routing || s.HasEscapedBorder)
                     continue;
+                eligible.Add(s);
+                radii.Add(s.HitRadius);
+                excludeIds.Add(s.SquadId);
+            }
+            if (eligible.Count == 0) return;
 
+            Vector2 avgToArea = baseAnchor - eligible[0].Position;
+            float baseFacingDeg = avgToArea.sqrMagnitude > 0.01f ? Mathf.Atan2(avgToArea.y, avgToArea.x) * Mathf.Rad2Deg : eligible[0].HeadingDeg;
+            Rect mapBounds = new Rect(0f, 0f, BattlefieldMap.MapWidth, BattlefieldMap.MapHeight);
+            List<TacticalDisciplineRules.FootprintEntry> stationary = BuildStationaryFriendlyFootprints(Faction.Player, excludeIds);
+            Vector2[] spreadAnchors = TacticalDisciplineRules.SpreadFormationTargets(
+                baseAnchor, baseFacingDeg, radii, stationary, mapBounds,
+                Map != null ? (System.Func<Vector2, bool>)Map.IsPassable : null);
+
+            for (int i = 0; i < eligible.Count; i++)
+            {
+                Squad s = eligible[i];
                 Vector2 toArea = baseAnchor - s.Position;
                 float facingDeg = toArea.sqrMagnitude > 0.01f ? Mathf.Atan2(toArea.y, toArea.x) * Mathf.Rad2Deg : s.HeadingDeg;
-                float rad = facingDeg * Mathf.Deg2Rad;
-                Vector2 right = new Vector2(Mathf.Sin(rad), -Mathf.Cos(rad));
-                float lateralOffset = count > 1 ? (i - (count - 1) * 0.5f) * 4.5f : 0f;
-
-                Vector2 candidateAnchor = baseAnchor + right * lateralOffset;
-                if (!Squad.IsPointInArea(candidateAnchor, poly, center, radius, 0.5f))
-                    candidateAnchor = baseAnchor;
+                Vector2 candidateAnchor = Squad.IsPointInArea(spreadAnchors[i], poly, center, radius, 1.5f)
+                    ? spreadAnchors[i]
+                    : baseAnchor;
                 Vector2 slotAnchor = Map != null ? Map.ClampToMapAndPassable(candidateAnchor, baseAnchor) : candidateAnchor;
 
                 SquadOrder order = new SquadOrder

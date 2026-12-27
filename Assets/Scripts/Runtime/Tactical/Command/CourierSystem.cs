@@ -9,9 +9,11 @@ namespace WarGame
     /// </summary>
     public class CourierSystem : MonoBehaviour
     {
-        public const float BaseCourierSpeed = 11.5f;
+        public const float BaseCourierSpeed = 16.0f;
 
         private readonly List<Courier> _activeCouriers = new List<Courier>();
+        private readonly Dictionary<int, float> _lastOrderDispatchTimeBySquad = new Dictionary<int, float>();
+        private float _lastCooldownNoticeTime = -99f;
         private int _nextCourierId = 1;
         private int _nextOrderId = 1;
 
@@ -22,6 +24,7 @@ namespace WarGame
         public int PlayerCouriersDelivered { get; private set; }
         public int PlayerCouriersIntercepted { get; private set; }
         public int EnemyCouriersIntercepted { get; private set; }
+        public float LastCooldownBlockedFeedbackTime { get; private set; } = -99f;
 
         public IReadOnlyList<Courier> ActiveCouriers => _activeCouriers;
 
@@ -47,6 +50,9 @@ namespace WarGame
                 }
             }
             _activeCouriers.Clear();
+            _lastOrderDispatchTimeBySquad.Clear();
+            _lastCooldownNoticeTime = -99f;
+            LastCooldownBlockedFeedbackTime = -99f;
             _nextCourierId = 1;
             _nextOrderId = 1;
             _playerSpeedBonusPct = 0f;
@@ -63,8 +69,55 @@ namespace WarGame
         {
             if (commander == null || !commander.IsAlive || commander.State == SquadState.Routing)
                 return false;
-            if (targetSquad == null)
+            if (targetSquad == null || !targetSquad.IsAlive || targetSquad.HasEscapedBorder)
                 return false;
+
+            FactionIntel intel = mgr.GetIntel(faction);
+            bool hasExistingPending = intel != null && intel.PendingOrders.ContainsKey(targetSquad.SquadId);
+            if (!hasExistingPending)
+            {
+                for (int i = 0; i < _activeCouriers.Count; i++)
+                {
+                    Courier existing = _activeCouriers[i];
+                    if (!existing.IsFinished && existing.Faction == faction &&
+                        existing.Type == CourierType.Order && existing.TargetSquadId == targetSquad.SquadId)
+                    {
+                        hasExistingPending = true;
+                        break;
+                    }
+                }
+            }
+
+            float lastTime = _lastOrderDispatchTimeBySquad.TryGetValue(targetSquad.SquadId, out float t) ? t : -99f;
+            bool allow = TacticalDisciplineRules.EvaluateCourierDispatch(
+                mgr.BattleTime,
+                lastTime,
+                hasExistingPending,
+                faction == Faction.Player ? TacticalDisciplineRules.OrderDispatchCooldownSec : 0f,
+                out float remainingCooldown,
+                out bool shouldSupersedeExisting);
+
+            if (!allow)
+            {
+                if (faction == Faction.Player)
+                {
+                    LastCooldownBlockedFeedbackTime = Time.unscaledTime;
+                    commander.TriggerOrderCooldownPulse();
+                    if (mgr.BattleTime - _lastCooldownNoticeTime >= 1.5f)
+                    {
+                        _lastCooldownNoticeTime = mgr.BattleTime;
+                        mgr.LogDispatch($"Courier preparing for {targetSquad.SquadName} ({remainingCooldown:0.0}s).", new Color(0.76f, 0.72f, 0.62f));
+                    }
+                }
+                return false;
+            }
+
+            // Cap at max 1 pending outgoing order courier per squad by superseding any older in-flight rider.
+            if (shouldSupersedeExisting)
+            {
+                CancelPendingOrderCouriersForSquad(faction, targetSquad.SquadId);
+                intel?.ClearAllPendingForSquad(targetSquad.SquadId);
+            }
 
             if (order.orderId <= 0) order.orderId = AllocateOrderId();
 
@@ -83,8 +136,8 @@ namespace WarGame
             float eta = mgr.BattleTime + EstimatePathLength(commander.Position, c.Waypoints) / GetCourierSpeed(faction);
             c.EstimatedArrivalTime = eta;
 
-            FactionIntel intel = mgr.GetIntel(faction);
-            intel.RegisterPendingOrder(targetSquad.SquadId, order, mgr.BattleTime, eta);
+            intel?.RegisterPendingOrder(targetSquad.SquadId, order, mgr.BattleTime, eta);
+            _lastOrderDispatchTimeBySquad[targetSquad.SquadId] = mgr.BattleTime;
 
             if (faction == Faction.Player)
             {
@@ -97,6 +150,20 @@ namespace WarGame
             CreateCourierVisual(c);
             _activeCouriers.Add(c);
             return true;
+        }
+
+        private void CancelPendingOrderCouriersForSquad(Faction faction, int targetSquadId)
+        {
+            for (int i = _activeCouriers.Count - 1; i >= 0; i--)
+            {
+                Courier existing = _activeCouriers[i];
+                if (!existing.IsFinished && existing.Faction == faction &&
+                    existing.Type == CourierType.Order && existing.TargetSquadId == targetSquadId)
+                {
+                    existing.IsFinished = true;
+                    RemoveAt(i);
+                }
+            }
         }
 
         public void DispatchReport(Faction faction, Squad sender, List<SquadReport> bundle, string headline, float battleTime)
@@ -226,7 +293,7 @@ namespace WarGame
             for (int i = 0; i < mgr.Squads.Count; i++)
             {
                 Squad s = mgr.Squads[i];
-                if (s.Faction == c.Faction || !s.IsAlive || s.State == SquadState.Routing) continue;
+                if (s.Faction == c.Faction || !s.IsAlive || s.State == SquadState.Routing || s.HasEscapedBorder) continue;
                 if (Vector2.Distance(c.Position, s.Position) <= s.HitRadius + 1.4f)
                 {
                     return s;

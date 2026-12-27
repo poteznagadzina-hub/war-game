@@ -18,6 +18,8 @@ namespace WarGame
         private Vector2 _leftStartScreen;
         private Vector2 _leftStartWorld;
         private Squad _deployDraggedSquad;
+        private Vector2 _deployDragOriginalPos;
+        private bool _deployDragInvalid;
 
         private bool _isRightDragging;
         private Vector2 _rightStartWorld;
@@ -145,7 +147,15 @@ namespace WarGame
             }
             if (Input.GetKeyDown(KeyCode.Alpha1)) { ActiveStance = OrderStance.Hold; ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; }
             if (Input.GetKeyDown(KeyCode.Alpha2)) { ActiveStance = OrderStance.Advance; ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; }
-            if (Input.GetKeyDown(KeyCode.Alpha3)) { ActiveStance = OrderStance.Retreat; ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; }
+            if (Input.GetKeyDown(KeyCode.Alpha3))
+            {
+                ActiveStance = OrderStance.Retreat;
+                ActiveAreaOrderMode = SquadOrderType.MoveOrAttack;
+                if (mgr.Phase == BattlePhase.Battle && mgr.SelectedSquads.Count > 0)
+                {
+                    mgr.IssuePlayerRetreatOrders(mgr.SelectedSquads);
+                }
+            }
             if (Input.GetKeyDown(KeyCode.Alpha4) && mgr.Phase == BattlePhase.Battle)
             {
                 ActiveAreaOrderMode = ActiveAreaOrderMode == SquadOrderType.SearchAndDestroy
@@ -162,6 +172,19 @@ namespace WarGame
             if (Input.GetKeyDown(KeyCode.M)) mgr.RequestMergeSelectedSquads();
         }
 
+        private List<TacticalDisciplineRules.FootprintEntry> GatherDeployFootprints(BattleManager mgr, int ignoreSquadId)
+        {
+            var list = new List<TacticalDisciplineRules.FootprintEntry>(mgr.Squads.Count);
+            for (int i = 0; i < mgr.Squads.Count; i++)
+            {
+                Squad s = mgr.Squads[i];
+                if (s == null || s.Faction != Faction.Player || !s.IsAlive || s.HasEscapedBorder || s.SquadId == ignoreSquadId)
+                    continue;
+                list.Add(new TacticalDisciplineRules.FootprintEntry(s.SquadId, s.Position, s.HitRadius));
+            }
+            return list;
+        }
+
         private void HandleLeftMouse(BattleManager mgr, bool pointerOverUI)
         {
             if (Input.GetMouseButtonDown(0) && !pointerOverUI)
@@ -175,6 +198,8 @@ namespace WarGame
                     _deployDraggedSquad = FindPlayerSquadAt(mgr, _leftStartWorld, true);
                     if (_deployDraggedSquad != null)
                     {
+                        _deployDragOriginalPos = _deployDraggedSquad.Position;
+                        _deployDragInvalid = false;
                         mgr.SelectSingleSquad(_deployDraggedSquad);
                     }
                 }
@@ -188,10 +213,12 @@ namespace WarGame
                     Vector2 clamped = new Vector2(
                         Mathf.Clamp(MouseWorldPos.x, r.xMin + 1.5f, r.xMax - 1.5f),
                         Mathf.Clamp(MouseWorldPos.y, r.yMin + 1.5f, r.yMax - 1.5f));
-                    if (mgr.Map.IsPassable(clamped))
-                    {
-                        _deployDraggedSquad.Position = clamped;
-                    }
+                    bool passable = mgr.Map == null || mgr.Map.IsPassable(clamped);
+                    List<TacticalDisciplineRules.FootprintEntry> others = GatherDeployFootprints(mgr, _deployDraggedSquad.SquadId);
+                    bool clear = TacticalDisciplineRules.IsFootprintClear(clamped, _deployDraggedSquad.HitRadius, others, _deployDraggedSquad.SquadId);
+                    _deployDraggedSquad.Position = clamped;
+                    _deployDragInvalid = !passable || !clear;
+                    mgr.SetSquadPlacementInvalid(_deployDraggedSquad.SquadId, _deployDragInvalid);
                 }
                 else if (Vector2.Distance(_leftStartScreen, Input.mousePosition) > 10f)
                 {
@@ -206,7 +233,25 @@ namespace WarGame
 
                 if (mgr.Phase == BattlePhase.Deployment)
                 {
-                    if (_deployDraggedSquad == null)
+                    if (_deployDraggedSquad != null)
+                    {
+                        if (_deployDragInvalid)
+                        {
+                            List<TacticalDisciplineRules.FootprintEntry> others = GatherDeployFootprints(mgr, _deployDraggedSquad.SquadId);
+                            bool found = TacticalDisciplineRules.FindNearestValidSlot(
+                                _deployDraggedSquad.Position,
+                                _deployDraggedSquad.HitRadius,
+                                BattlefieldMap.PlayerDeployRect,
+                                others,
+                                _deployDraggedSquad.SquadId,
+                                mgr.Map != null ? (System.Func<Vector2, bool>)mgr.Map.IsPassable : null,
+                                out Vector2 snappedSlot);
+                            _deployDraggedSquad.Position = found ? snappedSlot : _deployDragOriginalPos;
+                        }
+                        mgr.SetSquadPlacementInvalid(_deployDraggedSquad.SquadId, false);
+                        _deployDragInvalid = false;
+                    }
+                    else
                     {
                         if (wasBox)
                             SelectPlayerSquadsInBox(mgr, _leftStartWorld, MouseWorldPos);
@@ -431,7 +476,7 @@ namespace WarGame
                 else if (mgr.Phase == BattlePhase.Battle)
                 {
                     OrderStance stanceToUse = ActiveStance;
-                    if (_rightTargetEnemyId >= 0)
+                    if (_rightTargetEnemyId >= 0 && stanceToUse != OrderStance.Retreat)
                     {
                         stanceToUse = OrderStance.Advance;
                         hasCustomFacing = false;
@@ -589,7 +634,7 @@ namespace WarGame
             for (int i = 0; i < mgr.Squads.Count; i++)
             {
                 Squad s = mgr.Squads[i];
-                if (s.Faction != Faction.Player || !s.IsAlive) continue;
+                if (s.Faction != Faction.Player || !s.IsAlive || s.HasEscapedBorder) continue;
 
                 Vector2 checkPos = s.Position;
                 if (mgr.Phase == BattlePhase.Battle && !s.InOwnCommanderLoS && !mgr.RevealAll &&
@@ -613,7 +658,7 @@ namespace WarGame
             for (int i = 0; i < mgr.Squads.Count; i++)
             {
                 Squad s = mgr.Squads[i];
-                if (s.Faction != Faction.Player || !s.IsAlive) continue;
+                if (s.Faction != Faction.Player || !s.IsAlive || s.HasEscapedBorder) continue;
 
                 Vector2 checkPos = s.Position;
                 if (!deploymentOnly && mgr.Phase == BattlePhase.Battle && !s.InOwnCommanderLoS && !mgr.RevealAll)

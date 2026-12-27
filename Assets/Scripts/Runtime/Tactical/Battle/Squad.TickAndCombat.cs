@@ -7,7 +7,7 @@ namespace WarGame
     {
         public void TickSimulation(float dt, BattleManager mgr)
         {
-            if (!IsAlive) return;
+            if (!IsAlive || HasEscapedBorder) return;
 
             BattlefieldMap map = mgr.Map;
             _fireTimer = Mathf.Max(0f, _fireTimer - dt);
@@ -25,24 +25,61 @@ namespace WarGame
 
             InsideCommanderAura = ownCommander != null &&
                                   ownCommander.IsAlive &&
+                                  !ownCommander.HasEscapedBorder &&
                                   ownCommander.State != SquadState.Routing &&
                                   ownCommander.SquadId != SquadId &&
                                   Vector2.Distance(Position, ownCommander.Position) <= effectiveAuraRadius;
 
-            // Detect nearby melee enemies
-            Squad meleeEnemy = FindClosestMeleeEnemy(mgr);
-            IsInMelee = meleeEnemy != null && State != SquadState.Routing;
-
             if (State == SquadState.Routing)
             {
+                IsInMelee = false;
                 TickRouting(dt, mgr);
                 return;
             }
 
-            if (IsInMelee)
+            // Detect nearby melee enemies
+            Squad meleeEnemy = FindClosestMeleeEnemy(mgr);
+            bool isRetreating = ActiveStance == OrderStance.Retreat;
+            IsInMelee = !isRetreating && meleeEnemy != null;
+
+            if (isRetreating)
+            {
+                // Disengage cleanly: never lock into melee, keep marching to friendly map edge.
+                _wasInMelee = false;
+                if (meleeEnemy != null && _meleeTickTimer <= 0f)
+                {
+                    // Light parting-blow penalty while breaking contact.
+                    _meleeTickTimer = 0.65f;
+                    float atk = meleeEnemy.ComputeEffectiveStrength(false, this, map) * 0.16f;
+                    float hpLoss = EquipmentDatabase.CalculateMitigatedHpDamage(
+                        atk, meleeEnemy.Stats.armorPiercing, ImpactArc.Rear, false, Stats);
+                    ApplyDamage(hpLoss, atk * 0.55f, meleeEnemy.Position, allowRout: true);
+                    if (!IsAlive)
+                    {
+                        mgr.OnSquadDestroyed(this);
+                        return;
+                    }
+                    if (State == SquadState.Routing)
+                    {
+                        mgr.OnSquadRouted(this);
+                        return;
+                    }
+                }
+                TickMovementAndRanged(dt, mgr);
+                if (TickRetreatExitCheck(mgr)) return;
+            }
+            else if (IsInMelee)
             {
                 State = SquadState.Engaged;
                 TickMeleeCombat(dt, meleeEnemy, mgr);
+
+                // Keep engaged friendly squads from collapsing into one blob
+                Vector2 sep = ComputeFriendlySeparation(mgr);
+                if (sep.sqrMagnitude > 0.0001f)
+                {
+                    Vector2 candidate = Position + sep * 1.6f * dt;
+                    Position = map != null ? map.ClampToMapAndPassable(candidate, Position) : candidate;
+                }
 
                 if (!_wasInMelee && !InOwnCommanderLoS)
                 {
@@ -92,7 +129,7 @@ namespace WarGame
             for (int i = 0; i < mgr.Squads.Count; i++)
             {
                 Squad other = mgr.Squads[i];
-                if (other.Faction == Faction || !other.IsAlive) continue;
+                if (other.Faction == Faction || !other.IsAlive || other.HasEscapedBorder) continue;
 
                 float engageDist = HitRadius + other.HitRadius + 0.65f;
                 float d = Vector2.Distance(Position, other.Position);
@@ -209,9 +246,22 @@ namespace WarGame
         {
             BattlefieldMap map = mgr.Map;
 
-            // Area orders (Search & Destroy / Area Protection) or Advance stance auto-aggro
+            // Area orders (Search & Destroy / Area Protection) or Advance stance auto-aggro (never while Retreating)
             Squad aggroEnemy = null;
-            if (ActiveAreaPhase != AreaOrderPhase.None)
+            if (ActiveStance == OrderStance.Retreat)
+            {
+                if (Waypoints.Count == 0)
+                {
+                    Vector2 edge = TacticalDisciplineRules.ComputeFriendlyRetreatEdge(
+                        Faction, Position, BattlefieldMap.MapWidth, BattlefieldMap.MapHeight);
+                    if (Vector2.Distance(Position, edge) > 1.2f)
+                    {
+                        if (map != null) Waypoints.AddRange(map.ComputeWaypoints(Position, edge));
+                        else Waypoints.Add(edge);
+                    }
+                }
+            }
+            else if (ActiveAreaPhase != AreaOrderPhase.None)
             {
                 aggroEnemy = UpdateAreaOrderAndPickTarget(dt, mgr);
             }
@@ -220,7 +270,7 @@ namespace WarGame
                 if (TargetEnemyId >= 0)
                 {
                     Squad specific = mgr.FindSquad(TargetEnemyId);
-                    if (specific != null && specific.IsAlive && specific.State != SquadState.Routing &&
+                    if (specific != null && specific.IsAlive && !specific.HasEscapedBorder && specific.State != SquadState.Routing &&
                         (Vector2.Distance(Position, specific.Position) <= GetEffectiveVisionRange(map) * 1.1f || TargetEnemyId >= 0))
                     {
                         aggroEnemy = specific;
@@ -284,16 +334,17 @@ namespace WarGame
                     State = SquadState.Moving;
                     Vector2 nextProbe = Position + Forward * 0.5f;
                     float terrainMult = map != null ? map.GetMovementMultiplier(Position, nextProbe, this) : 1.0f;
+                    float speedMult = ActiveStance == OrderStance.Retreat ? 1.10f : 1.0f;
 
                     ComputeSteeringStep(
                         Position, HeadingDeg, moveTarget,
-                        Archetype.moveSpeed * TacticalMoveSpeedScale, Archetype.turnSpeedDeg, terrainMult, dt,
+                        Archetype.moveSpeed * TacticalMoveSpeedScale * speedMult, Archetype.turnSpeedDeg, terrainMult, dt,
                         out float newHeading, out Vector2 moveDelta, out float angleDiff);
                     HeadingDeg = newHeading;
 
                     // Soft separation from overlapping friendly squads
                     Vector2 sep = ComputeFriendlySeparation(mgr);
-                    Vector2 candidate = Position + moveDelta + sep * 1.4f * dt;
+                    Vector2 candidate = Position + moveDelta + sep * 2.8f * dt;
                     Position = map != null ? map.ClampToMapAndPassable(candidate, Position) : candidate;
 
                     float newDist = Vector2.Distance(Position, moveTarget);
@@ -334,6 +385,7 @@ namespace WarGame
                     }
 
                     if (angleDiff < 35f && moveDelta.sqrMagnitude > 1e-6f && terrainMult >= 0.7f &&
+                        ActiveStance != OrderStance.Retreat &&
                         (Archetype.unitType == UnitType.Cavalry || Archetype.unitType == UnitType.Infantry))
                     {
                         ChargeMomentum = Mathf.Clamp01(ChargeMomentum + dt * 0.42f);
@@ -350,6 +402,14 @@ namespace WarGame
                 State = SquadState.Idle;
                 ChargeMomentum = Mathf.Max(0f, ChargeMomentum - dt * 1.2f);
 
+                // Keep idle friendly squads separated so they never collapse into a blob
+                Vector2 idleSep = ComputeFriendlySeparation(mgr);
+                if (idleSep.sqrMagnitude > 0.0001f)
+                {
+                    Vector2 candidate = Position + idleSep * 1.8f * dt;
+                    Position = map != null ? map.ClampToMapAndPassable(candidate, Position) : candidate;
+                }
+
                 // Face target enemy if chasing/holding on Archers, else settle to custom facing
                 if (aggroEnemy != null)
                 {
@@ -363,8 +423,8 @@ namespace WarGame
                 }
             }
 
-            // Ranged auto-fire for Archers
-            if (Archetype.attackRange > 0.1f)
+            // Ranged auto-fire for Archers (suppressed while withdrawing)
+            if (Archetype.attackRange > 0.1f && ActiveStance != OrderStance.Retreat)
             {
                 TickArcherFire(dt, mgr);
             }
@@ -379,7 +439,7 @@ namespace WarGame
             for (int i = 0; i < mgr.Squads.Count; i++)
             {
                 Squad enemy = mgr.Squads[i];
-                if (enemy.Faction == Faction || !enemy.IsAlive) continue;
+                if (enemy.Faction == Faction || !enemy.IsAlive || enemy.HasEscapedBorder) continue;
 
                 float d = Vector2.Distance(Position, enemy.Position);
                 if (d > range || d < 1.5f) continue;
@@ -515,7 +575,7 @@ namespace WarGame
             for (int i = 0; i < mgr.Squads.Count; i++)
             {
                 Squad other = mgr.Squads[i];
-                if (other.Faction == Faction || !other.IsAlive) continue;
+                if (other.Faction == Faction || !other.IsAlive || other.HasEscapedBorder) continue;
                 nearestEnemyDist = Mathf.Min(nearestEnemyDist, Vector2.Distance(Position, other.Position));
             }
 
@@ -538,6 +598,42 @@ namespace WarGame
             }
         }
 
+        private bool TickRetreatExitCheck(BattleManager mgr)
+        {
+            if (HasEscapedBorder) return true;
+            if (!TacticalDisciplineRules.IsAtFriendlyExitBorder(Faction, Position, BattlefieldMap.MapWidth))
+                return false;
+
+            if (NobleCharId > 0)
+            {
+                var hostilePos = new List<Vector2>();
+                for (int i = 0; i < mgr.Squads.Count; i++)
+                {
+                    Squad o = mgr.Squads[i];
+                    if (o != null && o.Faction != Faction && o.IsAlive && !o.HasEscapedBorder)
+                        hostilePos.Add(o.Position);
+                }
+                int sides = Campaign.CampaignBattleBridge.CountEncircledSides(Position.x, Position.y, hostilePos);
+                if (sides >= 2) return false;
+            }
+
+            HasEscapedBorder = true;
+            IsInMelee = false;
+            ChargeMomentum = 0f;
+            Waypoints.Clear();
+            ResetWaypointProgress();
+            TargetEnemyId = -1;
+            PendingMergePartnerId = -1;
+            ClearAreaOrderState();
+            mgr.SelectedSquads.Remove(this);
+            mgr.PlayerIntel?.ClearAllPendingForSquad(SquadId);
+            if (Faction == Faction.Player)
+            {
+                mgr.LogDispatch($"{SquadName} withdrew safely from the field.", new Color(0.86f, 0.88f, 0.56f));
+            }
+            return true;
+        }
+
         private Squad FindNearestVisibleEnemy(BattleManager mgr, float vision)
         {
             Squad best = null;
@@ -545,7 +641,7 @@ namespace WarGame
             for (int i = 0; i < mgr.Squads.Count; i++)
             {
                 Squad enemy = mgr.Squads[i];
-                if (enemy.Faction == Faction || !enemy.IsAlive || enemy.State == SquadState.Routing) continue;
+                if (enemy.Faction == Faction || !enemy.IsAlive || enemy.HasEscapedBorder || enemy.State == SquadState.Routing) continue;
                 float d = Vector2.Distance(Position, enemy.Position);
                 if (d <= vision && d < bestDist && mgr.Map.HasLineOfSight(Position, enemy.Position, vision))
                 {
@@ -562,9 +658,9 @@ namespace WarGame
             for (int i = 0; i < mgr.Squads.Count; i++)
             {
                 Squad other = mgr.Squads[i];
-                if (other.SquadId == SquadId || !other.IsAlive || other.Faction != Faction) continue;
+                if (other.SquadId == SquadId || !other.IsAlive || other.HasEscapedBorder || other.Faction != Faction) continue;
                 Vector2 delta = Position - other.Position;
-                float minSep = (HitRadius + other.HitRadius) * 0.85f;
+                float minSep = (HitRadius + other.HitRadius) * 1.08f + 0.35f;
                 float dist = delta.magnitude;
                 if (dist > 0.001f && dist < minSep)
                 {

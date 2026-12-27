@@ -247,10 +247,13 @@ namespace WarGame
             _orderTargetGhost.SetParent(transform, false);
         }
 
+        public bool IsPlacementInvalid { get; set; }
+
         public void Refresh(Squad squad, bool isVisible, bool isSelected, BattleManager mgr)
         {
-            gameObject.SetActive(isVisible && squad.IsAlive);
-            if (!isVisible || !squad.IsAlive)
+            bool showUnit = isVisible && squad.IsAlive && !squad.HasEscapedBorder;
+            gameObject.SetActive(showUnit);
+            if (!showUnit)
             {
                 if (_orderLine != null) _orderLine.enabled = false;
                 if (_areaOrderLine != null) _areaOrderLine.enabled = false;
@@ -263,12 +266,20 @@ namespace WarGame
             _counterPivot.rotation = Quaternion.Euler(0f, 0f, squad.HeadingDeg);
             _iconRenderer.transform.rotation = Quaternion.identity;
 
-            // Damage flash or routing tint
+            // Damage flash, routing tint, invalid placement tint, or subtle courier cooldown HQ pulse
             float flash = Mathf.Clamp01(1f - (Time.time - squad.LastDamageFlashTime) * 4f);
-            Color baseCol = squad.State == SquadState.Routing
-                ? Color.Lerp(_factionColor, new Color(0.75f, 0.72f, 0.60f, 1f), 0.55f)
-                : _factionColor;
-            _bodyRenderer.color = Color.Lerp(baseCol, new Color(1f, 0.92f, 0.75f, 1f), flash * 0.5f);
+            float cdPulse = Mathf.Clamp01(1f - (Time.unscaledTime - squad.OrderCooldownPulseTime) * 2.2f);
+            Color baseCol = IsPlacementInvalid
+                ? new Color(0.92f, 0.22f, 0.20f, 0.88f)
+                : (squad.State == SquadState.Routing
+                    ? Color.Lerp(_factionColor, new Color(0.75f, 0.72f, 0.60f, 1f), 0.55f)
+                    : _factionColor);
+            Color tinted = Color.Lerp(baseCol, new Color(1f, 0.92f, 0.75f, 1f), flash * 0.5f);
+            if (!IsPlacementInvalid && cdPulse > 0.01f)
+            {
+                tinted = Color.Lerp(tinted, new Color(0.98f, 0.76f, 0.34f, 1f), cdPulse * 0.45f);
+            }
+            _bodyRenderer.color = tinted;
 
             _selectionRenderer.enabled = isSelected;
             RefreshVeterancyPips(squad);
@@ -299,6 +310,11 @@ namespace WarGame
             {
                 _stateLabel.text = "ROUTING!";
                 _stateLabel.color = new Color(1f, 0.38f, 0.28f, 1f);
+            }
+            else if (squad.ActiveStance == OrderStance.Retreat)
+            {
+                _stateLabel.text = "RETREAT";
+                _stateLabel.color = new Color(0.96f, 0.80f, 0.36f, 1f);
             }
             else if (squad.ChargeMomentum >= 0.55f)
             {

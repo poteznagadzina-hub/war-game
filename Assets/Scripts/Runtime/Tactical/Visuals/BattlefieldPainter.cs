@@ -13,9 +13,9 @@ namespace WarGame
     /// </summary>
     public static partial class BattlefieldPainter
     {
-        public const int PixelsPerUnit = 16;
-        public const int TexW = 1792; // (106 - (-6)) * 16 = 112 * 16
-        public const int TexH = 1248; // (72 - (-6)) * 16 = 78 * 16
+        public const int PixelsPerUnit = 12;
+        public const int TexW = (int)((MapLayout.SheetMaxX - MapLayout.SheetMinX) * PixelsPerUnit); // 172 * 12 = 2064
+        public const int TexH = (int)((MapLayout.SheetMaxY - MapLayout.SheetMinY) * PixelsPerUnit); // 116 * 12 = 1392
 
         private const float X0 = MapLayout.SheetMinX;
         private const float X1 = MapLayout.SheetMaxX;

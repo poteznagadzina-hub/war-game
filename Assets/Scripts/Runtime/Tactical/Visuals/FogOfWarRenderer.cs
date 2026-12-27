@@ -9,8 +9,8 @@ namespace WarGame
     /// </summary>
     public class FogOfWarRenderer : MonoBehaviour
     {
-        private const int FogW = 120;
-        private const int FogH = 77;
+        private const int FogW = 160;
+        private const int FogH = 102;
         private const float MaxShroudAlpha = 0.45f;
 
         private Texture2D _fogTex;

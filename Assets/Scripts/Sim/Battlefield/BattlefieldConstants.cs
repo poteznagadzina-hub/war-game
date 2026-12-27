@@ -8,13 +8,13 @@ namespace WarGame
     /// </summary>
     public static class BattlefieldConstants
     {
-        public const float MapWidth = 100f;
-        public const float MapHeight = 64f;
-        public const int GridW = 200;
-        public const int GridH = 128;
+        public const float MapWidth = 160f;
+        public const float MapHeight = 102f;
+        public const int GridW = 320;
+        public const int GridH = 204;
         public const float CellSize = 0.5f;
 
-        public static readonly Rect PlayerDeployRect = new Rect(4f, 8f, 22f, 48f);
-        public static readonly Rect EnemyDeployRect = new Rect(74f, 8f, 22f, 48f);
+        public static readonly Rect PlayerDeployRect = new Rect(6f, 12f, 34f, 78f);
+        public static readonly Rect EnemyDeployRect = new Rect(120f, 12f, 34f, 78f);
     }
 }

@@ -120,7 +120,7 @@ namespace WarGame
                     destination = retreatPos,
                     targetFacingDeg = 180f,
                     hasCustomFacing = true,
-                    stance = OrderStance.Retreat,
+                    stance = OrderStance.Hold,
                     targetEnemyId = -1
                 }, mgr.Map);
                 return;
@@ -298,7 +298,7 @@ namespace WarGame
             }
 
             // Position on BestArcherHighGround or support behind PrimaryObjective / enemy centroid
-            Vector2 baseHigh = Analysis != null ? Analysis.BestArcherHighGround : new Vector2(64f, 36f);
+            Vector2 baseHigh = Analysis != null ? Analysis.BestArcherHighGround : new Vector2(BattlefieldMap.MapWidth * 0.64f, BattlefieldMap.MapHeight * 0.56f);
             float ySpread = roleIdx == 0 ? 4.5f : -4.5f;
             Vector2 desired = baseHigh + new Vector2(0f, ySpread);
 

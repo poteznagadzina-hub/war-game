@@ -12,24 +12,24 @@ namespace WarGame
     {
         public static readonly Vector2[] DefaultSpawnPositions =
         {
-            // Player army (West)
-            new Vector2(14f, 32f),
-            new Vector2(22f, 42f),
-            new Vector2(23f, 32f),
-            new Vector2(22f, 22f),
-            new Vector2(16f, 39f),
-            new Vector2(16f, 25f),
-            new Vector2(19f, 51f),
-            new Vector2(19f, 13f),
+            // Player army (West) — scaled proportionally to MapWidth x MapHeight
+            new Vector2(14f * BattlefieldConstants.MapWidth / 100f, 32f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(22f * BattlefieldConstants.MapWidth / 100f, 42f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(23f * BattlefieldConstants.MapWidth / 100f, 32f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(22f * BattlefieldConstants.MapWidth / 100f, 22f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(16f * BattlefieldConstants.MapWidth / 100f, 39f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(16f * BattlefieldConstants.MapWidth / 100f, 25f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(19f * BattlefieldConstants.MapWidth / 100f, 51f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(19f * BattlefieldConstants.MapWidth / 100f, 13f * BattlefieldConstants.MapHeight / 64f),
             // Enemy army (East)
-            new Vector2(85f, 34f),
-            new Vector2(77f, 43f),
-            new Vector2(76f, 33f),
-            new Vector2(77f, 21f),
-            new Vector2(83f, 40f),
-            new Vector2(83f, 24f),
-            new Vector2(80f, 52f),
-            new Vector2(80f, 13f)
+            new Vector2(85f * BattlefieldConstants.MapWidth / 100f, 34f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(77f * BattlefieldConstants.MapWidth / 100f, 43f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(76f * BattlefieldConstants.MapWidth / 100f, 33f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(77f * BattlefieldConstants.MapWidth / 100f, 21f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(83f * BattlefieldConstants.MapWidth / 100f, 40f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(83f * BattlefieldConstants.MapWidth / 100f, 24f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(80f * BattlefieldConstants.MapWidth / 100f, 52f * BattlefieldConstants.MapHeight / 64f),
+            new Vector2(80f * BattlefieldConstants.MapWidth / 100f, 13f * BattlefieldConstants.MapHeight / 64f)
         };
 
         private const int MaxRetries = 14;
@@ -108,7 +108,146 @@ namespace WarGame
                 BuildPresetMap(layout, rng, names, archetype);
             }
 
+            ScaleLayoutToWorld(layout);
             return layout;
+        }
+
+        private static void ScaleLayoutToWorld(MapLayout layout)
+        {
+            if (layout == null) return;
+            float sx = BattlefieldConstants.MapWidth / 100f;
+            float sy = BattlefieldConstants.MapHeight / 64f;
+            if (Mathf.Approximately(sx, 1f) && Mathf.Approximately(sy, 1f)) return;
+            float sr = (sx + sy) * 0.5f;
+
+            layout.RiverBaseX *= sx;
+            layout.WestOverlook = new Vector2(layout.WestOverlook.x * sx, layout.WestOverlook.y * sy);
+            layout.EastOverlook = new Vector2(layout.EastOverlook.x * sx, layout.EastOverlook.y * sy);
+
+            // Adjust continuous procedural noise frequencies so features scale with map size
+            if (layout.NoiseElevFreq > 0f) layout.NoiseElevFreq /= sr;
+            if (layout.NoiseForestFreq > 0f) layout.NoiseForestFreq /= sr;
+
+            // Classic preset river params
+            layout.River.a1 *= sx;
+            layout.River.f1 /= sy;
+            layout.River.a2 *= sx;
+            layout.River.f2 /= sy;
+            layout.River.baseHalfWidth *= Mathf.Lerp(1f, sr, 0.5f);
+
+            // Wild river path & widths
+            for (int i = 0; i < layout.RiverPath.Count; i++)
+                layout.RiverPath[i] = new Vector2(layout.RiverPath[i].x * sx, layout.RiverPath[i].y * sy);
+            float wScale = Mathf.Lerp(1f, sr, 0.5f);
+            for (int i = 0; i < layout.RiverWidths.Count; i++)
+                layout.RiverWidths[i] *= wScale;
+
+            for (int t = 0; t < layout.TributaryPaths.Count; t++)
+            {
+                var tp = layout.TributaryPaths[t];
+                for (int i = 0; i < tp.Count; i++)
+                    tp[i] = new Vector2(tp[i].x * sx, tp[i].y * sy);
+            }
+            for (int t = 0; t < layout.TributaryWidths.Count; t++)
+            {
+                var tw = layout.TributaryWidths[t];
+                for (int i = 0; i < tw.Count; i++)
+                    tw[i] *= wScale;
+            }
+
+            // Crossings (keep crossing width usable by squads, scale span along river)
+            for (int i = 0; i < layout.Crossings.Count; i++)
+            {
+                Crossing c = layout.Crossings[i];
+                c.center = new Vector2(c.center.x * sx, c.center.y * sy);
+                c.halfExtents = new Vector2(c.halfExtents.x * wScale, c.halfExtents.y * 1.15f);
+                layout.Crossings[i] = c;
+            }
+
+            // Roads
+            for (int r = 0; r < layout.Roads.Count; r++)
+            {
+                Vector2[] road = layout.Roads[r];
+                if (road == null) continue;
+                for (int i = 0; i < road.Length; i++)
+                    road[i] = new Vector2(road[i].x * sx, road[i].y * sy);
+            }
+
+            // Lakes
+            for (int i = 0; i < layout.Lakes.Count; i++)
+            {
+                Lake l = layout.Lakes[i];
+                l.center = new Vector2(l.center.x * sx, l.center.y * sy);
+                l.rx *= sx;
+                l.ry *= sy;
+                layout.Lakes[i] = l;
+            }
+
+            // Sea body
+            if (layout.Sea.kind != SeaKind.None)
+            {
+                SeaBody sb = layout.Sea;
+                sb.shoreBaseY *= sy;
+                sb.a1 *= sy;
+                sb.f1 /= sx;
+                sb.a2 *= sy;
+                sb.f2 /= sx;
+                sb.center = new Vector2(sb.center.x * sx, sb.center.y * sy);
+                sb.rx *= sx;
+                sb.ry *= sy;
+                sb.labelPos = new Vector2(sb.labelPos.x * sx, sb.labelPos.y * sy);
+                layout.Sea = sb;
+            }
+
+            // Hills
+            for (int i = 0; i < layout.Hills.Count; i++)
+            {
+                Hill h = layout.Hills[i];
+                h.center = new Vector2(h.center.x * sx, h.center.y * sy);
+                h.rx *= sx;
+                h.ry *= sy;
+                layout.Hills[i] = h;
+            }
+
+            // Forests
+            for (int i = 0; i < layout.Forests.Count; i++)
+            {
+                Forest f = layout.Forests[i];
+                f.center = new Vector2(f.center.x * sx, f.center.y * sy);
+                f.radius *= sr;
+                if (f.blobs != null)
+                {
+                    for (int b = 0; b < f.blobs.Length; b++)
+                    {
+                        Vector3 bl = f.blobs[b];
+                        f.blobs[b] = new Vector3(bl.x * sx, bl.y * sy, bl.z * sr);
+                    }
+                }
+                layout.Forests[i] = f;
+            }
+
+            // Patchwork fields
+            for (int i = 0; i < layout.Fields.Count; i++)
+            {
+                FieldPlot fp = layout.Fields[i];
+                fp.center = new Vector2(fp.center.x * sx, fp.center.y * sy);
+                fp.size = new Vector2(fp.size.x * sx, fp.size.y * sy);
+                layout.Fields[i] = fp;
+            }
+
+            // Decor (scale positions so trees/rocks stay aligned with features)
+            for (int i = 0; i < layout.Decor.Count; i++)
+            {
+                Decor d = layout.Decor[i];
+                d.pos = new Vector2(d.pos.x * sx, d.pos.y * sy);
+                d.radius *= Mathf.Lerp(1f, sr, 0.35f);
+                layout.Decor[i] = d;
+            }
+
+            // Rebuild spatial acceleration buckets in scaled world coordinates
+            layout.BuildRoadAccelerator();
+            if (layout.HasRiver && layout.RiverPath.Count >= 2)
+                layout.BuildRiverAccelerator();
         }
 
         private static void BuildConfiguredMap(MapLayout layout, System.Random rng, MapNameGenerator names, MapGenerationConfig cfg)

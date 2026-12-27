@@ -35,11 +35,11 @@ namespace WarGame
 
         public Crossing SouthernmostCrossing => HasCrossings
             ? Layout.Crossings[0]
-            : new Crossing { type = CrossingType.Bridge, center = new Vector2(50f, 16f), halfExtents = new Vector2(3.75f, 2.25f), name = "South Approach" };
+            : new Crossing { type = CrossingType.Bridge, center = new Vector2(MapWidth * 0.5f, MapHeight * 0.25f), halfExtents = new Vector2(3.75f, 2.25f), name = "South Approach" };
 
         public Crossing NorthernmostCrossing => HasCrossings
             ? Layout.Crossings[Layout.Crossings.Count - 1]
-            : new Crossing { type = CrossingType.Bridge, center = new Vector2(50f, 48f), halfExtents = new Vector2(3.75f, 2.25f), name = "North Approach" };
+            : new Crossing { type = CrossingType.Bridge, center = new Vector2(MapWidth * 0.5f, MapHeight * 0.75f), halfExtents = new Vector2(3.75f, 2.25f), name = "North Approach" };
 
         public void Initialize(int seed, Font labelFont = null, bool createVisual = true)
         {

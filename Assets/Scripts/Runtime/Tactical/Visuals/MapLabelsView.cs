@@ -159,7 +159,7 @@ namespace WarGame
             for (int i = 5; i < n - 5; i++)
             {
                 Vector2 pt = layout.RiverPath[i];
-                if (pt.x < 7f || pt.x > 93f || pt.y < 6f || pt.y > BattlefieldMap.MapHeight - 6f)
+                if (pt.x < 7f || pt.x > BattlefieldMap.MapWidth - 7f || pt.y < 6f || pt.y > BattlefieldMap.MapHeight - 6f)
                     continue;
                 float minD = 99f;
                 for (int c = 0; c < layout.Crossings.Count; c++)

@@ -208,8 +208,8 @@ namespace WarGame
 
         // Spatial acceleration grids for fast O(1) road and river distance queries
         private const float BucketSize = 4f;
-        private const int BucketW = 29; // ceil((106 - (-6)) / 4) + 1
-        private const int BucketH = 20; // ceil((72 - (-6)) / 4) + 1
+        private const int BucketW = 44; // ceil((166 - (-6)) / 4) + 1
+        private const int BucketH = 30; // ceil((110 - (-6)) / 4) + 1
         private int[][] _roadBuckets;
         private int[][] _riverBuckets;
 

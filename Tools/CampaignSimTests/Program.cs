@@ -158,6 +158,9 @@ namespace CampaignSimTests
                 // Autonomous Kingdom AI Director (Postures, Pacing, Economy, Coalitions, 30-Year Observer)
                 KingdomAiTests.Register(Run, () => _world);
 
+                // Kriegsspiel Tactical Fixes (Map Scale, Anti-Stacking, Anti-Courier-Spam, Retreat Withdrawal)
+                KriegsspielDisciplineTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

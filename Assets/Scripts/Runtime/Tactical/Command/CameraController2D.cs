@@ -14,7 +14,7 @@ namespace WarGame
         private BattlePhase _lastPhase = BattlePhase.MainMenu;
 
         public float MinZoom = 10f;
-        public float MaxZoom = 42f;
+        public float MaxZoom = 68f;
 
         public void Initialize()
         {
@@ -35,7 +35,7 @@ namespace WarGame
             if (_cam == null) _cam = Camera.main;
             if (_cam == null) return;
             _cam.orthographic = true;
-            _cam.orthographicSize = 33f;
+            _cam.orthographicSize = 52f;
             _cam.nearClipPlane = 0.1f;
             _cam.farClipPlane = 100f;
             _cam.clearFlags = CameraClearFlags.SolidColor;
@@ -159,8 +159,8 @@ namespace WarGame
 
         private static Vector3 ClampPosition(Vector3 p)
         {
-            p.x = Mathf.Clamp(p.x, -6f, BattlefieldMap.MapWidth + 6f);
-            p.y = Mathf.Clamp(p.y, -6f, BattlefieldMap.MapHeight + 8f);
+            p.x = Mathf.Clamp(p.x, -10f, BattlefieldMap.MapWidth + 10f);
+            p.y = Mathf.Clamp(p.y, -10f, BattlefieldMap.MapHeight + 12f);
             p.z = -20f;
             return p;
         }

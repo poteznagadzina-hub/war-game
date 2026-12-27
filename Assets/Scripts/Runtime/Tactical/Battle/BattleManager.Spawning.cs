@@ -230,8 +230,8 @@ namespace WarGame
                 }
             }
 
-            float flankY = analysis != null ? analysis.PreferredFlankY : 50f;
-            float objY = analysis != null ? Mathf.Clamp(analysis.PrimaryObjective.y, eRect.yMin + 8f, eRect.yMax - 8f) : 32f;
+            float flankY = analysis != null ? analysis.PreferredFlankY : BattlefieldMap.MapHeight * 0.78f;
+            float objY = analysis != null ? Mathf.Clamp(analysis.PrimaryObjective.y, eRect.yMin + 8f, eRect.yMax - 8f) : BattlefieldMap.MapHeight * 0.5f;
 
             float eInfX = eRect.xMin + 4.0f;
             for (int i = 0; i < eInf.Count; i++)
@@ -261,7 +261,7 @@ namespace WarGame
             float eRngX = eRect.xMax - 11.5f;
             float archerCenterY = analysis != null
                 ? Mathf.Clamp(analysis.BestArcherHighGround.y, eRect.yMin + 8f, eRect.yMax - 8f)
-                : 32f;
+                : BattlefieldMap.MapHeight * 0.5f;
             for (int i = 0; i < eRng.Count; i++)
             {
                 float y = eRng.Count == 1
@@ -284,7 +284,7 @@ namespace WarGame
                     : (eCav.Count == 2
                         ? (i == 0
                             ? Mathf.Clamp(flankY, eRect.yMin + 4f, eRect.yMax - 4f)
-                            : Mathf.Clamp(64f - flankY, eRect.yMin + 4f, eRect.yMax - 4f))
+                            : Mathf.Clamp(BattlefieldMap.MapHeight - flankY, eRect.yMin + 4f, eRect.yMax - 4f))
                         : Mathf.Lerp(eRect.yMax - 4.5f, eRect.yMin + 4.5f, (float)i / (eCav.Count - 1)));
                 Squad sq = SpawnSquadFromLoadout(eCav[i].sl, Faction.Enemy, SafeSpawn(new Vector2(eCavX, y), eRect), 180f);
                 _campaignEnemySlotBySquadId[sq.SquadId] = eCav[i].idx;
