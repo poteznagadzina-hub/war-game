@@ -490,6 +490,7 @@ namespace WarGame.Campaign
             SetupUI?.Close();
             CharacterCreation?.Close();
             LegacySummary?.Close();
+            CleanupTutorialOverlay();
             CloseAllModals();
             if (EncounterModal != null && EncounterModal.IsOpen) EncounterModal.Hide();
 
@@ -571,7 +572,7 @@ namespace WarGame.Campaign
 
         public void SaveAutosave()
         {
-            if (SaveStore == null || State == null) return;
+            if (SaveStore == null || State == null || IsTutorialRun) return;
             bool fogGuard = DevToolsUI != null && DevToolsUI.BeginSaveSafeFogGuard(State);
             SaveStore.SaveAutosave(State);
             if (fogGuard) DevToolsUI.EndSaveSafeFogGuard(State, true);
@@ -579,9 +580,10 @@ namespace WarGame.Campaign
 
         public void ReturnToMainMenu()
         {
-            if (State != null)
+            if (State != null && !IsTutorialRun)
                 SaveAutosave();
 
+            CleanupTutorialOverlay();
             DevToolsUI?.ResetSessionOverrides();
             DevToolsUI?.Close();
             Sim?.SetPaused(true);
@@ -614,6 +616,7 @@ namespace WarGame.Campaign
             RefreshCampaignMapVisuals();
             HudUI?.RefreshNow();
             RecordQuestMapView(view);
+            NotifyTutorialMapViewChanged(view);
         }
 
         public void SetMapMode(MapMode mode)
@@ -625,6 +628,7 @@ namespace WarGame.Campaign
             RefreshCampaignMapVisuals();
             HudUI?.RefreshNow();
             RecordQuestMapView(ActiveView);
+            NotifyTutorialMapViewChanged(ActiveView);
         }
 
         public void SetSelectedEconomyGood(int goodId)
@@ -633,6 +637,7 @@ namespace WarGame.Campaign
             _mapRefreshNeeded = true;
             RefreshCampaignMapVisuals();
             HudUI?.RefreshNow();
+            NotifyTutorialEconomyGoodSelected();
         }
 
         public void SelectFief(int fiefId, bool focusCamera = false)
@@ -647,6 +652,7 @@ namespace WarGame.Campaign
 
             SelectedFiefId = fiefId;
             FiefPanel?.ShowFief(fiefId);
+            NotifyTutorialFiefSelected(fiefId);
 
             if (focusCamera)
                 FocusOnFief(fiefId);
@@ -712,6 +718,7 @@ namespace WarGame.Campaign
                 MapRenderer?.ClearHoveredPathPreview();
                 MapRenderer?.RefreshArmyTransformsFast(State, 0f);
                 NotifyStateChanged(reason);
+                NotifyTutorialArmyOrdered(clickedFiefId);
             }
             else if (!string.IsNullOrEmpty(reason))
             {
@@ -789,11 +796,11 @@ namespace WarGame.Campaign
 
             if (Sim != null)
             {
-                Sim.AutosaveIntervalDays = settings.GetAutosaveIntervalDays();
-                Sim.AutoPauseOnEncounter = settings.pauseOnMajorPopups;
+                Sim.AutosaveIntervalDays = IsTutorialRun ? 0 : settings.GetAutosaveIntervalDays();
+                Sim.AutoPauseOnEncounter = settings.pauseOnMajorPopups || IsTutorialRun;
             }
 
-            if (syncFeatureFlags && State != null)
+            if (syncFeatureFlags && State != null && !IsTutorialRun)
             {
                 CampaignFeatureFlagsRegistry.Set(State, settings.ToFeatureFlags());
             }
@@ -801,7 +808,7 @@ namespace WarGame.Campaign
             GuidedQuestsEnabledForNewCampaign = settings.guidedQuestsEnabled;
             if (State != null)
             {
-                QuestStateRegistry.GetOrCreate(State).guidedQuestsEnabled = settings.guidedQuestsEnabled;
+                QuestStateRegistry.GetOrCreate(State).guidedQuestsEnabled = !IsTutorialRun && settings.guidedQuestsEnabled;
                 if (refreshVisuals)
                     RefreshQuestUI();
             }

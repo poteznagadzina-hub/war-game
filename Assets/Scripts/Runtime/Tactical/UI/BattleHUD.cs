@@ -148,6 +148,7 @@ namespace WarGame
                 _pauseMenuRoot.SetActive(false);
 
             RefreshAudioSettingsModal(mgr);
+            UpdateBattleTutorial(mgr);
 
             if (!showBattleHud) return;
 

@@ -68,6 +68,10 @@ namespace WarGame
         public bool enableUniversities = true;
         public bool enableGrandStorylines = true;
 
+        // Tutorial completion flags
+        public bool tutorialCompleted = false;
+        public bool battleTutorialCompleted = false;
+
         public static GameSettingsData CreateDefaults() => new GameSettingsData();
 
         public void Clamp()

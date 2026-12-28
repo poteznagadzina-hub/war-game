@@ -29,7 +29,7 @@ namespace WarGame.Campaign
 
             int campaignYear = State != null ? State.year : 1;
             bool guidedQuests = State != null ? Sim.GuidedQuestsEnabled : GameSettingsStore.Current.guidedQuestsEnabled;
-            _activeBattleRetrySession = BattleRetrySession.Create(ctx, campaignYear, guidedQuests);
+            _activeBattleRetrySession = BattleRetrySession.Create(ctx, campaignYear, guidedQuests || IsTutorialRun);
             CampaignBattleContext launchCtx = _activeBattleRetrySession.CreateFreshLaunchContext();
 
             Sim.SetPaused(true);
@@ -37,6 +37,7 @@ namespace WarGame.Campaign
             EncounterModal?.Hide();
             MapRenderer?.ClearHoveredPathPreview();
             MapRenderer?.SetVisible(false);
+            NotifyTutorialBattleLaunched();
 
             _activeTacticalBattleCtx = launchCtx;
             BattleManager.Instance.StartCampaignBattle(
@@ -142,6 +143,7 @@ namespace WarGame.Campaign
             RefreshCampaignMapVisuals();
             HudUI?.RefreshNow();
             if (FiefPanel != null && FiefPanel.IsOpen) FiefPanel.RefreshNow();
+            NotifyTutorialBattleCommitted();
         }
 
         public void AutoResolveActiveEncounter()
@@ -609,6 +611,8 @@ namespace WarGame.Campaign
 
             if (bm.Phase == BattlePhase.CampaignMap)
             {
+                if (TryHandleTutorialDoubleClick(fiefId))
+                    return;
                 SelectFief(fiefId, focusCamera: false);
             }
         }
@@ -626,6 +630,7 @@ namespace WarGame.Campaign
                 {
                     HudUI?.ShowToast(msg, ToastGold);
                     RefreshCampaignMapVisuals();
+                    NotifyTutorialRogueIntercepted(bandId);
                 }
                 return;
             }

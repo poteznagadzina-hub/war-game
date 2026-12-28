@@ -101,6 +101,13 @@ namespace WarGame.Campaign
             _viewButtons[view] = sb;
         }
 
+        public RectTransform GetViewButtonRect(CampaignMapView view)
+        {
+            if (_viewButtons.TryGetValue(view, out StyledButton sb) && sb.button != null)
+                return sb.button.GetComponent<RectTransform>();
+            return null;
+        }
+
         private void CycleEconomyGood(int delta)
         {
             if (_manager == null || _manager.World?.goods == null || _manager.World.goods.Count == 0) return;
