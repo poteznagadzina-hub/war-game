@@ -167,6 +167,9 @@ namespace CampaignSimTests
                 // Battle Biomes (Temperate, Desert, Snow, Marsh)
                 BattleBiomeTests.Register(Run, () => _world);
 
+                // Tactical Battlefield Map Creator (Editor Model, Persistence, Undo/Redo, Validation)
+                MapCreatorTests.Register(Run);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

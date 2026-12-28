@@ -24,6 +24,7 @@ namespace WarGame
         private Texture2D _mapTexture;
         private MapLabelsView _labelsView;
         private Font _labelFont;
+        private MapLayout _pendingCustomLayout;
 
         public MapLayout Layout { get; private set; }
         public NavGrid Nav => _navGrid;
@@ -41,6 +42,31 @@ namespace WarGame
             ? Layout.Crossings[Layout.Crossings.Count - 1]
             : new Crossing { type = CrossingType.Bridge, center = new Vector2(MapWidth * 0.5f, MapHeight * 0.75f), halfExtents = new Vector2(3.75f, 2.25f), name = "North Approach" };
 
+        public void SetPendingCustomLayout(MapLayout layout)
+        {
+            _pendingCustomLayout = layout;
+        }
+
+        public void RebuildFromLayout(MapLayout layout, bool updateVisual = true)
+        {
+            if (layout == null) return;
+            if (layout.Noise == null) layout.Noise = new SeededNoise(layout.Seed);
+            layout.BuildRoadAccelerator();
+            layout.BuildRiverAccelerator();
+            Layout = layout;
+            BuildGrid();
+
+            if (updateVisual)
+            {
+                EnsureVisualObjects();
+                BattlefieldPainter.Paint(Layout, _mapTexture);
+                if (_labelsView != null)
+                {
+                    _labelsView.Rebuild(Layout);
+                }
+            }
+        }
+
         public void Initialize(int seed, Font labelFont = null, bool createVisual = true)
         {
             _labelFont = labelFont;
@@ -54,6 +80,14 @@ namespace WarGame
 
         public void Regenerate(int seed, MapArchetype? forcedArchetype, bool updateVisual = true)
         {
+            if (_pendingCustomLayout != null)
+            {
+                MapLayout custom = _pendingCustomLayout;
+                _pendingCustomLayout = null;
+                RebuildFromLayout(custom, updateVisual);
+                return;
+            }
+
             Layout = BattlefieldGenerator.Generate(seed, forcedArchetype);
             BuildGrid();
 
@@ -75,6 +109,15 @@ namespace WarGame
 
         public void Regenerate(int seed, MapGenerationConfig config, string titleOverride, bool updateVisual = true)
         {
+            if (_pendingCustomLayout != null)
+            {
+                MapLayout custom = _pendingCustomLayout;
+                _pendingCustomLayout = null;
+                if (!string.IsNullOrEmpty(titleOverride)) custom.Title = titleOverride;
+                RebuildFromLayout(custom, updateVisual);
+                return;
+            }
+
             Layout = BattlefieldGenerator.Generate(seed, config);
             if (!string.IsNullOrEmpty(titleOverride) && Layout != null)
             {

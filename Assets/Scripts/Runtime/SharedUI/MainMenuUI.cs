@@ -42,6 +42,10 @@ namespace WarGame
         private Slider _lakeSlider;
         private Text _lakeValText;
         private bool _syncingMapUI;
+        private StyledButton _customMapBtn;
+        private CustomMapStore _customMapStore;
+        private List<CustomMapMetadata> _savedCustomMaps = new List<CustomMapMetadata>();
+        private string _selectedCustomMapId;
 
         private readonly List<StyledButton> _presetListButtons = new List<StyledButton>();
         private List<ArmyPreset> _cachedPresets = new List<ArmyPreset>();
@@ -52,6 +56,7 @@ namespace WarGame
         {
             _theme = theme;
             _hud = hud;
+            _customMapStore = new CustomMapStore();
             Font fallback = ProceduralArt.GetGameFont();
             _displayFont = theme != null && theme.displayFont != null ? theme.displayFont : fallback;
             _bodyFont = theme != null && theme.bodyFont != null ? theme.bodyFont : fallback;
@@ -66,7 +71,7 @@ namespace WarGame
             BattleManager mgr = BattleManager.Instance;
             if (mgr == null) return;
 
-            bool isMain = mgr.Phase == BattlePhase.MainMenu;
+            bool isMain = mgr.Phase == BattlePhase.MainMenu && !BattleBootstrap.IsMapCreatorOpen;
             bool isPick = mgr.Phase == BattlePhase.PresetSelect;
 
             _mainMenuRoot.SetActive(isMain);
@@ -140,13 +145,13 @@ namespace WarGame
 
             RectTransform card = BloodlinesUIHelper.CreatePanel(_mainMenuRoot.transform, "MainMenuCard", _theme, _white,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-330f, -350f), new Vector2(330f, 350f), useMainMenuFrame: true, redOutline: true);
+                new Vector2(-330f, -372f), new Vector2(330f, 372f), useMainMenuFrame: true, redOutline: true);
 
             BloodlinesUIHelper.CreateText(card, "Title", "Oakhaven Kriegsspiel", 48, TextAnchor.MiddleCenter, BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 0.81f), new Vector2(1f, 0.96f), Vector2.zero, Vector2.zero, _displayFont, FontStyle.Normal, protectOverflow: true);
+                new Vector2(0f, 0.82f), new Vector2(1f, 0.96f), Vector2.zero, Vector2.zero, _displayFont, FontStyle.Normal, protectOverflow: true);
 
             BloodlinesUIHelper.CreateText(card, "Subtitle", "Medieval Command, Couriers & Tactical Battle Simulator", 17, TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
-                new Vector2(0.06f, 0.73f), new Vector2(0.94f, 0.82f), Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Normal, protectOverflow: true);
+                new Vector2(0.06f, 0.74f), new Vector2(0.94f, 0.83f), Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Normal, protectOverflow: true);
 
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
@@ -154,13 +159,13 @@ namespace WarGame
             GameObject btnStackGo = new GameObject("MainMenuButtons");
             btnStackGo.transform.SetParent(card, false);
             RectTransform stackRt = btnStackGo.AddComponent<RectTransform>();
-            stackRt.anchorMin = new Vector2(0.13f, 0.07f);
-            stackRt.anchorMax = new Vector2(0.87f, 0.71f);
+            stackRt.anchorMin = new Vector2(0.13f, 0.06f);
+            stackRt.anchorMax = new Vector2(0.87f, 0.73f);
             stackRt.offsetMin = Vector2.zero;
             stackRt.offsetMax = Vector2.zero;
 
             VerticalLayoutGroup vlg = btnStackGo.AddComponent<VerticalLayoutGroup>();
-            vlg.spacing = 10f;
+            vlg.spacing = 7f;
             vlg.childAlignment = TextAnchor.MiddleCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
@@ -170,19 +175,19 @@ namespace WarGame
             StyledButton worldCampaignBtn = BloodlinesUIHelper.CreateButton(stackRt, "WorldCampaignBtn", "World Campaign (Congia)", 24, _displayFont, b3, _white, true,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => Campaign.CampaignManager.Instance?.OpenCampaignSetup(false));
-            AddMenuButtonHeight(worldCampaignBtn, 56f);
+            AddMenuButtonHeight(worldCampaignBtn, 54f);
 
             _continueCampaignBtn = BloodlinesUIHelper.CreateButton(stackRt, "ContinueCampaignBtn", "Resume Game", 22, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => Campaign.CampaignManager.Instance?.ContinueLatestCampaign());
-            AddMenuButtonHeight(_continueCampaignBtn, 48f);
+            AddMenuButtonHeight(_continueCampaignBtn, 46f);
             if (_continueCampaignBtn.button != null)
                 _continueCampaignBtn.button.interactable = false;
 
             StyledButton loadGameBtn = BloodlinesUIHelper.CreateButton(stackRt, "LoadGameBtn", "Load Game", 21, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => SaveSlotModalUI.Instance?.OpenLoadMode());
-            AddMenuButtonHeight(loadGameBtn, 44f);
+            AddMenuButtonHeight(loadGameBtn, 42f);
 
             bool tutDone = GameSettingsStore.Current.tutorialCompleted;
             _tutorialBtn = BloodlinesUIHelper.CreateButton(stackRt, "TutorialBtn",
@@ -190,7 +195,7 @@ namespace WarGame
                 tutDone ? b1 : b3, _white, !tutDone,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => Campaign.CampaignManager.Instance?.LaunchTutorialScenario());
-            AddMenuButtonHeight(_tutorialBtn, 42f);
+            AddMenuButtonHeight(_tutorialBtn, 40f);
             if (_tutorialBtn.label != null)
             {
                 _tutorialBtn.label.color = tutDone ? BloodlinesUIHelper.MutedGrey : BloodlinesUIHelper.GoldAccent;
@@ -200,12 +205,17 @@ namespace WarGame
             StyledButton customBattleBtn = BloodlinesUIHelper.CreateButton(stackRt, "PlayCustomBtn", "Play Custom Battle", 21, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.OpenPresetSelect());
-            AddMenuButtonHeight(customBattleBtn, 44f);
+            AddMenuButtonHeight(customBattleBtn, 42f);
 
             StyledButton armyCreatorBtn = BloodlinesUIHelper.CreateButton(stackRt, "ArmyCreatorBtn", "Army Creator", 20, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.OpenArmyCreator(null));
-            AddMenuButtonHeight(armyCreatorBtn, 44f);
+            AddMenuButtonHeight(armyCreatorBtn, 42f);
+
+            StyledButton mapCreatorBtn = BloodlinesUIHelper.CreateButton(stackRt, "MapCreatorBtn", "Map Creator", 20, _displayFont, b1, _white, false,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+                () => BattleBootstrap.OpenMapCreator());
+            AddMenuButtonHeight(mapCreatorBtn, 42f);
 
             StyledButton optionsBtn = BloodlinesUIHelper.CreateButton(stackRt, "OptionsBtn", "Options", 20, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
@@ -216,7 +226,7 @@ namespace WarGame
                     else
                         _hud?.ToggleAudioSettings();
                 });
-            AddMenuButtonHeight(optionsBtn, 42f);
+            AddMenuButtonHeight(optionsBtn, 40f);
 
             StyledButton exitBtn = BloodlinesUIHelper.CreateButton(stackRt, "ExitBtn", "Exit", 18, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
@@ -228,7 +238,7 @@ namespace WarGame
                     Application.Quit();
 #endif
                 });
-            AddMenuButtonHeight(exitBtn, 40f);
+            AddMenuButtonHeight(exitBtn, 38f);
         }
 
         private static void AddMenuButtonHeight(StyledButton btn, float height)
@@ -270,7 +280,11 @@ namespace WarGame
                 new Vector2(0.03f, 0.655f), new Vector2(0.97f, 0.880f), Vector2.zero, Vector2.zero, false);
 
             BloodlinesUIHelper.CreateText(mapPanel, "MapGenHdr", "Map Generator", 17, TextAnchor.MiddleLeft, BloodlinesUIHelper.GoldAccent,
-                new Vector2(0.015f, 0.72f), new Vector2(0.24f, 0.97f), Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Bold);
+                new Vector2(0.015f, 0.72f), new Vector2(0.22f, 0.97f), Vector2.zero, Vector2.zero, _bodyFont, FontStyle.Bold);
+
+            _customMapBtn = BloodlinesUIHelper.CreateButton(mapPanel, "CustomMapBtn", "Map: Procedural", 12, _bodyFont, b1, _white, false,
+                new Vector2(0.225f, 0.72f), new Vector2(0.545f, 0.96f), Vector2.zero, Vector2.zero,
+                CycleSelectedCustomMap);
 
             _autoRandomBtn = BloodlinesUIHelper.CreateButton(mapPanel, "AutoRandBtn", "Auto-Randomize: ON", 13, _bodyFont, b1, _white, true,
                 new Vector2(0.56f, 0.72f), new Vector2(0.775f, 0.96f), Vector2.zero, Vector2.zero,
@@ -278,6 +292,7 @@ namespace WarGame
                 {
                     BattleManager mgr = BattleManager.Instance;
                     if (mgr == null) return;
+                    _selectedCustomMapId = null;
                     mgr.SelectedMapArchetype = null;
                     mgr.MapConfig.autoRandomize = !mgr.MapConfig.autoRandomize;
                     SyncMapControlsUI(mgr);
@@ -289,6 +304,7 @@ namespace WarGame
                 {
                     BattleManager mgr = BattleManager.Instance;
                     if (mgr == null) return;
+                    _selectedCustomMapId = null;
                     mgr.SelectedMapArchetype = null;
                     mgr.MapConfig.RandomizeValues(new System.Random(System.Guid.NewGuid().GetHashCode()));
                     SyncMapControlsUI(mgr);
@@ -423,6 +439,15 @@ namespace WarGame
                         _selectedPreset.squads.Count > EquipmentDatabase.MaxCombatSquads)
                         return;
 
+                    if (!string.IsNullOrEmpty(_selectedCustomMapId) && _customMapStore != null)
+                    {
+                        MapLayout customLayout = _customMapStore.LoadMap(_selectedCustomMapId, out _, out _, out _);
+                        if (customLayout != null)
+                        {
+                            BattleBootstrap.LaunchSkirmishWithCustomMap(customLayout, _selectedPreset);
+                            return;
+                        }
+                    }
                     BattleManager.Instance?.StartDeploymentWithPreset(_selectedPreset);
                 });
         }
@@ -453,6 +478,12 @@ namespace WarGame
 
         private void RefreshPresetPicker(BattleManager mgr)
         {
+            if (_customMapStore != null)
+            {
+                _savedCustomMaps = _customMapStore.ListMaps();
+                if (!string.IsNullOrEmpty(_selectedCustomMapId) && !_savedCustomMaps.Exists(m => m.id == _selectedCustomMapId))
+                    _selectedCustomMapId = null;
+            }
             SyncMapControlsUI(mgr);
             if (_presetSkillBtn.label != null && mgr.Skills != null)
                 _presetSkillBtn.label.text = $"Skill Tree ({mgr.Skills.AvailablePoints} SP)";
@@ -530,8 +561,49 @@ namespace WarGame
             _seaModeBtn.label.text = cfg.autoRandomize ? "Sea: Auto" : $"Sea: {seaLabel}";
 
             _autoRandomBtn.label.text = cfg.autoRandomize ? "Auto-Randomize: ON" : "Auto-Randomize: OFF (Locked)";
-            BloodlinesUIHelper.SetButtonActiveStyle(_autoRandomBtn, _white, cfg.autoRandomize);
+            BloodlinesUIHelper.SetButtonActiveStyle(_autoRandomBtn, _white, cfg.autoRandomize && string.IsNullOrEmpty(_selectedCustomMapId));
+
+            if (_customMapBtn.button != null && _customMapBtn.label != null)
+            {
+                bool hasCustom = !string.IsNullOrEmpty(_selectedCustomMapId);
+                CustomMapMetadata selMeta = hasCustom ? _savedCustomMaps.Find(m => m.id == _selectedCustomMapId) : null;
+                if (selMeta != null)
+                {
+                    _customMapBtn.label.text = $"Map: {selMeta.name}";
+                    BloodlinesUIHelper.SetButtonActiveStyle(_customMapBtn, _white, true);
+                }
+                else
+                {
+                    _selectedCustomMapId = null;
+                    _customMapBtn.label.text = _savedCustomMaps.Count > 0 ? $"Map: Procedural ({_savedCustomMaps.Count} saved)" : "Map: Procedural";
+                    BloodlinesUIHelper.SetButtonActiveStyle(_customMapBtn, _white, false);
+                }
+            }
             _syncingMapUI = false;
+        }
+
+        private void CycleSelectedCustomMap()
+        {
+            if (_customMapStore != null)
+                _savedCustomMaps = _customMapStore.ListMaps();
+
+            if (_savedCustomMaps.Count == 0)
+            {
+                _selectedCustomMapId = null;
+            }
+            else if (string.IsNullOrEmpty(_selectedCustomMapId))
+            {
+                _selectedCustomMapId = _savedCustomMaps[0].id;
+            }
+            else
+            {
+                int idx = _savedCustomMaps.FindIndex(m => m.id == _selectedCustomMapId);
+                if (idx < 0 || idx + 1 >= _savedCustomMaps.Count)
+                    _selectedCustomMapId = null;
+                else
+                    _selectedCustomMapId = _savedCustomMaps[idx + 1].id;
+            }
+            SyncMapControlsUI(BattleManager.Instance);
         }
 
         private void RefreshPresetSelectionStyles()
