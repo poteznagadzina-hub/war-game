@@ -14,7 +14,7 @@ namespace WarGame
         private BattlePhase _lastPhase = BattlePhase.MainMenu;
 
         public float MinZoom = 10f;
-        public float MaxZoom = 68f;
+        public float MaxZoom = 84f;
 
         public void Initialize()
         {
@@ -35,12 +35,17 @@ namespace WarGame
             if (_cam == null) _cam = Camera.main;
             if (_cam == null) return;
             _cam.orthographic = true;
-            _cam.orthographicSize = 52f;
+
+            float aspect = _cam.aspect > 0.1f ? _cam.aspect : (16f / 9f);
+            float fitH = (BattlefieldMap.MapWidth * 0.5f) / (aspect * 0.64f);
+            float fitV = ((BattlefieldMap.MapHeight + 10f) * 0.5f) / 0.76f;
+            _cam.orthographicSize = Mathf.Clamp(Mathf.Max(fitH, fitV), 52f, MaxZoom);
+
             _cam.nearClipPlane = 0.1f;
             _cam.farClipPlane = 100f;
             _cam.clearFlags = CameraClearFlags.SolidColor;
             _cam.backgroundColor = new Color(0.11f, 0.09f, 0.07f, 1f);
-            _cam.transform.position = new Vector3(BattlefieldMap.MapWidth * 0.5f, BattlefieldMap.MapHeight * 0.5f, -20f);
+            _cam.transform.position = new Vector3(BattlefieldMap.MapWidth * 0.5f, BattlefieldMap.MapHeight * 0.5f - 1.5f, -20f);
             _cam.transform.rotation = Quaternion.identity;
             _isDraggingPan = false;
         }
@@ -159,8 +164,8 @@ namespace WarGame
 
         private static Vector3 ClampPosition(Vector3 p)
         {
-            p.x = Mathf.Clamp(p.x, -10f, BattlefieldMap.MapWidth + 10f);
-            p.y = Mathf.Clamp(p.y, -10f, BattlefieldMap.MapHeight + 12f);
+            p.x = Mathf.Clamp(p.x, -12f, BattlefieldMap.MapWidth + 12f);
+            p.y = Mathf.Clamp(p.y, -12f, BattlefieldMap.MapHeight + 14f);
             p.z = -20f;
             return p;
         }

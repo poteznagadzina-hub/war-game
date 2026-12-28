@@ -146,7 +146,7 @@ namespace WarGame
                 return new Crossing
                 {
                     type = CrossingType.Bridge,
-                    center = new Vector2(50f, Mathf.Clamp(y, 12f, 52f)),
+                    center = new Vector2(MapWidth * 0.5f, Mathf.Clamp(y, 12f, MapHeight - 12f)),
                     halfExtents = new Vector2(3.75f, 2.25f),
                     name = "Central Pass"
                 };
@@ -184,7 +184,7 @@ namespace WarGame
             Vector2 toFallback = (fallback - clamped);
             float baseAng = toFallback.sqrMagnitude > 0.01f
                 ? Mathf.Atan2(toFallback.y, toFallback.x)
-                : (fallback.x < 50f ? Mathf.PI : 0f);
+                : (fallback.x < MapWidth * 0.5f ? Mathf.PI : 0f);
 
             const int steps = 16;
             for (float r = 0.75f; r <= 12f; r += 0.75f)
@@ -370,8 +370,8 @@ namespace WarGame
 
         public sealed class NavGrid
         {
-            public const int NavW = 100;
-            public const int NavH = 64;
+            public const int NavW = GridW / 2; // 160
+            public const int NavH = GridH / 2; // 102
             public const float NavCell = 1.0f;
 
             public readonly bool[] Passable = new bool[NavW * NavH];

@@ -24,14 +24,20 @@ namespace WarGame
             BloodlinesUIHelper.CreateCloseButton(modal, _theme, _white, () => _modalDismissed = true);
 
             _modalTitle = BloodlinesUIHelper.CreateText(modal, "ModalTitle", "Victory", 44, TextAnchor.MiddleCenter, BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 0.72f), new Vector2(1f, 0.95f), Vector2.zero, Vector2.zero,
-                _displayFont, FontStyle.Normal);
-            FontSizeScaler.Attach(_modalTitle, 44);
+                new Vector2(0f, 0.74f), new Vector2(1f, 0.95f), Vector2.zero, Vector2.zero,
+                _displayFont, FontStyle.Normal, protectOverflow: true);
 
-            _modalBody = BloodlinesUIHelper.CreateText(modal, "ModalBody", "", 17, TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
-                new Vector2(0.08f, 0.25f), new Vector2(0.92f, 0.72f), Vector2.zero, Vector2.zero,
+            BloodlinesUIHelper.CreateScrollView(modal, "ModalBodyScroll", 2f,
+                new Vector2(0.06f, 0.23f), new Vector2(0.94f, 0.74f), Vector2.zero, Vector2.zero,
+                out RectTransform bodyScrollContent);
+            VerticalLayoutGroup bodyVlg = bodyScrollContent.GetComponent<VerticalLayoutGroup>();
+            if (bodyVlg != null) bodyVlg.childControlHeight = true;
+
+            _modalBody = BloodlinesUIHelper.CreateText(bodyScrollContent, "ModalBody", "", 16, TextAnchor.UpperCenter, BloodlinesUIHelper.MainWhite,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 _bodyFont, FontStyle.Normal);
-            FontSizeScaler.Attach(_modalBody, 17);
+            _modalBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _modalBody.verticalOverflow = VerticalWrapMode.Overflow;
 
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;

@@ -152,11 +152,14 @@ namespace WarGame
     {
         public const float RoadHalfWidth = 1.3f;
 
-        // World bounds painted on the parchment sheet (playfield is [0..100] x [0..64]).
+        // World bounds painted on the parchment sheet (playfield is [0..MapWidth] x [0..MapHeight]).
         public const float SheetMinX = -6f;
-        public const float SheetMaxX = 106f;
+        public const float SheetMaxX = BattlefieldConstants.MapWidth + 6f;  // 166f
         public const float SheetMinY = -6f;
-        public const float SheetMaxY = 72f;
+        public const float SheetMaxY = BattlefieldConstants.MapHeight + 8f; // 110f
+
+        public float WorldWidth = 100f;
+        public float WorldHeight = 64f;
 
         public int Seed;
         public MapArchetype Archetype = MapArchetype.RiverCrossing;
@@ -660,7 +663,8 @@ namespace WarGame
             {
                 float f = Noise.Fbm((p.x + NoiseElevOffset.x) * NoiseElevFreq,
                                     (p.y + NoiseElevOffset.y) * NoiseElevFreq, 3);
-                float tilt = (p.x - 50f) * 0.0045f * ElevTiltX + (p.y - 32f) * 0.0065f * ElevTiltY;
+                float tilt = (p.x - WorldWidth * 0.5f) * (100f / WorldWidth) * 0.0045f * ElevTiltX
+                           + (p.y - WorldHeight * 0.5f) * (64f / WorldHeight) * 0.0065f * ElevTiltY;
                 float rolled = SmoothStep(NoiseElevThreshold - 0.16f, 0.92f, f + tilt) * NoiseElevScale;
                 if (rolled > maxE) maxE = rolled;
             }
@@ -714,19 +718,26 @@ namespace WarGame
                 explicitVal = best + warp;
             }
 
-            if (NoiseForestDensity > 0.01f && p.x >= -1f && p.x <= 101f && p.y >= -1f && p.y <= 65f)
+            if (NoiseForestDensity > 0.01f && p.x >= -1f && p.x <= WorldWidth + 1f && p.y >= -1f && p.y <= WorldHeight + 1f)
             {
                 // Keep compass corner (bottom-right) and deployment centers open
-                bool inCompass = p.x > 85f && p.y < 13f;
-                float dLeft = (p.x - 16f) * (p.x - 16f) + (p.y - 32f) * (p.y - 32f);
-                float dRight = (p.x - 84f) * (p.x - 84f) + (p.y - 32f) * (p.y - 32f);
-                if (!inCompass && dLeft > 36f && dRight > 36f)
+                float sx = WorldWidth / 100f;
+                float cxMid = WorldWidth * 0.5f;
+                float cyMid = WorldHeight * 0.5f;
+                bool inCompass = p.x > WorldWidth - 15f && p.y < 13f;
+                float clearRadSq = (6f * sx) * (6f * sx);
+                float lx = WorldWidth * 0.16f;
+                float rx = WorldWidth * 0.84f;
+                float dLeft = (p.x - lx) * (p.x - lx) + (p.y - cyMid) * (p.y - cyMid);
+                float dRight = (p.x - rx) * (p.x - rx) + (p.y - cyMid) * (p.y - cyMid);
+                if (!inCompass && dLeft > clearRadSq && dRight > clearRadSq)
                 {
                     float fn = Noise.Fbm((p.x + NoiseForestOffset.x) * NoiseForestFreq,
                                          (p.y + NoiseForestOffset.y) * NoiseForestFreq, 3);
                     if (ForestBiasX != 0f || ForestBiasY != 0f)
                     {
-                        fn += (p.x - 50f) * 0.0020f * ForestBiasX + (p.y - 32f) * 0.0032f * ForestBiasY;
+                        fn += (p.x - cxMid) * (100f / WorldWidth) * 0.0020f * ForestBiasX
+                            + (p.y - cyMid) * (64f / WorldHeight) * 0.0032f * ForestBiasY;
                     }
                     float nVal = 1f - (fn - NoiseForestThreshold) / Math.Max(0.08f, 0.22f);
                     if (nVal < 1.35f)

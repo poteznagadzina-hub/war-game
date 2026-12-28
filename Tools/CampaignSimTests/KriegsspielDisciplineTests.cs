@@ -24,6 +24,8 @@ namespace CampaignSimTests
             TestAssert.Equal(320, BattlefieldConstants.GridW, "GridW should be 320");
             TestAssert.Equal(204, BattlefieldConstants.GridH, "GridH should be 204");
             TestAssert.Approx(0.5f, BattlefieldConstants.CellSize, 0.001f, "CellSize should stay 0.5f");
+            TestAssert.Approx(BattlefieldConstants.MapWidth + 6f, MapLayout.SheetMaxX, 0.001f, "SheetMaxX should cover full 160u map + margin");
+            TestAssert.Approx(BattlefieldConstants.MapHeight + 8f, MapLayout.SheetMaxY, 0.001f, "SheetMaxY should cover full 102u map + margin");
 
             Rect pRect = BattlefieldConstants.PlayerDeployRect;
             Rect eRect = BattlefieldConstants.EnemyDeployRect;
@@ -38,11 +40,27 @@ namespace CampaignSimTests
             {
                 MapLayout layout = BattlefieldGenerator.Generate(seeds[i], MapArchetype.RiverCrossing);
                 TestAssert.True(layout != null, $"Generated layout must not be null for seed {seeds[i]}");
+                TestAssert.Approx(160f, layout.WorldWidth, 0.001f, "Scaled layout WorldWidth should be 160f");
+                TestAssert.Approx(102f, layout.WorldHeight, 0.001f, "Scaled layout WorldHeight should be 102f");
                 TestAssert.True(layout.RiverBaseX > 50f && layout.RiverBaseX < 115f,
                     $"Scaled RiverBaseX ({layout.RiverBaseX:0.0}) should lie near center of 160u map");
                 TestAssert.True(layout.EastOverlook.x > 80f,
                     $"Scaled EastOverlook.x ({layout.EastOverlook.x:0.0}) should lie in east half of 160u map");
             }
+
+            // Confirm dense noise forests populate eastern (x > 105) and northern (y > 68) quadrants
+            var forestCfg = new MapGenerationConfig { autoRandomize = false, forestDensity = 0.55f, riverMode = RiverMode.None };
+            MapLayout forestLayout = BattlefieldGenerator.Generate(42424, forestCfg);
+            bool hasEastForest = false;
+            bool hasNorthForest = false;
+            for (float x = 106f; x <= 156f && !hasEastForest; x += 2f)
+                for (float y = 16f; y <= 98f && !hasEastForest; y += 2f)
+                    if (forestLayout.ForestField(new Vector2(x, y), out _) < 1f) hasEastForest = true;
+            for (float x = 8f; x <= 152f && !hasNorthForest; x += 2f)
+                for (float y = 69f; y <= 98f && !hasNorthForest; y += 2f)
+                    if (forestLayout.ForestField(new Vector2(x, y), out _) < 1f) hasNorthForest = true;
+            TestAssert.True(hasEastForest, "Dense noise forests must populate east of legacy x=101 cutoff");
+            TestAssert.True(hasNorthForest, "Dense noise forests must populate north of legacy y=65 cutoff");
         }
 
         private static void TestPlacementOverlapValidator()

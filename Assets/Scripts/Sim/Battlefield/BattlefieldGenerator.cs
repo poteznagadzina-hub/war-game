@@ -120,13 +120,17 @@ namespace WarGame
             if (Mathf.Approximately(sx, 1f) && Mathf.Approximately(sy, 1f)) return;
             float sr = (sx + sy) * 0.5f;
 
+            layout.WorldWidth = BattlefieldConstants.MapWidth;
+            layout.WorldHeight = BattlefieldConstants.MapHeight;
             layout.RiverBaseX *= sx;
             layout.WestOverlook = new Vector2(layout.WestOverlook.x * sx, layout.WestOverlook.y * sy);
             layout.EastOverlook = new Vector2(layout.EastOverlook.x * sx, layout.EastOverlook.y * sy);
 
-            // Adjust continuous procedural noise frequencies so features scale with map size
+            // Adjust continuous procedural noise frequencies and offsets so features scale with map size
             if (layout.NoiseElevFreq > 0f) layout.NoiseElevFreq /= sr;
             if (layout.NoiseForestFreq > 0f) layout.NoiseForestFreq /= sr;
+            layout.NoiseElevOffset = new Vector2(layout.NoiseElevOffset.x * sx, layout.NoiseElevOffset.y * sy);
+            layout.NoiseForestOffset = new Vector2(layout.NoiseForestOffset.x * sx, layout.NoiseForestOffset.y * sy);
 
             // Classic preset river params
             layout.River.a1 *= sx;

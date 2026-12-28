@@ -205,7 +205,9 @@ namespace WarGame
                     180f, false, OrderStance.Advance, -1);
             }
 
-            float flankY = Analysis != null ? Analysis.PreferredFlankY : 50f;
+            float mw = BattlefieldMap.MapWidth;
+            float mh = BattlefieldMap.MapHeight;
+            float flankY = Analysis != null ? Analysis.PreferredFlankY : mh * 0.78f;
 
             // Priority 2: Scout forward during opening or push past anti-camping timer
             if (!hasContact)
@@ -214,15 +216,15 @@ namespace WarGame
                 if (antiCampPush)
                 {
                     scoutTarget = roleIdx == 0
-                        ? new Vector2(26f, flankY)
-                        : new Vector2(30f, 64f - flankY);
+                        ? new Vector2(mw * 0.26f, flankY)
+                        : new Vector2(mw * 0.30f, mh - flankY);
                 }
                 else
                 {
                     // First cavalry scouts forward toward open flank / objective; second stages on opposite wing
                     scoutTarget = roleIdx == 0
-                        ? new Vector2(46f, flankY)
-                        : new Vector2(56f, 64f - flankY);
+                        ? new Vector2(mw * 0.46f, flankY)
+                        : new Vector2(mw * 0.56f, mh - flankY);
                 }
                 scoutTarget = mgr.Map.FindOpenGround(scoutTarget, 5f);
                 if (Vector2.Distance(fr.position, scoutTarget) > 5f && (fr.state == SquadState.Idle || antiCampPush))
@@ -302,17 +304,19 @@ namespace WarGame
             float ySpread = roleIdx == 0 ? 4.5f : -4.5f;
             Vector2 desired = baseHigh + new Vector2(0f, ySpread);
 
+            float mw = BattlefieldMap.MapWidth;
+            float mh = BattlefieldMap.MapHeight;
             if (hasContact && Vector2.Distance(desired, enemyCentroid) > 28f)
             {
                 // Advance fire line forward to support engaged frontline
                 desired = new Vector2(
-                    Mathf.Clamp(enemyCentroid.x + 17f, 44f, 76f),
-                    Mathf.Clamp(enemyCentroid.y + ySpread * 1.3f, 10f, 54f));
+                    Mathf.Clamp(enemyCentroid.x + 17f, mw * 0.44f, mw * 0.76f),
+                    Mathf.Clamp(enemyCentroid.y + ySpread * 1.3f, mh * 0.15f, mh * 0.85f));
             }
             else if (antiCampPush)
             {
-                Vector2 prim = Analysis != null ? Analysis.PrimaryObjective : new Vector2(50f, 32f);
-                desired = new Vector2(Mathf.Clamp(prim.x + 12f, 42f, 74f), Mathf.Clamp(prim.y + ySpread, 10f, 54f));
+                Vector2 prim = Analysis != null ? Analysis.PrimaryObjective : new Vector2(mw * 0.50f, mh * 0.50f);
+                desired = new Vector2(Mathf.Clamp(prim.x + 12f, mw * 0.42f, mw * 0.74f), Mathf.Clamp(prim.y + ySpread, mh * 0.15f, mh * 0.85f));
             }
 
             desired = mgr.Map.FindOpenGround(desired, 4f);
@@ -353,12 +357,15 @@ namespace WarGame
                 return null;
             }
 
+            float mw = BattlefieldMap.MapWidth;
+            float mh = BattlefieldMap.MapHeight;
+
             // No contact yet: seize PrimaryObjective / SecondaryObjective / AmbushSpots, or push west if antiCampPush
             Vector2 goal;
             if (antiCampPush)
             {
-                float yLane = roleIdx == 0 ? 44f : (roleIdx == 1 ? 30f : 16f);
-                goal = new Vector2(26f, yLane);
+                float yLane = roleIdx == 0 ? mh * 0.6875f : (roleIdx == 1 ? mh * 0.46875f : mh * 0.25f);
+                goal = new Vector2(mw * 0.26f, yLane);
             }
             else if (Analysis != null)
             {
@@ -381,7 +388,7 @@ namespace WarGame
             }
             else
             {
-                goal = new Vector2(52f, 32f);
+                goal = new Vector2(mw * 0.52f, mh * 0.50f);
             }
 
             goal = mgr.Map.ClampToMapAndPassable(goal, fr.position);
@@ -464,7 +471,7 @@ namespace WarGame
 
         private Vector2 ComputeEnemyCentroid()
         {
-            if (_tempEnemies.Count == 0) return new Vector2(32f, 32f);
+            if (_tempEnemies.Count == 0) return new Vector2(BattlefieldMap.MapWidth * 0.32f, BattlefieldMap.MapHeight * 0.50f);
             Vector2 sum = Vector2.zero;
             for (int i = 0; i < _tempEnemies.Count; i++)
                 sum += _tempEnemies[i].position;

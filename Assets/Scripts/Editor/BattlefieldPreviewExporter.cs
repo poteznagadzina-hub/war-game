@@ -136,7 +136,7 @@ namespace WarGame.Editor
 
                 Debug.Log($"[SeedValidation] 200-seed summary: {passed}/{seedCount} passed ({failed} failed). " +
                           $"Gen avg={genTotalMs / (float)seedCount:F1}ms (max {genMaxMs}ms), " +
-                          $"Paint(1792x1248)={paintMs}ms, Determinism={deterministic} ({hashA.Substring(0, 12)}), " +
+                          $"Paint({BattlefieldPainter.TexW}x{BattlefieldPainter.TexH})={paintMs}ms, Determinism={deterministic} ({hashA.Substring(0, 12)}), " +
                           $"Forest/LoS agreement={agreePct:F2}%.");
 
                 if (failed > 0 || !deterministic || agreePct < 98f)

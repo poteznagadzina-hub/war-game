@@ -45,14 +45,17 @@ namespace WarGame
 
             var rng = new System.Random(unchecked(seed * 31 + 17));
 
-            // 1. Sample wing openness across x in [28..76] for North [44..60], Center [22..42], South [4..20]
-            a.NorthOpenness = SampleLaneOpenness(layout, 44f, 60f);
-            a.CenterOpenness = SampleLaneOpenness(layout, 22f, 42f);
-            a.SouthOpenness = SampleLaneOpenness(layout, 4f, 20f);
-            a.PreferredFlankY = a.NorthOpenness >= a.SouthOpenness ? 50f : 14f;
+            float mw = BattlefieldMap.MapWidth;
+            float mh = BattlefieldMap.MapHeight;
+
+            // 1. Sample wing openness across x in [28%..76%] for North, Center, South lanes
+            a.NorthOpenness = SampleLaneOpenness(layout, mh * 0.6875f, mh * 0.9375f);
+            a.CenterOpenness = SampleLaneOpenness(layout, mh * 0.34375f, mh * 0.65625f);
+            a.SouthOpenness = SampleLaneOpenness(layout, mh * 0.0625f, mh * 0.3125f);
+            a.PreferredFlankY = a.NorthOpenness >= a.SouthOpenness ? mh * 0.78f : mh * 0.22f;
 
             // 2. Identify Key Points via both Hills + continuous elevation scan, Crossings, and Roads
-            Vector2 bestCentralHill = new Vector2(50f, 32f);
+            Vector2 bestCentralHill = new Vector2(mw * 0.50f, mh * 0.50f);
             float bestCentralHillScore = -999f;
             Vector2 bestEastHill = layout.EastOverlook;
             float bestEastHillScore = -999f;
@@ -60,17 +63,17 @@ namespace WarGame
             for (int i = 0; i < layout.Hills.Count; i++)
             {
                 Hill h = layout.Hills[i];
-                float distToMid = Mathf.Abs(h.center.x - 50f);
+                float distToMid = Mathf.Abs(h.center.x - mw * 0.50f);
                 float centralScore = h.height * 20f - distToMid * 0.65f;
-                if (h.center.x >= 34f && h.center.x <= 68f && centralScore > bestCentralHillScore)
+                if (h.center.x >= mw * 0.34f && h.center.x <= mw * 0.68f && centralScore > bestCentralHillScore)
                 {
                     bestCentralHillScore = centralScore;
                     bestCentralHill = ClampOpen(layout, h.center);
                 }
 
-                if (h.center.x >= 52f && h.center.x <= 84f)
+                if (h.center.x >= mw * 0.52f && h.center.x <= mw * 0.84f)
                 {
-                    float eScore = h.height * 15f - Mathf.Abs(h.center.x - 66f) * 0.4f;
+                    float eScore = h.height * 15f - Mathf.Abs(h.center.x - mw * 0.66f) * 0.4f;
                     if (eScore > bestEastHillScore)
                     {
                         bestEastHillScore = eScore;
@@ -78,7 +81,7 @@ namespace WarGame
                     }
                 }
 
-                if (h.center.x >= 36f && h.center.x <= 74f)
+                if (h.center.x >= mw * 0.36f && h.center.x <= mw * 0.74f)
                 {
                     a.KeyPoints.Add(ClampOpen(layout, h.center));
                 }
@@ -87,26 +90,29 @@ namespace WarGame
             // Also scan continuous elevation field for highest unobstructed ridge peaks
             float peakElevCentral = 0f;
             float peakElevEast = 0f;
-            for (float x = 36f; x <= 82f; x += 6f)
+            float scanStepX = mw * 0.06f;
+            float scanStepY = mh * 0.09375f;
+            for (float x = mw * 0.36f; x <= mw * 0.82f; x += scanStepX)
             {
-                for (float y = 8f; y <= 56f; y += 6f)
+                for (float y = mh * 0.125f; y <= mh * 0.875f; y += scanStepY)
                 {
                     Vector2 sp = new Vector2(x, y);
                     TerrainInfo ti = layout.Evaluate(sp);
                     if (ti.impassable) continue;
-                    if (x <= 66f && ti.elevation > peakElevCentral)
+                    if (x <= mw * 0.66f && ti.elevation > peakElevCentral)
                     {
                         peakElevCentral = ti.elevation;
-                        if (ti.elevation * 20f - Mathf.Abs(x - 50f) * 0.6f > bestCentralHillScore)
+                        float cScore = ti.elevation * 20f - Mathf.Abs(x - mw * 0.50f) * 0.6f;
+                        if (cScore > bestCentralHillScore)
                         {
-                            bestCentralHillScore = ti.elevation * 20f - Mathf.Abs(x - 50f) * 0.6f;
+                            bestCentralHillScore = cScore;
                             bestCentralHill = ClampOpen(layout, sp);
                         }
                     }
-                    if (x >= 54f && ti.elevation > peakElevEast)
+                    if (x >= mw * 0.54f && ti.elevation > peakElevEast)
                     {
                         peakElevEast = ti.elevation;
-                        float eScore = ti.elevation * 16f - Mathf.Abs(x - 68f) * 0.35f;
+                        float eScore = ti.elevation * 16f - Mathf.Abs(x - mw * 0.68f) * 0.35f;
                         if (eScore > bestEastHillScore)
                         {
                             bestEastHillScore = eScore;
@@ -135,19 +141,19 @@ namespace WarGame
                     Vector2[] road = layout.Roads[i];
                     if (road == null || road.Length == 0) continue;
                     Vector2 mid = road[road.Length / 2];
-                    if (mid.x >= 34f && mid.x <= 66f)
+                    if (mid.x >= mw * 0.34f && mid.x <= mw * 0.66f)
                         a.KeyPoints.Add(ClampOpen(layout, mid));
                 }
             }
 
             if (a.KeyPoints.Count == 0)
-                a.KeyPoints.Add(ClampOpen(layout, new Vector2(52f, 32f)));
+                a.KeyPoints.Add(ClampOpen(layout, new Vector2(mw * 0.52f, mh * 0.50f)));
 
             // 3. Assign Primary / Secondary Objectives & Archer/Commander Overlooks
             if ((bestCentralHillScore >= 10f && (!layout.HasRiver || layout.Archetype == MapArchetype.HighlandRidge)))
             {
                 a.PrimaryObjective = bestCentralHill;
-                a.SecondaryObjective = ClampOpen(layout, new Vector2(52f, a.PreferredFlankY));
+                a.SecondaryObjective = ClampOpen(layout, new Vector2(mw * 0.52f, a.PreferredFlankY));
                 a.BestArcherHighGround = bestEastHillScore > -900f ? bestEastHill : bestCentralHill + new Vector2(8f, 0f);
             }
             else if (layout.HasRiver && layout.Crossings.Count > 0)
@@ -157,7 +163,7 @@ namespace WarGame
                 for (int i = 0; i < layout.Crossings.Count; i++)
                 {
                     Crossing cr = layout.Crossings[i];
-                    float score = (cr.type == CrossingType.Bridge ? 10f : 0f) - Vector2.Distance(cr.center, new Vector2(50f, 32f)) * 0.2f;
+                    float score = (cr.type == CrossingType.Bridge ? 10f : 0f) - Vector2.Distance(cr.center, new Vector2(mw * 0.50f, mh * 0.50f)) * 0.2f;
                     if (score > bestBridgeScore)
                     {
                         bestBridgeScore = score;
@@ -182,11 +188,11 @@ namespace WarGame
             }
             else
             {
-                a.PrimaryObjective = bestCentralHillScore >= 4f ? bestCentralHill : ClampOpen(layout, new Vector2(52f, 32f));
-                a.SecondaryObjective = ClampOpen(layout, new Vector2(52f, a.PreferredFlankY));
+                a.PrimaryObjective = bestCentralHillScore >= 4f ? bestCentralHill : ClampOpen(layout, new Vector2(mw * 0.52f, mh * 0.50f));
+                a.SecondaryObjective = ClampOpen(layout, new Vector2(mw * 0.52f, a.PreferredFlankY));
                 a.BestArcherHighGround = bestEastHillScore > -900f
                     ? bestEastHill
-                    : ClampOpen(layout, new Vector2(65f, 32f));
+                    : ClampOpen(layout, new Vector2(mw * 0.65f, mh * 0.50f));
             }
 
             a.BestCommanderOverlook = ClampOpen(layout, bestEastHillScore > -900f ? bestEastHill : layout.EastOverlook);
@@ -195,7 +201,7 @@ namespace WarGame
             for (int i = 0; i < layout.Forests.Count; i++)
             {
                 Forest f = layout.Forests[i];
-                if (f.center.x >= 36f && f.center.x <= 78f)
+                if (f.center.x >= mw * 0.36f && f.center.x <= mw * 0.78f)
                 {
                     Vector2 edge = f.center + new Vector2(f.radius * 0.65f, 0f);
                     if (layout.Evaluate(edge).impassable)
@@ -205,9 +211,9 @@ namespace WarGame
             }
             if (a.AmbushSpots.Count < 3)
             {
-                for (float x = 42f; x <= 74f && a.AmbushSpots.Count < 4; x += 8f)
+                for (float x = mw * 0.42f; x <= mw * 0.74f && a.AmbushSpots.Count < 4; x += mw * 0.08f)
                 {
-                    for (float y = 10f; y <= 54f && a.AmbushSpots.Count < 4; y += 11f)
+                    for (float y = mh * 0.15625f; y <= mh * 0.84375f && a.AmbushSpots.Count < 4; y += mh * 0.171875f)
                     {
                         Vector2 sp = new Vector2(x, y);
                         if (layout.Evaluate(sp).type == TerrainType.Forest)
@@ -296,9 +302,11 @@ namespace WarGame
 
         private static float SampleLaneOpenness(MapLayout layout, float minY, float maxY)
         {
+            float mw = BattlefieldMap.MapWidth;
             int open = 0;
             int total = 0;
-            for (float x = 30f; x <= 74f; x += 4f)
+            float step = mw * 0.04f;
+            for (float x = mw * 0.30f; x <= mw * 0.74f; x += step)
             {
                 for (float y = minY; y <= maxY; y += 4f)
                 {
@@ -350,7 +358,7 @@ namespace WarGame
                 }
             }
 
-            return !ti.impassable ? p : new Vector2(82f, 32f);
+            return !ti.impassable ? p : new Vector2(BattlefieldMap.MapWidth * 0.82f, BattlefieldMap.MapHeight * 0.50f);
         }
     }
 }
