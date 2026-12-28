@@ -108,6 +108,25 @@ namespace WarGame
             NotifyChanged(saveToDisk: true, applyDisplay: true);
         }
 
+        public static void MarkTutorialCompleted(bool saveToDisk = true)
+        {
+            GameSettingsData data = Current;
+            if (data.tutorialCompleted && data.battleTutorialCompleted)
+                return;
+            data.tutorialCompleted = true;
+            data.battleTutorialCompleted = true;
+            NotifyChanged(saveToDisk: saveToDisk, applyDisplay: false);
+        }
+
+        public static void MarkBattleTutorialCompleted(bool saveToDisk = true)
+        {
+            GameSettingsData data = Current;
+            if (data.battleTutorialCompleted)
+                return;
+            data.battleTutorialCompleted = true;
+            NotifyChanged(saveToDisk: saveToDisk, applyDisplay: false);
+        }
+
         public static void ApplyAllOnStartup()
         {
             GameSettingsData data = Load();

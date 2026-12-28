@@ -161,6 +161,9 @@ namespace CampaignSimTests
                 // Kriegsspiel Tactical Fixes (Map Scale, Anti-Stacking, Anti-Courier-Spam, Retreat Withdrawal)
                 KriegsspielDisciplineTests.Register(Run, () => _world);
 
+                // Dedicated 5-Minute Interactive Tutorial Scenario
+                TutorialScenarioTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

@@ -83,6 +83,9 @@ namespace WarGame
             SaveSlotModalUI saveSlotModal = root.AddComponent<SaveSlotModalUI>();
             saveSlotModal.Initialize(hud.CanvasTransform, uiTheme);
 
+            TutorialOverlayCardUI tutorialOverlay = root.AddComponent<TutorialOverlayCardUI>();
+            tutorialOverlay.Initialize(hud.CanvasTransform, uiTheme);
+
             GameSettingsStore.ApplyAllOnStartup();
             uiScale.ApplyNow();
         }

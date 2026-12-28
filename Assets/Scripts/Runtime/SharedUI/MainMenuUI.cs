@@ -25,6 +25,7 @@ namespace WarGame
         private Text _enemyBenchmarkNote;
         private StyledButton _presetSkillBtn;
         private StyledButton _continueCampaignBtn;
+        private StyledButton _tutorialBtn;
 
         // Inline Map Generator Controls
         private StyledButton _autoRandomBtn;
@@ -95,16 +96,31 @@ namespace WarGame
 
         private void RefreshMainMenuCampaignButtons()
         {
-            if (_continueCampaignBtn.button == null) return;
-            Campaign.CampaignManager cm = Campaign.CampaignManager.Instance;
-            bool hasValidSave = cm != null && cm.HasAnyValidSavedCampaign();
-            _continueCampaignBtn.button.gameObject.SetActive(true);
-            _continueCampaignBtn.button.interactable = hasValidSave;
-            if (_continueCampaignBtn.label != null)
+            if (_continueCampaignBtn.button != null)
             {
-                _continueCampaignBtn.label.color = hasValidSave
-                    ? BloodlinesUIHelper.MainWhite
-                    : BloodlinesUIHelper.MutedGrey;
+                Campaign.CampaignManager cm = Campaign.CampaignManager.Instance;
+                bool hasValidSave = cm != null && cm.HasAnyValidSavedCampaign();
+                _continueCampaignBtn.button.gameObject.SetActive(true);
+                _continueCampaignBtn.button.interactable = hasValidSave;
+                if (_continueCampaignBtn.label != null)
+                {
+                    _continueCampaignBtn.label.color = hasValidSave
+                        ? BloodlinesUIHelper.MainWhite
+                        : BloodlinesUIHelper.MutedGrey;
+                }
+            }
+
+            if (_tutorialBtn.button != null)
+            {
+                bool completed = GameSettingsStore.Current.tutorialCompleted;
+                BloodlinesUIHelper.SetButtonActiveStyle(_tutorialBtn, _white, !completed);
+                if (_tutorialBtn.label != null)
+                {
+                    _tutorialBtn.label.text = completed ? "Tutorial (Replay)" : "Tutorial (5 min)";
+                    _tutorialBtn.label.color = completed
+                        ? BloodlinesUIHelper.MutedGrey
+                        : BloodlinesUIHelper.GoldAccent;
+                }
             }
         }
 
@@ -166,12 +182,25 @@ namespace WarGame
             StyledButton loadGameBtn = BloodlinesUIHelper.CreateButton(stackRt, "LoadGameBtn", "Load Game", 21, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => SaveSlotModalUI.Instance?.OpenLoadMode());
-            AddMenuButtonHeight(loadGameBtn, 46f);
+            AddMenuButtonHeight(loadGameBtn, 44f);
+
+            bool tutDone = GameSettingsStore.Current.tutorialCompleted;
+            _tutorialBtn = BloodlinesUIHelper.CreateButton(stackRt, "TutorialBtn",
+                tutDone ? "Tutorial (Replay)" : "Tutorial (5 min)", 20, _displayFont,
+                tutDone ? b1 : b3, _white, !tutDone,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+                () => Campaign.CampaignManager.Instance?.LaunchTutorialScenario());
+            AddMenuButtonHeight(_tutorialBtn, 42f);
+            if (_tutorialBtn.label != null)
+            {
+                _tutorialBtn.label.color = tutDone ? BloodlinesUIHelper.MutedGrey : BloodlinesUIHelper.GoldAccent;
+                FontSizeScaler.Attach(_tutorialBtn.label, 20, protectOverflow: true);
+            }
 
             StyledButton customBattleBtn = BloodlinesUIHelper.CreateButton(stackRt, "PlayCustomBtn", "Play Custom Battle", 21, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.OpenPresetSelect());
-            AddMenuButtonHeight(customBattleBtn, 46f);
+            AddMenuButtonHeight(customBattleBtn, 44f);
 
             StyledButton armyCreatorBtn = BloodlinesUIHelper.CreateButton(stackRt, "ArmyCreatorBtn", "Army Creator", 20, _displayFont, b1, _white, false,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
