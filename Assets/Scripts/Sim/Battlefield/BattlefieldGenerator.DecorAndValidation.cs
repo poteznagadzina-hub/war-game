@@ -238,11 +238,19 @@ namespace WarGame
                     if (layout.WaterSignedDistance(tp) < 1.3f) continue;
                     if (PointInAnyField(layout, tp, 0.2f)) continue;
 
+                    DecorKind kind = pine ? DecorKind.PineTree : DecorKind.Tree;
+                    if (layout.Biome == BattleBiome.Desert)
+                        kind = rng.NextDouble() < 0.30 ? DecorKind.Palm : DecorKind.Cactus;
+                    else if (layout.Biome == BattleBiome.Snow)
+                        kind = rng.NextDouble() < 0.35 ? DecorKind.Snowdrift : DecorKind.Pine;
+                    else if (layout.Biome == BattleBiome.Marsh)
+                        kind = rng.NextDouble() < 0.55 ? DecorKind.Reeds : DecorKind.Tree;
+
                     layout.Decor.Add(new Decor
                     {
                         pos = tp,
                         radius = RandRange(rng, 0.32f, 0.50f),
-                        kind = pine ? DecorKind.PineTree : DecorKind.Tree,
+                        kind = kind,
                         phase = RandRange(rng, 0f, 6.283185f),
                         dark = rng.NextDouble() < 0.25
                     });

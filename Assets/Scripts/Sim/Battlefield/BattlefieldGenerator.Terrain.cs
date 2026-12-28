@@ -544,11 +544,14 @@ namespace WarGame
                 eastH = Mathf.Clamp(eastH * (1f + biasX * 0.14f), 0.45f, 1.0f);
             }
 
+            float duneStretch = layout.Biome == BattleBiome.Desert ? 1.45f : 1.0f;
+            float marshScale = layout.Biome == BattleBiome.Marsh ? 0.65f : 1.0f;
+
             // Ensure at least one prominent height near western half and one near eastern half for strategic overlooks, plus free asymmetric ridges
             AddHillCustom(layout, rng, names, RandRange(rng, 22f, 44f), westY,
-                RandRange(rng, 7.2f, 12.2f), RandRange(rng, 5.8f, 10.2f), westH);
+                RandRange(rng, 7.2f, 12.2f) * duneStretch, RandRange(rng, 5.8f, 10.2f) / duneStretch, westH * marshScale);
             AddHillCustom(layout, rng, names, RandRange(rng, 56f, 78f), eastY,
-                RandRange(rng, 7.2f, 12.2f), RandRange(rng, 5.8f, 10.2f), eastH);
+                RandRange(rng, 7.2f, 12.2f) * duneStretch, RandRange(rng, 5.8f, 10.2f) / duneStretch, eastH * marshScale);
 
             layout.WestOverlook = layout.Hills[0].center;
             layout.EastOverlook = layout.Hills[1].center;

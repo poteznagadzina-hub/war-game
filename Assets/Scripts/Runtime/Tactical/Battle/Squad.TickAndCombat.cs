@@ -107,6 +107,12 @@ namespace WarGame
                 }
                 if (RegimentMods.orgRecoveryBonusPct > 0.0001f)
                     orgRegen *= (1f + RegimentMods.orgRecoveryBonusPct);
+                if (map != null)
+                {
+                    BattleBiome currentBiome = map.Sample(Position).biome;
+                    float fatigueMult = BattleBiomeRules.GetFatigueDrainMultiplier(currentBiome);
+                    if (fatigueMult > 0.01f) orgRegen /= fatigueMult;
+                }
                 CurrentOrg = Mathf.Min(Archetype.maxOrg, CurrentOrg + orgRegen * dt);
             }
             else if (InsideCommanderAura && Faction == Faction.Player && mgr.Skills != null)

@@ -116,6 +116,17 @@ namespace WarGame
             public Color[] FieldTints;
         }
 
+        private static BiomePalette ResolveBiomePalette(BattleBiome biome, int biomeId)
+        {
+            switch (biome)
+            {
+                case BattleBiome.Desert: return ResolveBiomePalette(1);
+                case BattleBiome.Snow: return ResolveBiomePalette(11);
+                case BattleBiome.Marsh: return ResolveBiomePalette(12);
+                default: return ResolveBiomePalette(biomeId);
+            }
+        }
+
         private static BiomePalette ResolveBiomePalette(int biomeId)
         {
             if (biomeId < 0)
@@ -368,7 +379,7 @@ namespace WarGame
             EnsureBuffers();
             Array.Clear(_fieldMask, 0, _fieldMask.Length);
 
-            BiomePalette pal = ResolveBiomePalette(layout.BiomeId);
+            BiomePalette pal = ResolveBiomePalette(layout.Biome, layout.BiomeId);
             SeededNoise nz = layout.Noise;
             const float invPpu = 1f / PixelsPerUnit;
 

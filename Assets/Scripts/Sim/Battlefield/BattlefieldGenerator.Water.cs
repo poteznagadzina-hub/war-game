@@ -200,14 +200,15 @@ namespace WarGame
             layout.TributaryPaths.Clear();
             layout.TributaryWidths.Clear();
 
+            float biomeWidthScale = layout.Biome == BattleBiome.Desert ? 0.55f : 1.0f;
             for (int i = 0; i < sampled.Length; i++)
             {
                 float t = (float)i / (sampled.Length - 1);
-                float hw = baseHalfWidth
+                float hw = (baseHalfWidth
                     + 0.28f * Mathf.Sin(t * 14.0f + layout.River.widthPhase)
-                    + 0.16f * Mathf.Cos(t * 27.0f + layout.River.widthPhase * 0.7f);
+                    + 0.16f * Mathf.Cos(t * 27.0f + layout.River.widthPhase * 0.7f)) * biomeWidthScale;
                 layout.RiverPath.Add(sampled[i]);
-                layout.RiverWidths.Add(Mathf.Max(1.05f, hw));
+                layout.RiverWidths.Add(Mathf.Max(0.65f, hw));
             }
 
             junctionIdx = -1;

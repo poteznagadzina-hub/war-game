@@ -50,6 +50,7 @@ namespace WarGame
         public float roadAngleDeg;       // 0..180
         public bool isNearSettlement;
         public bool isSiegeAssault;
+        public BattleBiome Biome;
 
         public static LocalTerrainSnapshot CreateDefault()
         {
@@ -58,7 +59,8 @@ namespace WarGame
                 hasLocalTerrain = false,
                 dominantBiomeId = -1,
                 biomeName = null,
-                pineRatio = 0.45f
+                pineRatio = 0.45f,
+                Biome = BattleBiome.Temperate
             };
         }
     }
@@ -78,6 +80,7 @@ namespace WarGame
         public float hillIntensity = 0.48f; // 0.00 .. 1.00
         public int lakeSetting = -1;        // -1 = Random, else 0..3
         public float roadDensity = 0.58f;   // 0.00 .. 1.00
+        public BattleBiome Biome = BattleBiome.Temperate;
         public LocalTerrainSnapshot localTerrain = LocalTerrainSnapshot.CreateDefault();
 
         public MapGenerationConfig Clone()

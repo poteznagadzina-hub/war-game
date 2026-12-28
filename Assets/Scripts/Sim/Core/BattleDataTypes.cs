@@ -74,5 +74,6 @@ namespace WarGame
         public float elevation;
         public bool impassable;
         public bool blocksLoS;
+        public BattleBiome biome;
     }
 }

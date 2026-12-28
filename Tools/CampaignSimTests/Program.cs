@@ -164,6 +164,9 @@ namespace CampaignSimTests
                 // Dedicated 5-Minute Interactive Tutorial Scenario
                 TutorialScenarioTests.Register(Run, () => _world);
 
+                // Battle Biomes (Temperate, Desert, Snow, Marsh)
+                BattleBiomeTests.Register(Run, () => _world);
+
                 Console.WriteLine();
                 Console.WriteLine($"=== TEST SUMMARY: {_passed} passed, {_failed} failed ===");
                 return _failed == 0 ? 0 : 1;

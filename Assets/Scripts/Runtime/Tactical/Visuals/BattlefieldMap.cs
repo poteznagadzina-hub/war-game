@@ -261,9 +261,22 @@ namespace WarGame
                 case TerrainType.River:
                     mult = 0.2f;
                     break;
+                case TerrainType.FrozenWater:
+                case TerrainType.DeepSnow:
+                case TerrainType.SandDune:
+                case TerrainType.Bog:
+                    mult = BattleBiomeRules.GetTerrainSpeedMultiplier(tTo.type, squad.Stats.isMounted);
+                    break;
                 default:
                     mult = 1.0f;
                     break;
+            }
+
+            if (tTo.type != TerrainType.Road && tTo.type != TerrainType.Bridge)
+            {
+                mult *= BattleBiomeRules.GetMovementMultiplier(tTo.biome);
+                if (squad.Stats.isMounted)
+                    mult *= BattleBiomeRules.GetCavalryOffRoadPenalty(tTo.biome);
             }
 
             float elevDelta = tTo.elevation - tFrom.elevation;
@@ -418,6 +431,8 @@ namespace WarGame
                                     }
                                     else if (ti.type == TerrainType.Road) roadCount++;
                                     else if (ti.type == TerrainType.Forest) forestCount++;
+                                    else if (ti.type == TerrainType.Bog || ti.type == TerrainType.DeepSnow) forestCount += 2;
+                                    else if (ti.type == TerrainType.FrozenWater || ti.type == TerrainType.SandDune) forestCount += 1;
                                 }
                             }
                         }
@@ -435,12 +450,12 @@ namespace WarGame
                         else if (isPass && passCount < 4)
                         {
                             nav.CenterPos[idx] = new Vector2(sumX / passCount, sumY / passCount);
-                            nav.CostMult[idx] = roadCount >= 2 ? 0.85f : (forestCount >= 2 ? 1.28f : 1.0f);
+                            nav.CostMult[idx] = roadCount >= 2 ? 0.85f : (forestCount >= 4 ? 1.65f : (forestCount >= 2 ? 1.28f : 1.0f));
                         }
                         else
                         {
                             nav.CenterPos[idx] = new Vector2((nx + 0.5f) * NavCell, (ny + 0.5f) * NavCell);
-                            nav.CostMult[idx] = roadCount >= 2 ? 0.85f : (forestCount >= 2 ? 1.28f : 1.0f);
+                            nav.CostMult[idx] = roadCount >= 2 ? 0.85f : (forestCount >= 4 ? 1.65f : (forestCount >= 2 ? 1.28f : 1.0f));
                         }
                     }
                 }

@@ -253,6 +253,14 @@ namespace WarGame.Campaign
             MapGenerationConfig terrainCfg = terrain != null
                 ? BuildLocalTerrainConfig(terrain, world, bx, by, encounter.fiefId, isSiege)
                 : BuildTerrainConfig(fiefDef);
+            Season battleSeason = state != null ? EconomyEnumHelpers.GetSeasonForMonth(state.month) : Season.Spring;
+            BattleBiome resolvedBiome = terrain != null
+                ? BattleBiomeRules.ResolveBiome(terrain.SampleAtWorldPos(bx, by), battleSeason)
+                : BattleBiomeRules.ResolveBiome(terrainCfg.localTerrain.dominantBiomeId, battleSeason);
+            terrainCfg.Biome = resolvedBiome;
+            LocalTerrainSnapshot ltBiome = terrainCfg.localTerrain;
+            ltBiome.Biome = resolvedBiome;
+            terrainCfg.localTerrain = ltBiome;
 
             // Derive coordinate-sensitive deterministic mapSeed so battles at different corners
             // of the same province generate distinct local battlefields

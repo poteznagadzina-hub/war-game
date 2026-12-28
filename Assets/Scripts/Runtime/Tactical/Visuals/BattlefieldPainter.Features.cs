@@ -304,15 +304,17 @@ namespace WarGame
             for (int i = 0; i < layout.Decor.Count; i++)
             {
                 Decor d = layout.Decor[i];
-                if (d.kind == DecorKind.Tree || d.kind == DecorKind.PineTree)
+                if (d.kind == DecorKind.Tree || d.kind == DecorKind.PineTree ||
+                    d.kind == DecorKind.Pine || d.kind == DecorKind.Palm ||
+                    d.kind == DecorKind.Cactus || d.kind == DecorKind.Reeds)
                 {
                     trees.Add(new TreeStamp
                     {
                         x = d.pos.x,
                         y = d.pos.y,
-                        r = d.radius,
+                        r = d.kind == DecorKind.Cactus || d.kind == DecorKind.Reeds ? d.radius * 0.72f : d.radius,
                         phase = d.phase,
-                        pine = d.kind == DecorKind.PineTree,
+                        pine = d.kind == DecorKind.PineTree || d.kind == DecorKind.Pine || d.kind == DecorKind.Cactus,
                         dark = d.dark
                     });
                 }

@@ -14,6 +14,14 @@ namespace WarGame
         Commander
     }
 
+    public enum BattleBiome
+    {
+        Temperate = 0,
+        Desert = 1,
+        Snow = 2,
+        Marsh = 3
+    }
+
     public enum TerrainType
     {
         Plains,
@@ -22,7 +30,11 @@ namespace WarGame
         Hill,
         River,
         Bridge,
-        Ford
+        Ford,
+        DeepSnow,
+        FrozenWater,
+        SandDune,
+        Bog
     }
 
     public enum OrderStance

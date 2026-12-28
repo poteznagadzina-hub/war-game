@@ -10,12 +10,7 @@ namespace WarGame
         Ford
     }
 
-    public enum DecorKind
-    {
-        Tree,
-        PineTree,
-        Rock
-    }
+    public enum DecorKind { Tree, PineTree, Rock, Cactus, Palm, Pine, Snowdrift, Reeds }
 
     public struct Crossing
     {
@@ -172,6 +167,7 @@ namespace WarGame
         public RiverParams River;
         public float TargetForestDensity = -1f;
         public int BiomeId = -1; // -1 keeps classic Custom Battle palette 100% untouched
+        public BattleBiome Biome = BattleBiome.Temperate;
         public float PineRatio = 0.45f;
         public float ForestBiasX;
         public float ForestBiasY;
@@ -793,30 +789,16 @@ namespace WarGame
             }
             else if (WaterSignedDistance(p) <= 0f)
             {
-                type = TerrainType.River;
-                impassable = true;
+                if (Biome == BattleBiome.Snow) { type = TerrainType.FrozenWater; impassable = false; }
+                else { type = TerrainType.River; impassable = true; }
             }
-            else if (RoadDistance(p) <= RoadHalfWidth)
-            {
-                type = TerrainType.Road;
-            }
-            else if (ForestField(p, out _) < 1f)
-            {
-                type = TerrainType.Forest;
-                blocksLoS = true;
-            }
-            else if (elev >= 0.35f)
-            {
-                type = TerrainType.Hill;
-            }
+            else if (RoadDistance(p) <= RoadHalfWidth) { type = TerrainType.Road; }
+            else if (ForestField(p, out _) < 1f) { type = TerrainType.Forest; blocksLoS = true; }
+            else if (elev >= 0.35f) { type = Biome == BattleBiome.Desert ? TerrainType.SandDune : TerrainType.Hill; }
+            else if (Biome == BattleBiome.Snow && Noise != null && Noise.Fbm(p.x * 0.08f + 13f, p.y * 0.08f + 29f, 2) > 0.62f) { type = TerrainType.DeepSnow; }
+            else if (Biome == BattleBiome.Marsh && Noise != null && Noise.Fbm(p.x * 0.09f + 41f, p.y * 0.09f + 17f, 2) > 0.58f) { type = TerrainType.Bog; }
 
-            return new TerrainInfo
-            {
-                type = type,
-                elevation = elev,
-                impassable = impassable,
-                blocksLoS = blocksLoS
-            };
+            return new TerrainInfo { type = type, elevation = elev, impassable = impassable, blocksLoS = blocksLoS, biome = Biome };
         }
 
         /// <summary>
