@@ -31,20 +31,23 @@ namespace WarGame
             if (layout == null) return;
             if (_font == null) _font = ProceduralArt.GetGameFont();
 
+            float mw = BattlefieldMap.MapWidth;
+            float mh = BattlefieldMap.MapHeight;
+
             // 1. Title cartouche & seed subtitle in the top margin
             float titleHeight = Mathf.Min(2.05f, 29f / Mathf.Max(13f, layout.Title.Length * 0.52f));
-            CreateLabel("Title", layout.Title, new Vector2(50f, 68.60f), titleHeight, 0f, InkColor, withHalo: false);
+            CreateLabel("Title", layout.Title, new Vector2(mw * 0.5f, mh + 4.60f), titleHeight, 0f, InkColor, withHalo: false);
             string subtitle = !string.IsNullOrEmpty(layout.TerrainSubtitle)
                 ? layout.TerrainSubtitle
                 : MapLayout.GetArchetypeDisplayName(layout.Archetype);
-            CreateLabel("Subtitle", $"Field No. {layout.Seed}  \u2014  {subtitle}", new Vector2(50f, 65.85f), 0.78f, 0f, SubtitleInk, withHalo: false);
+            CreateLabel("Subtitle", $"Field No. {layout.Seed}  \u2014  {subtitle}", new Vector2(mw * 0.5f, mh + 1.85f), 0.78f, 0f, SubtitleInk, withHalo: false);
 
             // 2. Compass rose 'N' & scale bar caption
-            CreateLabel("CompassN", "N", new Vector2(94.0f, 4.8f + 3.4f + 0.92f), 0.98f, 0f, InkColor, withHalo: false);
+            CreateLabel("CompassN", "N", new Vector2(mw - 6.0f, 4.8f + 3.4f + 0.92f), 0.98f, 0f, InkColor, withHalo: false);
             CreateLabel("ScaleCaption", "0      5     10     15     20 paces", new Vector2(16.0f, -2.25f), 0.72f, 0f, SubtitleInk, withHalo: false);
 
             // Reserve compass rose corner so place labels never overlap it
-            _placedRects.Add(new Rect(89.5f, 0.5f, 9.5f, 9.5f));
+            _placedRects.Add(new Rect(mw - 10.5f, 0.5f, 9.5f, 9.5f));
 
             // 3. River label placed along the clearest gap between crossings (only when map has a river)
             if (layout.HasRiver)
@@ -72,8 +75,8 @@ namespace WarGame
             {
                 string seaText = SpaceLetters(layout.Sea.name);
                 Vector2 anchor = new Vector2(
-                    Mathf.Clamp(layout.Sea.labelPos.x, 14f, 82f),
-                    Mathf.Clamp(layout.Sea.labelPos.y, 5f, 59f));
+                    Mathf.Clamp(layout.Sea.labelPos.x, 14f, mw - 18f),
+                    Mathf.Clamp(layout.Sea.labelPos.y, 5f, mh - 5f));
                 Vector2[] seaCands =
                 {
                     Vector2.zero,
@@ -85,7 +88,7 @@ namespace WarGame
                 Vector2 chosenPos = anchor;
                 for (int s = 0; s < seaCands.Length; s++)
                 {
-                    Vector2 cand = new Vector2(Mathf.Clamp(anchor.x + seaCands[s].x, 12f, 84f), Mathf.Clamp(anchor.y + seaCands[s].y, 5f, 59f));
+                    Vector2 cand = new Vector2(Mathf.Clamp(anchor.x + seaCands[s].x, 12f, mw - 16f), Mathf.Clamp(anchor.y + seaCands[s].y, 5f, mh - 5f));
                     if (layout.SeaSignedDistance(cand) <= -1.2f)
                     {
                         chosenPos = cand;

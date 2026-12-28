@@ -169,7 +169,7 @@ namespace WarGame
 
             BloodlinesUIHelper.CreateText(modal, "SettingsTitle", "Audio Settings", 34, TextAnchor.MiddleCenter, BloodlinesUIHelper.RedHover,
                 new Vector2(0f, 0.78f), new Vector2(1f, 0.96f), Vector2.zero, Vector2.zero,
-                _displayFont, FontStyle.Normal);
+                _displayFont, FontStyle.Normal, protectOverflow: true);
 
             BloodlinesUIHelper.CreateCloseButton(modal, _theme, _white, () => _settingsModalRoot.SetActive(false));
 
@@ -178,7 +178,7 @@ namespace WarGame
 
             _trackNameText = BloodlinesUIHelper.CreateText(modal, "TrackLabel", "Track: Silverbrook", 16, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
                 new Vector2(0.08f, 0.65f), new Vector2(0.66f, 0.76f), Vector2.zero, Vector2.zero,
-                _bodyFont, FontStyle.Bold);
+                _bodyFont, FontStyle.Bold, protectOverflow: true);
 
             BloodlinesUIHelper.CreateButton(modal, "NextTrackBtn", "Next Track", 14, _bodyFont, b1, _white, false,
                 new Vector2(0.68f, 0.65f), new Vector2(0.92f, 0.76f), Vector2.zero, Vector2.zero,
@@ -186,7 +186,7 @@ namespace WarGame
 
             _musicPctText = BloodlinesUIHelper.CreateText(modal, "MusicLbl", "Music Volume: 45%", 16, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
                 new Vector2(0.08f, 0.52f), new Vector2(0.78f, 0.61f), Vector2.zero, Vector2.zero,
-                _bodyFont, FontStyle.Normal);
+                _bodyFont, FontStyle.Normal, protectOverflow: true);
             _musicSlider = BloodlinesUIHelper.CreateSlider(modal, "MusicSlider", _theme, _white,
                 new Vector2(0.08f, 0.42f), new Vector2(0.78f, 0.51f),
                 val => { if (BattleManager.Instance?.Audio != null) BattleManager.Instance.Audio.MusicVolume = val; });
@@ -196,7 +196,7 @@ namespace WarGame
 
             _sfxPctText = BloodlinesUIHelper.CreateText(modal, "SfxLbl", "SFX Volume: 80%", 16, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
                 new Vector2(0.08f, 0.30f), new Vector2(0.78f, 0.39f), Vector2.zero, Vector2.zero,
-                _bodyFont, FontStyle.Normal);
+                _bodyFont, FontStyle.Normal, protectOverflow: true);
             _sfxSlider = BloodlinesUIHelper.CreateSlider(modal, "SfxSlider", _theme, _white,
                 new Vector2(0.08f, 0.20f), new Vector2(0.78f, 0.29f),
                 val => { if (BattleManager.Instance?.Audio != null) BattleManager.Instance.Audio.SfxVolume = val; });

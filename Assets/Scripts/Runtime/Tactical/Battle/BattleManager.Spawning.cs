@@ -43,8 +43,8 @@ namespace WarGame
                 }
             }
 
-            float flankY = analysis != null ? analysis.PreferredFlankY : 50f;
-            float objY = analysis != null ? Mathf.Clamp(analysis.PrimaryObjective.y, deployRect.yMin + 8f, deployRect.yMax - 8f) : 32f;
+            float flankY = analysis != null ? analysis.PreferredFlankY : BattlefieldMap.MapHeight * 0.78f;
+            float objY = analysis != null ? Mathf.Clamp(analysis.PrimaryObjective.y, deployRect.yMin + 8f, deployRect.yMax - 8f) : BattlefieldMap.MapHeight * 0.5f;
 
             // Place Polearms toward open cavalry flank, other Infantry near primary objective & secondary flank
             float infX = deployRect.xMin + 4.0f;
@@ -65,7 +65,7 @@ namespace WarGame
             float rngX = deployRect.xMax - 11.5f;
             float archerCenterY = analysis != null
                 ? Mathf.Clamp(analysis.BestArcherHighGround.y, deployRect.yMin + 8f, deployRect.yMax - 8f)
-                : 32f;
+                : BattlefieldMap.MapHeight * 0.5f;
             for (int i = 0; i < ranged.Count; i++)
             {
                 float offset = ranged.Count > 1 ? (i == 0 ? 5.5f : -5.5f) : 0f;
@@ -79,7 +79,7 @@ namespace WarGame
             {
                 float y = i == 0
                     ? Mathf.Clamp(flankY, deployRect.yMin + 4f, deployRect.yMax - 4f)
-                    : Mathf.Clamp(64f - flankY, deployRect.yMin + 4f, deployRect.yMax - 4f);
+                    : Mathf.Clamp(BattlefieldMap.MapHeight - flankY, deployRect.yMin + 4f, deployRect.yMax - 4f);
                 SpawnSquadFromLoadout(cavalry[i], Faction.Enemy, SafeSpawn(new Vector2(cavX, y), deployRect), 180f);
             }
         }

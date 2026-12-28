@@ -8,7 +8,6 @@ namespace WarGame
         // Top bar
         private Text _phaseText;
         private Text _clockText;
-        private Text _tallyText;
         private StyledButton _pauseBtn;
         private StyledButton _speed05Btn;
         private StyledButton _speed1Btn;
@@ -19,7 +18,7 @@ namespace WarGame
         private GameObject _topRestartBtnObj;
         private StyledButton _topCampaignReturnBtn;
 
-        // Live Balance-of-Power Bar (slim top-center)
+        // Live Balance-of-Power Bar (slim top-center, includes squad tally)
         private GameObject _bopBarRoot;
         private Image _bopPlayerFill;
         private Text _bopLabel;
@@ -29,62 +28,107 @@ namespace WarGame
         private Text _autoPauseBannerText;
         private StyledButton _autoPauseStartBtn;
 
+        private static void SetTopLayoutElement(GameObject go, float minW, float prefW, float flexW = 0f)
+        {
+            if (go == null) return;
+            LayoutElement le = go.GetComponent<LayoutElement>();
+            if (le == null) le = go.AddComponent<LayoutElement>();
+            le.minWidth = minW;
+            le.preferredWidth = prefW;
+            le.flexibleWidth = flexW;
+        }
+
         private void BuildTopBar(Transform root)
         {
             RectTransform bar = BloodlinesUIHelper.CreatePanel(root, "TopBar", _theme, _white,
                 new Vector2(0f, 1f), new Vector2(1f, 1f),
-                new Vector2(6f, -60f), new Vector2(-6f, -4f), useMainMenuFrame: false);
+                new Vector2(6f, -58f), new Vector2(-6f, -4f), useMainMenuFrame: false);
 
-            _phaseText = BloodlinesUIHelper.CreateText(bar, "PhaseText", "Deployment Phase", 26, TextAnchor.MiddleLeft, BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(18f, 0f), new Vector2(300f, 0f),
-                _displayFont, FontStyle.Normal);
+            // Left zone: Phase, Clock, Pause & Speed controls
+            GameObject leftGo = new GameObject("TopBarLeft");
+            leftGo.transform.SetParent(bar, false);
+            RectTransform leftRt = leftGo.AddComponent<RectTransform>();
+            leftRt.anchorMin = new Vector2(0f, 0f);
+            leftRt.anchorMax = new Vector2(0.44f, 1f);
+            leftRt.offsetMin = Vector2.zero;
+            leftRt.offsetMax = Vector2.zero;
 
-            _clockText = BloodlinesUIHelper.CreateText(bar, "ClockText", "00:00", 22, TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
-                new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(300f, 0f), new Vector2(390f, 0f),
-                _bodyFont, FontStyle.Bold);
+            HorizontalLayoutGroup leftHlg = leftGo.AddComponent<HorizontalLayoutGroup>();
+            leftHlg.padding = new RectOffset(10, 6, 6, 6);
+            leftHlg.spacing = 6f;
+            leftHlg.childAlignment = TextAnchor.MiddleLeft;
+            leftHlg.childControlWidth = true;
+            leftHlg.childControlHeight = true;
+            leftHlg.childForceExpandWidth = false;
+            leftHlg.childForceExpandHeight = true;
+
+            _phaseText = BloodlinesUIHelper.CreateText(leftRt, "PhaseText", "Deployment Phase", 22, TextAnchor.MiddleLeft, BloodlinesUIHelper.RedHover,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+                _displayFont, FontStyle.Normal, protectOverflow: true);
+            SetTopLayoutElement(_phaseText.gameObject, 105f, 190f, 1f);
+
+            _clockText = BloodlinesUIHelper.CreateText(leftRt, "ClockText", "00:00", 19, TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+                _bodyFont, FontStyle.Bold, protectOverflow: true);
+            SetTopLayoutElement(_clockText.gameObject, 58f, 68f);
 
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
 
-            _pauseBtn = BloodlinesUIHelper.CreateButton(bar, "PauseBtn", "||", 16, _bodyFont, b1, _white, false,
-                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(400f, -20f), new Vector2(462f, 20f),
+            _pauseBtn = BloodlinesUIHelper.CreateButton(leftRt, "PauseBtn", "||", 15, _bodyFont, b1, _white, false,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.ToggleBattlePause());
+            SetTopLayoutElement(_pauseBtn.button.gameObject, 44f, 50f);
 
-            _speed05Btn = BloodlinesUIHelper.CreateButton(bar, "Spd05", "0.5x", 15, _bodyFont, b1, _white, false,
-                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(468f, -20f), new Vector2(530f, 20f),
+            _speed05Btn = BloodlinesUIHelper.CreateButton(leftRt, "Spd05", "0.5x", 14, _bodyFont, b1, _white, false,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => { if (BattleManager.Instance != null) { BattleManager.Instance.TimeScale = 0.5f; BattleManager.Instance.DismissAutoPauseBannerAndResume(); } });
+            SetTopLayoutElement(_speed05Btn.button.gameObject, 44f, 50f);
 
-            _speed1Btn = BloodlinesUIHelper.CreateButton(bar, "Spd1", "1x", 15, _bodyFont, b1, _white, false,
-                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(536f, -20f), new Vector2(592f, 20f),
+            _speed1Btn = BloodlinesUIHelper.CreateButton(leftRt, "Spd1", "1x", 14, _bodyFont, b1, _white, false,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => { if (BattleManager.Instance != null) { BattleManager.Instance.TimeScale = 1f; BattleManager.Instance.DismissAutoPauseBannerAndResume(); } });
+            SetTopLayoutElement(_speed1Btn.button.gameObject, 38f, 44f);
 
-            _speed2Btn = BloodlinesUIHelper.CreateButton(bar, "Spd2", "2x", 15, _bodyFont, b1, _white, false,
-                new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(598f, -20f), new Vector2(654f, 20f),
+            _speed2Btn = BloodlinesUIHelper.CreateButton(leftRt, "Spd2", "2x", 14, _bodyFont, b1, _white, false,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => { if (BattleManager.Instance != null) { BattleManager.Instance.TimeScale = 2f; BattleManager.Instance.DismissAutoPauseBannerAndResume(); } });
+            SetTopLayoutElement(_speed2Btn.button.gameObject, 38f, 44f);
 
-            _tallyText = BloodlinesUIHelper.CreateText(bar, "TallyText", "Ours: 7/7  |  Enemy: 7/7", 19, TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
-                new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(-170f, 0f), new Vector2(150f, 0f),
-                _bodyFont, FontStyle.Bold);
+            // Right zone: Commander, Options, Mute, Menu/NewField/Restart (or Campaign Return)
+            GameObject rightGo = new GameObject("TopBarRight");
+            rightGo.transform.SetParent(bar, false);
+            RectTransform rightRt = rightGo.AddComponent<RectTransform>();
+            rightRt.anchorMin = new Vector2(0.45f, 0f);
+            rightRt.anchorMax = new Vector2(1f, 1f);
+            rightRt.offsetMin = Vector2.zero;
+            rightRt.offsetMax = Vector2.zero;
 
-            BloodlinesUIHelper.CreateButton(bar, "CmdBtn", "Commander", 15, _bodyFont, b1, _white, false,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-636f, -20f), new Vector2(-516f, 20f),
+            HorizontalLayoutGroup rightHlg = rightGo.AddComponent<HorizontalLayoutGroup>();
+            rightHlg.padding = new RectOffset(6, 10, 6, 6);
+            rightHlg.spacing = 6f;
+            rightHlg.childAlignment = TextAnchor.MiddleRight;
+            rightHlg.childControlWidth = true;
+            rightHlg.childControlHeight = true;
+            rightHlg.childForceExpandWidth = false;
+            rightHlg.childForceExpandHeight = true;
+
+            StyledButton cmdBtn = BloodlinesUIHelper.CreateButton(rightRt, "CmdBtn", "Commander", 14, _bodyFont, b1, _white, false,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () => _camCtrl?.FocusOnCommander());
+            SetTopLayoutElement(cmdBtn.button.gameObject, 84f, 102f);
 
-            BloodlinesUIHelper.CreateButton(bar, "OptionsTopBtn", "Options", 15, _bodyFont, b1, _white, false,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-508f, -20f), new Vector2(-422f, 20f),
+            StyledButton optionsTopBtn = BloodlinesUIHelper.CreateButton(rightRt, "OptionsTopBtn", "Options", 14, _bodyFont, b1, _white, false,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () =>
                 {
                     if (OptionsMenuUI.Instance != null) OptionsMenuUI.Instance.Open();
                     else ToggleAudioSettings();
                 });
+            SetTopLayoutElement(optionsTopBtn.button.gameObject, 68f, 82f);
 
             GameObject muteGo = new GameObject("MuteIconBtn");
-            muteGo.transform.SetParent(bar, false);
-            RectTransform muteRt = muteGo.AddComponent<RectTransform>();
-            muteRt.anchorMin = new Vector2(1f, 0.5f);
-            muteRt.anchorMax = new Vector2(1f, 0.5f);
-            muteRt.offsetMin = new Vector2(-414f, -20f);
-            muteRt.offsetMax = new Vector2(-374f, 20f);
+            muteGo.transform.SetParent(rightRt, false);
             _muteIconImg = muteGo.AddComponent<Image>();
             _muteIconImg.sprite = _theme != null && _theme.soundOnRed != null ? _theme.soundOnRed : _white;
             _muteIconImg.preserveAspect = true;
@@ -96,41 +140,46 @@ namespace WarGame
                 if (mgr != null && mgr.Audio != null) mgr.Audio.IsMuted = !mgr.Audio.IsMuted;
             });
             muteGo.AddComponent<UIButtonSound>();
+            SetTopLayoutElement(muteGo, 34f, 36f);
 
-            StyledButton topMenuBtn = BloodlinesUIHelper.CreateButton(bar, "MenuBtn", "Menu", 15, _bodyFont, b1, _white, false,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-366f, -20f), new Vector2(-272f, 20f),
+            StyledButton topMenuBtn = BloodlinesUIHelper.CreateButton(rightRt, "MenuBtn", "Menu", 14, _bodyFont, b1, _white, false,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () =>
                 {
                     _modalDismissed = false;
                     BattleManager.Instance?.OpenMainMenu();
                 });
             _topMenuBtnObj = topMenuBtn.button.gameObject;
+            SetTopLayoutElement(_topMenuBtnObj, 60f, 74f);
 
-            StyledButton topNewFieldBtn = BloodlinesUIHelper.CreateButton(bar, "NewFieldBtn", "New Field", 15, _bodyFont, b1, _white, false,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-264f, -21f), new Vector2(-146f, 21f),
+            StyledButton topNewFieldBtn = BloodlinesUIHelper.CreateButton(rightRt, "NewFieldBtn", "New Field", 14, _bodyFont, b1, _white, false,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () =>
                 {
                     _modalDismissed = false;
                     BattleManager.Instance?.SetupNewBattle(newMap: true);
                 });
             _topNewFieldBtnObj = topNewFieldBtn.button.gameObject;
+            SetTopLayoutElement(_topNewFieldBtnObj, 82f, 96f);
 
-            StyledButton topRestartBtn = BloodlinesUIHelper.CreateButton(bar, "RestartBtn", "Restart", 16, _bodyFont, b3, _white, true,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-138f, -21f), new Vector2(-14f, 21f),
+            StyledButton topRestartBtn = BloodlinesUIHelper.CreateButton(rightRt, "RestartBtn", "Restart", 15, _bodyFont, b3, _white, true,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () =>
                 {
                     _modalDismissed = false;
                     BattleManager.Instance?.SetupNewBattle(newMap: false);
                 });
             _topRestartBtnObj = topRestartBtn.button.gameObject;
+            SetTopLayoutElement(_topRestartBtnObj, 72f, 86f);
 
-            _topCampaignReturnBtn = BloodlinesUIHelper.CreateButton(bar, "CampaignReturnTopBtn", "Retreat to Map", 16, _bodyFont, b3, _white, true,
-                new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-232f, -21f), new Vector2(-14f, 21f),
+            _topCampaignReturnBtn = BloodlinesUIHelper.CreateButton(rightRt, "CampaignReturnTopBtn", "Retreat to Map", 15, _bodyFont, b3, _white, true,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 () =>
                 {
                     _modalDismissed = false;
                     BattleManager.Instance?.CompleteCampaignBattleAndReturn();
                 });
+            SetTopLayoutElement(_topCampaignReturnBtn.button.gameObject, 144f, 174f);
             _topCampaignReturnBtn.button.gameObject.SetActive(false);
         }
 
@@ -141,8 +190,8 @@ namespace WarGame
             RectTransform rt = _bopBarRoot.AddComponent<RectTransform>();
             rt.anchorMin = new Vector2(0.5f, 1f);
             rt.anchorMax = new Vector2(0.5f, 1f);
-            rt.offsetMin = new Vector2(-210f, -86f);
-            rt.offsetMax = new Vector2(210f, -66f);
+            rt.offsetMin = new Vector2(-260f, -88f);
+            rt.offsetMax = new Vector2(260f, -62f);
 
             Image frameBg = _bopBarRoot.AddComponent<Image>();
             frameBg.sprite = _white;
@@ -189,15 +238,14 @@ namespace WarGame
             tickImg.color = BloodlinesUIHelper.GoldAccent;
             tickImg.raycastTarget = false;
 
-            _bopLabel = BloodlinesUIHelper.CreateText(bRt, "BopLabel", "50%  •  Balance of Power  •  50%", 11,
+            _bopLabel = BloodlinesUIHelper.CreateText(bRt, "BopLabel", "Ours 0/0 (50%)  •  Balance of Power  •  (50%) Enemy 0/0", 12,
                 TextAnchor.MiddleCenter, BloodlinesUIHelper.MainWhite,
-                Vector2.zero, Vector2.one, new Vector2(6f, 0f), new Vector2(-6f, 0f),
-                _bodyFont, FontStyle.Bold);
+                Vector2.zero, Vector2.one, new Vector2(8f, 0f), new Vector2(-8f, 0f),
+                _bodyFont, FontStyle.Bold, protectOverflow: true);
             _bopLabel.raycastTarget = false;
             _bopLabel.resizeTextForBestFit = true;
             _bopLabel.resizeTextMinSize = 9;
-            _bopLabel.resizeTextMaxSize = 12;
-            FontSizeScaler.Attach(_bopLabel, 11);
+            _bopLabel.resizeTextMaxSize = 13;
         }
 
         private void BuildAutoPauseBanner(Transform root)
@@ -205,17 +253,18 @@ namespace WarGame
             _autoPauseBannerRoot = new GameObject("AutoPauseBanner");
             _autoPauseBannerRoot.transform.SetParent(root, false);
             RectTransform rt = _autoPauseBannerRoot.AddComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0.5f, 1f);
-            rt.anchorMax = new Vector2(0.5f, 1f);
-            rt.offsetMin = new Vector2(-390f, -126f);
-            rt.offsetMax = new Vector2(390f, -92f);
+            // Clamped between LeftRoster (6..274) and RightPanel (W-300..W-6) so it never overlaps at any aspect/scale.
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.offsetMin = new Vector2(282f, -126f);
+            rt.offsetMax = new Vector2(-308f, -92f);
 
             Image bg = _autoPauseBannerRoot.AddComponent<Image>();
             bg.sprite = _white;
             bg.color = new Color(0.08f, 0.06f, 0.05f, 0.88f);
             bg.raycastTarget = false;
 
-            // Subtle gold top/bottom hairline for readability without blocking map clicks.
+            // Subtle gold top hairline for readability without blocking map clicks.
             GameObject topLine = new GameObject("TopGoldLine");
             topLine.transform.SetParent(rt, false);
             RectTransform tlRt = topLine.AddComponent<RectTransform>();
@@ -232,19 +281,17 @@ namespace WarGame
                 "PAUSED — Inspect terrain & issue orders · [Space] to start", 14,
                 TextAnchor.MiddleCenter, BloodlinesUIHelper.GoldAccent,
                 new Vector2(0f, 0f), new Vector2(0.84f, 1f), new Vector2(12f, 2f), new Vector2(-6f, -2f),
-                _bodyFont, FontStyle.Bold);
+                _bodyFont, FontStyle.Bold, protectOverflow: true);
             _autoPauseBannerText.raycastTarget = false;
             _autoPauseBannerText.resizeTextForBestFit = true;
             _autoPauseBannerText.resizeTextMinSize = 10;
             _autoPauseBannerText.resizeTextMaxSize = 14;
-            FontSizeScaler.Attach(_autoPauseBannerText, 14);
 
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
             _autoPauseStartBtn = BloodlinesUIHelper.CreateButton(rt, "AutoPauseStartBtn", "Start", 14,
                 _bodyFont, b3, _white, true,
                 new Vector2(0.85f, 0.12f), new Vector2(0.985f, 0.88f), Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.DismissAutoPauseBannerAndResume());
-            FontSizeScaler.Attach(_autoPauseStartBtn.label, 14);
 
             _autoPauseBannerRoot.SetActive(false);
         }
@@ -258,12 +305,6 @@ namespace WarGame
             int mins = Mathf.FloorToInt(mgr.BattleTime / 60f);
             int secs = Mathf.FloorToInt(mgr.BattleTime % 60f);
             _clockText.text = $"{mins:00}:{secs:00}";
-
-            int pActive = mgr.CountActiveCombatSquads(Faction.Player);
-            int pTotal = mgr.CountTotalCombatSquads(Faction.Player);
-            int eActive = mgr.CountActiveCombatSquads(Faction.Enemy);
-            int eTotal = mgr.CountTotalCombatSquads(Faction.Enemy);
-            _tallyText.text = $"Ours: {pActive}/{pTotal}  |  Enemy: {eActive}/{eTotal}";
 
             BloodlinesUIHelper.SetButtonActiveStyle(_pauseBtn, _white, mgr.IsPaused);
             if (_pauseBtn.label != null) _pauseBtn.label.text = mgr.IsPaused ? "Play" : "||";
@@ -307,7 +348,11 @@ namespace WarGame
             if (_bopLabel != null)
             {
                 int pPct = Mathf.RoundToInt(share * 100f);
-                _bopLabel.text = $"{pPct}%  •  Balance of Power  •  {100 - pPct}%";
+                int pActive = mgr.CountActiveCombatSquads(Faction.Player);
+                int pTotal = mgr.CountTotalCombatSquads(Faction.Player);
+                int eActive = mgr.CountActiveCombatSquads(Faction.Enemy);
+                int eTotal = mgr.CountTotalCombatSquads(Faction.Enemy);
+                _bopLabel.text = $"Ours {pActive}/{pTotal} ({pPct}%)  •  Balance of Power  •  ({100 - pPct}%) Enemy {eActive}/{eTotal}";
             }
         }
 

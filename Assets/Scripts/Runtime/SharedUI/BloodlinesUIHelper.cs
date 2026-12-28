@@ -265,7 +265,9 @@ namespace WarGame
             GameObject handle = new GameObject("Handle");
             handle.transform.SetParent(haRt, false);
             RectTransform hRt = handle.AddComponent<RectTransform>();
-            hRt.sizeDelta = new Vector2(20f, 44f);
+            hRt.anchorMin = new Vector2(0f, 0f);
+            hRt.anchorMax = new Vector2(0f, 1f);
+            hRt.sizeDelta = new Vector2(20f, 4f);
             Image hImg = handle.AddComponent<Image>();
             hImg.sprite = theme != null && theme.sliderHandle != null ? theme.sliderHandle : white;
             hImg.preserveAspect = true;

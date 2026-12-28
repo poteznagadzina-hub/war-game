@@ -681,7 +681,7 @@ namespace WarGame
             PaintHachures(stampRng);
             PaintCrossings(layout, stampRng, pal);
             PaintTreesAndRocks(layout, stampRng, pal);
-            PaintCompassRose(94.0f, 4.8f, 3.4f);
+            PaintCompassRose(MW - 6.0f, 4.8f, 3.4f);
 
             // ----------------------------------------------------------------
             // Pass 5: Aged margin, cartographic frame, title ribbon, scale bar, burnt vignette -> Color32
@@ -741,8 +741,8 @@ namespace WarGame
                     float edge = Math.Min(ex, ey) + (nz.Fbm(wx * 0.25f, wy * 0.25f + 77f, 3) - 0.5f) * 2.2f;
                     float burn = 1f - MapLayout.SmoothStep(0.0f, 3.5f, edge);
 
-                    float cxn = (wx - 50f) / 62f;
-                    float cyn = (wy - 32f) / 44f;
+                    float cxn = (wx - MW * 0.5f) / (MW * 0.62f);
+                    float cyn = (wy - MH * 0.5f) / (MH * 0.6875f);
                     float vig = MapLayout.SmoothStep(0.55f, 1.25f, (float)Math.Sqrt(cxn * cxn + cyn * cyn));
 
                     float dark = (1f - 0.55f * burn) * (1f - 0.22f * vig);
@@ -751,9 +751,11 @@ namespace WarGame
                     b *= dark;
 
                     // Title cartouche ribbon in top margin (drawn cleanly over burnt edge with subtle vignette only)
-                    if (wy > 64.2f && wx > 27f && wx < 73f)
+                    float ribbonCx = MW * 0.5f;
+                    float ribbonCy = MH + 4.15f;
+                    if (wy > MH + 0.2f && wx > ribbonCx - 23f && wx < ribbonCx + 23f)
                     {
-                        if (ApplyRibbonPixel(wx, wy, 50f, 68.15f, 34f, 3.5f, ref r, ref g, ref b))
+                        if (ApplyRibbonPixel(wx, wy, ribbonCx, ribbonCy, 34f, 3.5f, ref r, ref g, ref b))
                         {
                             float ribbonVig = 1f - 0.10f * vig;
                             r *= ribbonVig;

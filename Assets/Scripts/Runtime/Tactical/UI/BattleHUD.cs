@@ -52,6 +52,8 @@ namespace WarGame
         private Text _terrainTitle;
         private Text _terrainDesc;
         private Text _dispatchText;
+        private RectTransform _dispatchScrollContent;
+        private string _lastDispatchRendered;
         private Text _controlsBodyText;
 
         // Audio Settings Modal (shared across Main Menu & Battle via PR #12 partial)
@@ -162,13 +164,13 @@ namespace WarGame
         {
             RectTransform panel = BloodlinesUIHelper.CreatePanel(root, "LeftRoster", _theme, _white,
                 new Vector2(0f, 0f), new Vector2(0f, 1f),
-                new Vector2(6f, 128f), new Vector2(288f, -68f), useMainMenuFrame: false);
+                new Vector2(6f, 128f), new Vector2(274f, -64f), useMainMenuFrame: false);
 
             BloodlinesUIHelper.CreateNoticeHeader(panel, "Header", "Army Roster", _theme, _white, _displayFont,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, -42f), new Vector2(-8f, -6f), 22);
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, -40f), new Vector2(-8f, -6f), 21);
 
             BloodlinesUIHelper.CreateScrollView(panel, "RosterScroll", 6f,
-                new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(10f, 10f), new Vector2(-10f, -48f),
+                new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(10f, 10f), new Vector2(-10f, -46f),
                 out _rosterContent);
 
             EnsureRosterRowCount(EquipmentDatabase.MaxCombatSquads + 1);
@@ -185,23 +187,23 @@ namespace WarGame
                     () => OnRosterSlotClicked(slotIdx));
 
                 LayoutElement le = cardBtn.button.gameObject.AddComponent<LayoutElement>();
-                le.preferredHeight = 72f;
+                le.preferredHeight = 76f;
 
                 RectTransform rt = cardBtn.button.GetComponent<RectTransform>();
 
-                Text title = BloodlinesUIHelper.CreateText(rt, "Title", "", 15, TextAnchor.UpperLeft, BloodlinesUIHelper.MainWhite,
-                    new Vector2(0f, 0.52f), new Vector2(1f, 1f), new Vector2(10f, 0f), new Vector2(-10f, -5f),
-                    _bodyFont, FontStyle.Bold);
+                Text title = BloodlinesUIHelper.CreateText(rt, "Title", "", 15, TextAnchor.MiddleLeft, BloodlinesUIHelper.MainWhite,
+                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, -26f), new Vector2(-10f, -4f),
+                    _bodyFont, FontStyle.Bold, protectOverflow: true);
 
                 Text status = BloodlinesUIHelper.CreateText(rt, "Status", "", 12, TextAnchor.MiddleLeft, BloodlinesUIHelper.MutedGrey,
-                    new Vector2(0f, 0.28f), new Vector2(1f, 0.58f), new Vector2(10f, 0f), new Vector2(-10f, 0f),
-                    _bodyFont, FontStyle.Normal);
+                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, -46f), new Vector2(-10f, -26f),
+                    _bodyFont, FontStyle.Normal, protectOverflow: true);
 
                 Image hpFill = BloodlinesUIHelper.CreateProgressBar(rt, "HPBar", _theme, _white,
-                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 15f), new Vector2(-10f, 23f),
+                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 16f), new Vector2(-10f, 24f),
                     isSegmented: false, fillTint: Color.white);
                 Image orgFill = BloodlinesUIHelper.CreateProgressBar(rt, "OrgBar", _theme, _white,
-                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 5f), new Vector2(-10f, 13f),
+                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 6f), new Vector2(-10f, 14f),
                     isSegmented: true, fillTint: BloodlinesUIHelper.OrgCyanTint);
 
                 _rosterRows.Add(new RosterRowUI
@@ -220,72 +222,80 @@ namespace WarGame
         {
             RectTransform panel = BloodlinesUIHelper.CreatePanel(root, "RightPanel", _theme, _white,
                 new Vector2(1f, 0f), new Vector2(1f, 1f),
-                new Vector2(-316f, 128f), new Vector2(-6f, -68f), useMainMenuFrame: false);
+                new Vector2(-300f, 128f), new Vector2(-6f, -64f), useMainMenuFrame: false);
 
             BloodlinesUIHelper.CreateNoticeHeader(panel, "TerrainHdr", "Terrain", _theme, _white, _displayFont,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, -40f), new Vector2(-8f, -6f), 22);
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, -38f), new Vector2(-8f, -6f), 21);
 
-            _terrainTitle = BloodlinesUIHelper.CreateText(panel, "TerrainTitle", "Open Plains", 18, TextAnchor.MiddleLeft, BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -70f), new Vector2(-14f, -42f),
-                _bodyFont, FontStyle.Bold);
+            _terrainTitle = BloodlinesUIHelper.CreateText(panel, "TerrainTitle", "Open Plains", 17, TextAnchor.MiddleLeft, BloodlinesUIHelper.RedHover,
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(12f, -66f), new Vector2(-12f, -40f),
+                _bodyFont, FontStyle.Bold, protectOverflow: true);
 
-            _terrainDesc = BloodlinesUIHelper.CreateText(panel, "TerrainDesc", "", 14, TextAnchor.UpperLeft, BloodlinesUIHelper.MainWhite,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -120f), new Vector2(-14f, -70f),
-                _bodyFont, FontStyle.Normal);
+            _terrainDesc = BloodlinesUIHelper.CreateText(panel, "TerrainDesc", "", 13, TextAnchor.UpperLeft, BloodlinesUIHelper.MainWhite,
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(12f, -124f), new Vector2(-12f, -68f),
+                _bodyFont, FontStyle.Normal, protectOverflow: true);
 
             BloodlinesUIHelper.CreateNoticeHeader(panel, "LogHdr", "Courier Dispatch", _theme, _white, _displayFont,
-                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, -158f), new Vector2(-8f, -124f), 22);
+                new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(8f, -160f), new Vector2(-8f, -128f), 21);
 
-            _dispatchText = BloodlinesUIHelper.CreateText(panel, "DispatchBody", "", 13, TextAnchor.UpperLeft, BloodlinesUIHelper.MainWhite,
-                new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(14f, 128f), new Vector2(-14f, -162f),
+            BloodlinesUIHelper.CreateScrollView(panel, "DispatchScroll", 2f,
+                new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(10f, 128f), new Vector2(-10f, -164f),
+                out _dispatchScrollContent);
+            VerticalLayoutGroup dispatchVlg = _dispatchScrollContent.GetComponent<VerticalLayoutGroup>();
+            if (dispatchVlg != null) dispatchVlg.childControlHeight = true;
+
+            _dispatchText = BloodlinesUIHelper.CreateText(_dispatchScrollContent, "DispatchBody", "", 13, TextAnchor.UpperLeft, BloodlinesUIHelper.MainWhite,
+                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
                 _bodyFont, FontStyle.Normal);
+            _dispatchText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _dispatchText.verticalOverflow = VerticalWrapMode.Overflow;
 
-            BloodlinesUIHelper.CreateText(panel, "ControlsHdr", "Controls", 20, TextAnchor.MiddleLeft, BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(14f, 98f), new Vector2(-14f, 126f),
-                _displayFont, FontStyle.Normal);
+            BloodlinesUIHelper.CreateText(panel, "ControlsHdr", "Controls", 19, TextAnchor.MiddleLeft, BloodlinesUIHelper.RedHover,
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 94f), new Vector2(-12f, 120f),
+                _displayFont, FontStyle.Normal, protectOverflow: true);
 
             _controlsBodyText = BloodlinesUIHelper.CreateText(panel, "ControlsBody",
                 "LMB: Select / Box / Deploy Drag\nRMB Drag: Order + Facing | RMB Enemy: Attack\n[1] Hold  [2] Advance  [3] Retreat\nSpace: Pause | Esc: Menu | Tab: Cmd",
                 12, TextAnchor.UpperLeft, BloodlinesUIHelper.MutedGrey,
-                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(14f, 8f), new Vector2(-14f, 96f),
-                _bodyFont, FontStyle.Normal);
+                new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(12f, 6f), new Vector2(-12f, 92f),
+                _bodyFont, FontStyle.Normal, protectOverflow: true);
         }
 
         private void BuildBottomBar(Transform root)
         {
             RectTransform bar = BloodlinesUIHelper.CreatePanel(root, "BottomBar", _theme, _white,
                 new Vector2(0f, 0f), new Vector2(1f, 0f),
-                new Vector2(6f, 6f), new Vector2(-6f, 120f), useMainMenuFrame: false);
+                new Vector2(6f, 6f), new Vector2(-6f, 122f), useMainMenuFrame: false);
 
-            _selectedTitle = BloodlinesUIHelper.CreateText(bar, "SelTitle", "No Squad Selected", 22, TextAnchor.MiddleLeft, BloodlinesUIHelper.RedHover,
-                new Vector2(0f, 0.56f), new Vector2(0.41f, 1f), new Vector2(18f, 0f), new Vector2(0f, -4f),
-                _displayFont, FontStyle.Normal);
+            _selectedTitle = BloodlinesUIHelper.CreateText(bar, "SelTitle", "No Squad Selected", 20, TextAnchor.MiddleLeft, BloodlinesUIHelper.RedHover,
+                new Vector2(0f, 0.60f), new Vector2(0.41f, 0.96f), new Vector2(16f, 0f), new Vector2(0f, 0f),
+                _displayFont, FontStyle.Normal, protectOverflow: true);
 
             _selectedStats = BloodlinesUIHelper.CreateText(bar, "SelStats", "Click a friendly squad on the map or in the Army Roster.", 13, TextAnchor.UpperLeft, BloodlinesUIHelper.MainWhite,
-                new Vector2(0f, 0f), new Vector2(0.41f, 0.58f), new Vector2(18f, 6f), new Vector2(0f, 0f),
-                _bodyFont, FontStyle.Normal);
+                new Vector2(0f, 0.05f), new Vector2(0.41f, 0.58f), new Vector2(16f, 0f), new Vector2(0f, 0f),
+                _bodyFont, FontStyle.Normal, protectOverflow: true);
 
             BloodlinesButtonSprites b1 = _theme != null ? _theme.button1 : default;
             BloodlinesButtonSprites b3 = _theme != null ? _theme.button3 : default;
 
             _splitBtn = BloodlinesUIHelper.CreateButton(bar, "SplitBtn", "[X] Split", 14, _bodyFont, b1, _white, false,
-                new Vector2(0.42f, 0.52f), new Vector2(0.515f, 0.88f), Vector2.zero, Vector2.zero,
+                new Vector2(0.42f, 0.53f), new Vector2(0.515f, 0.90f), Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.RequestSplitSelectedSquads());
 
             _mergeBtn = BloodlinesUIHelper.CreateButton(bar, "MergeBtn", "[M] Merge", 14, _bodyFont, b1, _white, false,
-                new Vector2(0.42f, 0.12f), new Vector2(0.515f, 0.48f), Vector2.zero, Vector2.zero,
+                new Vector2(0.42f, 0.10f), new Vector2(0.515f, 0.47f), Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.RequestMergeSelectedSquads());
 
             _stanceHoldBtn = BloodlinesUIHelper.CreateButton(bar, "StanceHold", "[1] Move / Hold", 14, _bodyFont, b1, _white, false,
-                new Vector2(0.53f, 0.52f), new Vector2(0.675f, 0.88f), Vector2.zero, Vector2.zero,
+                new Vector2(0.53f, 0.53f), new Vector2(0.675f, 0.90f), Vector2.zero, Vector2.zero,
                 () => { if (_input != null) { _input.ActiveStance = OrderStance.Hold; _input.ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; } });
 
             _stanceAdvBtn = BloodlinesUIHelper.CreateButton(bar, "StanceAdv", "[2] Attack / Advance", 14, _bodyFont, b1, _white, false,
-                new Vector2(0.685f, 0.52f), new Vector2(0.835f, 0.88f), Vector2.zero, Vector2.zero,
+                new Vector2(0.685f, 0.53f), new Vector2(0.835f, 0.90f), Vector2.zero, Vector2.zero,
                 () => { if (_input != null) { _input.ActiveStance = OrderStance.Advance; _input.ActiveAreaOrderMode = SquadOrderType.MoveOrAttack; } });
 
-            _stanceRetBtn = BloodlinesUIHelper.CreateButton(bar, "StanceRet", "[3] Retreat (Withdraw)", 14, _bodyFont, b1, _white, false,
-                new Vector2(0.845f, 0.52f), new Vector2(0.985f, 0.88f), Vector2.zero, Vector2.zero,
+            _stanceRetBtn = BloodlinesUIHelper.CreateButton(bar, "StanceRet", "[3] Retreat", 14, _bodyFont, b1, _white, false,
+                new Vector2(0.845f, 0.53f), new Vector2(0.99f, 0.90f), Vector2.zero, Vector2.zero,
                 () =>
                 {
                     if (_input != null)
@@ -300,8 +310,8 @@ namespace WarGame
                     }
                 });
 
-            _areaSdBtn = BloodlinesUIHelper.CreateButton(bar, "AreaSdBtn", "[4] Search & Destroy (Draw)", 13, _bodyFont, b1, _white, false,
-                new Vector2(0.53f, 0.12f), new Vector2(0.752f, 0.48f), Vector2.zero, Vector2.zero,
+            _areaSdBtn = BloodlinesUIHelper.CreateButton(bar, "AreaSdBtn", "[4] Search & Destroy", 13, _bodyFont, b1, _white, false,
+                new Vector2(0.53f, 0.10f), new Vector2(0.752f, 0.47f), Vector2.zero, Vector2.zero,
                 () =>
                 {
                     if (_input == null) return;
@@ -310,8 +320,8 @@ namespace WarGame
                         : SquadOrderType.SearchAndDestroy;
                 });
 
-            _areaProtectBtn = BloodlinesUIHelper.CreateButton(bar, "AreaProtectBtn", "[5] Protect Area (Draw)", 13, _bodyFont, b1, _white, false,
-                new Vector2(0.762f, 0.12f), new Vector2(0.985f, 0.48f), Vector2.zero, Vector2.zero,
+            _areaProtectBtn = BloodlinesUIHelper.CreateButton(bar, "AreaProtectBtn", "[5] Protect Area", 13, _bodyFont, b1, _white, false,
+                new Vector2(0.762f, 0.10f), new Vector2(0.99f, 0.47f), Vector2.zero, Vector2.zero,
                 () =>
                 {
                     if (_input == null) return;
@@ -321,7 +331,7 @@ namespace WarGame
                 });
 
             StyledButton startBtn = BloodlinesUIHelper.CreateButton(bar, "StartBattleBtn", "Start Battle", 28, _displayFont, b3, _white, true,
-                new Vector2(0.75f, 0.14f), new Vector2(0.985f, 0.86f), Vector2.zero, Vector2.zero,
+                new Vector2(0.75f, 0.14f), new Vector2(0.99f, 0.86f), Vector2.zero, Vector2.zero,
                 () => BattleManager.Instance?.StartBattle());
             _startBattleBtnObj = startBtn.button.gameObject;
         }
@@ -570,7 +580,16 @@ namespace WarGame
                 string hex = ColorUtility.ToHtmlStringRGB(msg.color);
                 sb.AppendLine($"<color=#{hex}>[{m:00}:{s:00}] {msg.text}</color>");
             }
-            _dispatchText.text = sb.ToString();
+            string renderedDispatch = sb.ToString();
+            if (renderedDispatch != _lastDispatchRendered)
+            {
+                _lastDispatchRendered = renderedDispatch;
+                _dispatchText.text = renderedDispatch;
+                if (_dispatchScrollContent != null)
+                {
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(_dispatchScrollContent);
+                }
+            }
         }
     }
 }
